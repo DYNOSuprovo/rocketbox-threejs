@@ -406,13 +406,25 @@ test('npm run package refuses a posed thumbnail older than its mid file', (t) =>
   cpSync(join(REPO, 'package.json'), join(root, 'package.json'));
   const res = spawnSync(process.execPath, [join(root, 'pipeline', 'package.mjs'), '--out', join(root, 'release')], { encoding: 'utf8' });
   assert.equal(res.status, 1, res.stderr);
-  assert.match(res.stderr, new RegExp(`error: out/thumbs-posed/ is older than the mid file for ${A}:`));
+  assert.match(res.stderr, new RegExp(`error: out/thumbs-posed/ is older than the mid file for ${A} \\(or the times were lost in a copy of out/\\):`));
   assert.doesNotMatch(res.stderr, new RegExp(`older than the mid file for [^\\n]*${B}`));
   assert.ok(!existsSync(join(root, 'release')));
 });
 
-test('readme-images refuses an unknown target and lists the valid ones', () => {
-  const res = spawnSync(process.execPath, [join(REPO, 'scripts', 'readme-images.mjs'), 'thumb'], { encoding: 'utf8' });
+test('readme-images refuses an unknown target and lists the valid ones', (t) => {
+  // Point every output folder at a temporary one: this runs the real script
+  // from the repository, so if the target check ever broke on a machine with
+  // out/report.json it must not overwrite docs/images/, docs/social/ or
+  // out/thumbs-posed/.
+  const tmp = mkdtempSync(join(tmpdir(), 'rocketbox-readme-images-'));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const env = {
+    ...process.env,
+    IMAGES_DIR: join(tmp, 'images'),
+    SOCIAL_DIR: join(tmp, 'social'),
+    THUMBS_DIR: join(tmp, 'thumbs-posed'),
+  };
+  const res = spawnSync(process.execPath, [join(REPO, 'scripts', 'readme-images.mjs'), 'thumb'], { encoding: 'utf8', env });
   assert.equal(res.status, 1, res.stderr);
   assert.match(res.stderr, /unknown target thumb: expected one or more of hero, clips, avatars, social, thumbs/);
 });

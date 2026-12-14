@@ -165,7 +165,7 @@ function thumbnails(report) {
   if (missing.length) problems.push(`out/thumbs-posed/ has no thumbnail for ${missing.join(', ')}`);
   if (stale.length) {
     problems.push(
-      `out/thumbs-posed/ is older than the mid file for ${stale.join(', ')}: run \`node scripts/readme-images.mjs thumbs\` again`,
+      `out/thumbs-posed/ is older than the mid file for ${stale.join(', ')} (or the times were lost in a copy of out/): run \`node scripts/readme-images.mjs thumbs\` again`,
     );
   }
   return {
