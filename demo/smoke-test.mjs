@@ -182,19 +182,19 @@ try {
       const selected = await colors(`${group} input:checked + label`);
       const unselected = `${group} input:not(:checked) + label`;
       const other = (await page.locator(unselected).count()) ? await colors(unselected) : null;
-      check(`forced colors distinguish the selected ${name}`, selected === palette && other !== palette, JSON.stringify({ selected, other, palette }));
+      check(`forced colours distinguish the selected ${name}`, selected === palette && other !== palette, JSON.stringify({ selected, other, palette }));
     }
     const size = await page.locator('#lods input:checked + label .seg-size').evaluate((node) =>
       window.getComputedStyle(node).color === window.getComputedStyle(node.parentElement).color,
     );
-    check('forced colors keep the selected level size legible', size);
+    check('forced colours keep the selected level size legible', size);
     const loop = await colors('#anim-loop');
     const inPlace = await colors('#anim-inplace');
     const unpressed = await colors('#anim-pause');
-    check('forced colors distinguish pressed toggles', loop === palette && inPlace === palette && unpressed !== palette, JSON.stringify({ loop, inPlace, unpressed, palette }));
+    check('forced colours distinguish pressed toggles', loop === palette && inPlace === palette && unpressed !== palette, JSON.stringify({ loop, inPlace, unpressed, palette }));
     const pause = page.locator('#anim-pause');
     await pause.click();
-    check('forced colors follow the Pause toggle after clicking it', (await pause.getAttribute('aria-pressed')) === 'true' && (await colors('#anim-pause')) === palette);
+    check('forced colours follow the Pause toggle after clicking it', (await pause.getAttribute('aria-pressed')) === 'true' && (await colors('#anim-pause')) === palette);
     await pause.click();
     await page.emulateMedia({ forcedColors: 'none' });
   }
