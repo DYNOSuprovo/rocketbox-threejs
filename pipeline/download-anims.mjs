@@ -4,24 +4,28 @@
 // the commit pinned in pipeline/animations.json.
 //
 //   node pipeline/download-anims.mjs [--only walk] [--jobs 4]
-//   node pipeline/download-anims.mjs --check   # verify cache/Animations, download nothing
+//   node pipeline/download-anims.mjs --check          # verify cache/Animations, download nothing
+//   node pipeline/download-anims.mjs --no-space-check # skip the free-space check below
 //
 // Output: cache/Animations/<variant>/<f|m>_<clip>.max.fbx (variant is static,
 // xy or xyz). Resumable: a file whose size and content hash match
 // animations.json is skipped, and downloaded again when they do not. The hash
 // is the git blob sha1 (sha1 of "blob <size>\0" + content), as for the
 // avatars. Each file is written to `<file>.part`, its size and hash checked,
-// then renamed; failed requests are retried with backoff, first from
-// raw.githubusercontent.com, then from media.githubusercontent.com. Ids,
-// variants and file names from animations.json are checked, so nothing is
-// written outside cache/Animations.
+// then renamed; failed requests are retried with backoff from
+// raw.githubusercontent.com (no animation file is in Git LFS, so the LFS
+// host is never tried). Local errors are not retried, and the free space
+// is compared with the bytes still to download (by size alone) first;
+// --no-space-check skips that comparison, for a volume whose purgeable
+// space the check cannot see. Ids, variants and file names from
+// animations.json are checked, so nothing is written outside
+// cache/Animations.
 
-import { createWriteStream, readFileSync } from 'node:fs';
-import { mkdir, rename, rm, stat } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { mkdir, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { assertFreeSpace, downloadFile, pendingBytes, topLevelError } from './download-file.mjs';
 import { hashFile } from './download.mjs';
 import { checkId, inside } from './paths.mjs';
 
@@ -34,14 +38,14 @@ const HOSTS = [
   `https://raw.githubusercontent.com/${repository}/${commit}/`,
   `https://media.githubusercontent.com/media/${repository}/${commit}/`,
 ];
-const ATTEMPTS = 6;
 export const SKELETONS = { female: 'f', male: 'm' };
 
 function parseArgs(argv) {
-  const args = { only: null, jobs: 4, check: false };
+  const args = { only: null, jobs: 4, check: false, noSpaceCheck: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--only') args.only = argv[++i];
     else if (argv[i] === '--check') args.check = true;
+    else if (argv[i] === '--no-space-check') args.noSpaceCheck = true;
     else if (argv[i] === '--jobs') args.jobs = Math.max(1, Number(argv[++i]) || 1);
     else throw new Error(`unknown argument ${argv[i]}`);
   }
@@ -92,25 +96,12 @@ export function animationFiles(clips = shortlist.clips, cat = catalogue) {
   return files;
 }
 
-const encodePath = (p) => p.split('/').map(encodeURIComponent).join('/');
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
 async function sizeOf(path) {
   try {
     return (await stat(path)).size;
   } catch {
     return -1;
   }
-}
-
-async function fetchTo(url, part) {
-  const res = await fetch(url, { redirect: 'follow' });
-  if (!res.ok || !res.body) {
-    const err = new Error(`HTTP ${res.status} for ${url}`);
-    err.status = res.status;
-    throw err;
-  }
-  await pipeline(Readable.fromWeb(res.body), createWriteStream(part));
 }
 
 // Throws unless the file at `path` has the catalogue's size and content hash.
@@ -125,28 +116,6 @@ export async function verify(path, file) {
 }
 
 const isValid = (path, file) => verify(path, file).then(() => true, () => false);
-
-async function download(file) {
-  if ((await sizeOf(file.local)) === file.size && (await isValid(file.local, file))) return 'skipped';
-  await mkdir(dirname(file.local), { recursive: true });
-  const part = `${file.local}.part`;
-  let lastError;
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const host = HOSTS[attempt < 3 ? 0 : attempt % HOSTS.length];
-    try {
-      await fetchTo(host + encodePath(file.remote), part);
-      await verify(part, file);
-      await rename(part, file.local);
-      return 'downloaded';
-    } catch (err) {
-      lastError = err;
-      await rm(part, { force: true });
-      if (err.status === 404 && host === HOSTS[HOSTS.length - 1]) break;
-      await sleep(Math.min(60_000, 1000 * 2 ** attempt) + Math.random() * 500);
-    }
-  }
-  throw lastError;
-}
 
 async function mapLimit(items, limit, fn) {
   let next = 0;
@@ -182,12 +151,14 @@ async function main() {
     return;
   }
 
+  await mkdir(CACHE, { recursive: true });
+  await assertFreeSpace(CACHE, await pendingBytes(files), { skip: args.noSpaceCheck });
   const counts = { skipped: 0, downloaded: 0 };
   const failed = [];
   let done = 0;
   await mapLimit(files, args.jobs, async (file) => {
     try {
-      counts[await download(file)]++;
+      counts[await downloadFile(file, { hosts: HOSTS, verify, isValid })]++;
     } catch (err) {
       failed.push({ file: file.remote, error: String(err.message ?? err) });
     }
@@ -201,7 +172,7 @@ async function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((err) => {
-    console.error(err);
+    console.error(topLevelError(err));
     process.exit(1);
   });
 }

@@ -26,11 +26,12 @@ node pipeline/download.mjs --only Female_Adult_01     # one avatar
 node pipeline/download.mjs --category children        # adults, children or professions
 node pipeline/download.mjs --jobs 6                   # parallel downloads (default 6)
 node pipeline/download.mjs --check                    # verify cache/, download nothing
+node pipeline/download.mjs --no-space-check           # skip the free-space check
 ```
 
 The downloader takes the files listed in `pipeline/avatars.json` from [microsoft/Microsoft-Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) at the pinned commit `0943055db6ec570bcef9f2c8b41c9e5467c808f9` (`pipeline/upstream.json`): each avatar's body and facial FBX, its TGA textures and its PNG preview. The animations are not downloaded; they have their own downloader (see [Build the animation clips](#build-the-animation-clips)).
 
-Every file is checked against the catalogue by size and by content hash: the git blob sha1 that `catalog.mjs` read from the tree listing, or the sha256 of a file stored in Git LFS. A download is written to `<file>.part`, checked, then renamed. A file already in `cache/` is skipped when it matches and downloaded again when it does not, so the downloader can be stopped and run again at any time. Failed requests are retried with backoff, from raw.githubusercontent.com and then media.githubusercontent.com. The whole download took about 24 minutes in phase 2; `--check` over all 1,331 files found every one matching.
+Every file is checked against the catalogue by size and by content hash: the git blob sha1 that `catalog.mjs` read from the tree listing, or the sha256 of a file stored in Git LFS. A download is written to `<file>.part`, checked, then renamed. A file already in `cache/` is skipped when it matches and downloaded again when it does not, so the downloader can be stopped and run again at any time. Failed requests are retried with backoff from raw.githubusercontent.com; media.githubusercontent.com (the Git LFS host) is tried only for a file stored in Git LFS (an `lfsOid` in the catalogue), and a local error (a read-only `cache/`, a full disk) is reported as it is instead of retried. Before downloading, the free space is compared with the bytes still to download, estimated by size alone; `--no-space-check` skips that comparison, for a volume whose purgeable space the check cannot see. The whole download took about 24 minutes in phase 2; `--check` over all 1,331 files found every one matching.
 
 ### The cache layout
 
@@ -112,7 +113,7 @@ node pipeline/download-anims.mjs     # 50 FBX clips, 133.8 MB, into cache/Animat
 node pipeline/build-anims.mjs        # Blender, 4 at a time, then packing: out/animations/
 ```
 
-`download-anims.mjs` checks each file's size against `pipeline/animations.json` and skips the files it already has (`--only <clip>`, `--jobs <n>`). `build-anims.mjs` skips the clips whose output is newer than the source; `--force` converts all of them again, `--only <clip>` converts one, `--jobs <n>` sets the number of Blender processes (default 4). It writes:
+`download-anims.mjs` checks each file's size against `pipeline/animations.json` and skips the files it already has (`--only <clip>`, `--jobs <n>`, `--no-space-check` to skip the free-space check). `build-anims.mjs` skips the clips whose output is newer than the source; `--force` converts all of them again, `--only <clip>` converts one, `--jobs <n>` sets the number of Blender processes (default 4). It writes:
 
 ```
 out/animations/rocketbox-anims-female.glb   the 25 female clips, 1.32 MB
