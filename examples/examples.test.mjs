@@ -2,13 +2,16 @@
 //
 // The three Vite examples must run from a fresh clone (`npm install && npm
 // run dev`, with rocketbox-threejs from npm), and must still build on the
-// repository's own loader for the site (`--mode source`). Reads files only:
+// repository's loader for the site (`--mode source`). Stages temporary copies:
 // no install, no network.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { stagePlainExamples } from '../scripts/stage-plain-examples.mjs';
 
 const here = import.meta.dirname;
 const VITE_EXAMPLES = ['vite-library', 'react-three-fiber', 'react-avatar-table'];
@@ -51,6 +54,52 @@ test('the Pages workflow builds every Vite example in source mode', () => {
   assert.ok(loop, 'the loop over the Vite examples was not found');
   assert.deepEqual(loop[1].split(' ').sort(), [...VITE_EXAMPLES].sort());
   assert.match(loop[0], /npx vite build [^\n]*--mode source/);
+});
+
+test('Pages copies start at the site root; local copies and explicit overrides are unchanged', () => {
+  const workflow = read('..', '.github', 'workflows', 'pages.yml');
+  assert.match(workflow, /node scripts\/stage-plain-examples\.mjs dist/);
+  const root = mkdtempSync(join(tmpdir(), 'rocketbox-pages-'));
+  try {
+    for (const name of ['plain-html', 'face-tracking']) {
+      cpSync(join(here, name), join(root, 'dist', 'examples', name), { recursive: true });
+    }
+    stagePlainExamples(join(root, 'dist'));
+
+    const base = (file, search) => {
+      const declaration = readFileSync(file, 'utf8').match(/^\s*const AVATAR_BASE = (.+);$/m);
+      assert.ok(declaration, `no AVATAR_BASE declaration in ${file}`);
+      return runInNewContext(declaration[1], { URLSearchParams, location: { search } });
+    };
+    for (const example of ['plain-html/index.html', 'face-tracking/main.js']) {
+      const deployed = `dist/examples/${example}`;
+      assert.equal(base(join(root, deployed), ''), '../../', example);
+      assert.equal(base(join(here, example), ''), './avatars/', example);
+      assert.equal(base(join(root, deployed), '?base=custom%2F'), 'custom/', example);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('staging rejects a missing or duplicate default before writing either file', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rocketbox-pages-'));
+  try {
+    for (const name of ['plain-html', 'face-tracking']) {
+      cpSync(join(here, name), join(root, 'examples', name), { recursive: true });
+    }
+    const plain = join(root, 'examples', 'plain-html', 'index.html');
+    const face = join(root, 'examples', 'face-tracking', 'main.js');
+    const original = readFileSync(face, 'utf8');
+    const declaration = original.match(/^const AVATAR_BASE = .+;$/m)[0];
+    for (const broken of [original.replace(declaration, ''), `${original}\n${declaration}\n`]) {
+      writeFileSync(face, broken);
+      assert.throws(() => stagePlainExamples(root), /face-tracking.*exactly one/);
+      assert.equal(readFileSync(plain, 'utf8'), read('plain-html', 'index.html'));
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('CI runs this file and builds every Vite example both ways', () => {
