@@ -159,6 +159,46 @@ try {
   await card.click();
   const opened = await shown(id);
 
+  // The OS palette removes author colors unless selected controls deliberately
+  // use the paired system colors. Check the actual built viewer and its toggles.
+  if (opened) {
+    await page.emulateMedia({ forcedColors: 'active' });
+    const palette = await page.evaluate(() => {
+      const sample = document.createElement('span');
+      sample.style.cssText = 'forced-color-adjust:none;background:Highlight;color:HighlightText';
+      document.body.append(sample);
+      const style = window.getComputedStyle(sample);
+      const colors = [style.backgroundColor, style.color].join('/');
+      sample.remove();
+      return colors;
+    });
+    const colors = (selector) => page.locator(selector).first().evaluate(async (node) => {
+      // Read the final palette, not an intermediate frame of a button transition.
+      await Promise.allSettled(node.getAnimations().map((animation) => animation.finished));
+      const style = window.getComputedStyle(node);
+      return [style.backgroundColor, style.color].join('/');
+    });
+    for (const [group, name] of [['#lods', 'level'], ['#anim-cats', 'category'], ['#anim-clips', 'clip']]) {
+      const selected = await colors(`${group} input:checked + label`);
+      const unselected = `${group} input:not(:checked) + label`;
+      const other = (await page.locator(unselected).count()) ? await colors(unselected) : null;
+      check(`forced colors distinguish the selected ${name}`, selected === palette && other !== palette, JSON.stringify({ selected, other, palette }));
+    }
+    const size = await page.locator('#lods input:checked + label .seg-size').evaluate((node) =>
+      window.getComputedStyle(node).color === window.getComputedStyle(node.parentElement).color,
+    );
+    check('forced colors keep the selected level size legible', size);
+    const loop = await colors('#anim-loop');
+    const inPlace = await colors('#anim-inplace');
+    const unpressed = await colors('#anim-pause');
+    check('forced colors distinguish pressed toggles', loop === palette && inPlace === palette && unpressed !== palette, JSON.stringify({ loop, inPlace, unpressed, palette }));
+    const pause = page.locator('#anim-pause');
+    await pause.click();
+    check('forced colors follow the Pause toggle after clicking it', (await pause.getAttribute('aria-pressed')) === 'true' && (await colors('#anim-pause')) === palette);
+    await pause.click();
+    await page.emulateMedia({ forcedColors: 'none' });
+  }
+
   // Without a viewer there is no Next to press.
   if (opened && cards.length > 1) {
     // The next avatar: in the fixture, the other skeleton and its clip set.

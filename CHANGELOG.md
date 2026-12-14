@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
 
+### Fixed
+
+- Demo: selected levels, animation chips and pressed buttons stay visible in forced colors.
+
 ## [0.1.3] - 2026-12-13
 
 Fixes to the animator, the clips, the build pipeline, the demo and the examples, checks in CI for the npm package, the demo, the docs and a release, and more fixes from outside contributors. A few defaults and checks are stricter than in 0.1.2: read **Changed** before you update.
