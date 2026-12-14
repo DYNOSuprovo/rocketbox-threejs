@@ -392,3 +392,48 @@ test('npm run package refuses a report with stale avatars', (t) => {
   assert.match(res.stderr, new RegExp(`error: 1 avatar\\(s\\) are stale .*: ${B}`));
   assert.ok(!existsSync(join(root, 'release')));
 });
+
+// A one-avatar out/ the packager can read with --allow-partial (the catalogue
+// has more avatars, and there are no animations or posed thumbnails).
+async function fillPackageable(root, copyright) {
+  const out = join(root, 'out');
+  mkdirSync(out, { recursive: true });
+  const doc = new Document();
+  if (copyright !== undefined) doc.getRoot().getAsset().copyright = copyright;
+  doc.createScene().addChild(doc.createNode('avatar'));
+  const data = Buffer.from(await new NodeIO().writeBinary(doc));
+  const lods = {};
+  for (const lod of LEVELS) {
+    const file = `${A}.${lod}.glb`;
+    writeFileSync(join(out, file), data);
+    lods[lod] = { file, bytes: data.length, gzipBytes: 1, triangles: 1, vertices: 3, morphTargets: 0, textures: [], extensions: [] };
+  }
+  writeFileSync(join(out, 'report.json'), JSON.stringify({
+    upstream: { repository: 'microsoft/Microsoft-Rocketbox', commit: 'abc' },
+    copyright: 'Copyright (c) 2020 Microsoft. Microsoft Rocketbox, MIT License',
+    textureFormat: 'webp',
+    morphs: ['arkit', 'visemes'],
+    lods: Object.fromEntries(LEVELS.map((lod) => [lod, { morphs: ['arkit', 'visemes'] }])),
+    avatars: [{ name: A, category: 'adults', gender: 'female', age: 'adult', profession: null, raw: { bones: 1 }, thumbnail: null, morphs: ['arkit', 'visemes'], lods }],
+    failed: [],
+    stale: [],
+  }));
+  cpSync(join(REPO, 'package.json'), join(root, 'package.json'));
+}
+
+test('npm run package refuses an avatar .glb without the copyright notice', async (t) => {
+  const root = sandbox(t);
+  await fillPackageable(root);
+  const res = spawnSync(process.execPath, [join(root, 'pipeline', 'package.mjs'), '--allow-partial', '--out', join(root, 'release')], { encoding: 'utf8' });
+  assert.equal(res.status, 1, res.stderr);
+  assert.match(res.stderr, new RegExp(`${A}\\.high\\.glb has no asset\\.copyright notice`));
+  assert.ok(!existsSync(join(root, 'release')));
+});
+
+test('npm run package packs an avatar .glb that carries the notice', async (t) => {
+  const root = sandbox(t);
+  await fillPackageable(root, 'Copyright (c) 2020 Microsoft. Microsoft Rocketbox, MIT License');
+  const res = spawnSync(process.execPath, [join(root, 'pipeline', 'package.mjs'), '--allow-partial', '--out', join(root, 'release')], { encoding: 'utf8' });
+  assert.equal(res.status, 0, res.stderr);
+  assert.ok(existsSync(join(root, 'release', 'index.json')));
+});
