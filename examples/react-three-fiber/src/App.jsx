@@ -1,16 +1,23 @@
 import { Canvas, extend, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
-import { loadAvatar } from 'rocketbox-threejs';
+import { avatarUrl, loadAvatar } from 'rocketbox-threejs';
 import { NeutralToneMapping } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { avatarUrl, CAMERA_FOV, CAMERA_TARGET, cameraPositionForAspect, loadFailureLine } from './framing.js';
+import {
+  BASE_HINT,
+  CAMERA_FOV,
+  CAMERA_TARGET,
+  cameraDistanceForAspect,
+  cameraPositionForAspect,
+  loadFailureLine,
+} from './framing.js';
 
 extend({ OrbitControls });
 
 // Where the .glb files are served from: ?base=<url>, else VITE_AVATAR_BASE,
 // else ./avatars/ (public/avatars/ in this project).
-const AVATAR_BASE =
-  new URLSearchParams(location.search).get('base') ?? import.meta.env.VITE_AVATAR_BASE ?? './avatars/';
+const BASE_PARAM = new URLSearchParams(location.search).get('base');
+const AVATAR_BASE = BASE_PARAM ?? import.meta.env.VITE_AVATAR_BASE ?? './avatars/';
 
 /**
  * Loads one avatar file and keeps it as a template: it is never shown, only
@@ -34,7 +41,7 @@ function useAvatarTemplate(id) {
       })
       .catch((error) => {
         console.error(`Could not load ${id}:`, error);
-        if (!cancelled) setFailedUrl(avatarUrl(AVATAR_BASE, id));
+        if (!cancelled) setFailedUrl(avatarUrl({ id, lod: 'mid', baseUrl: AVATAR_BASE }));
       });
     return () => {
       cancelled = true;
@@ -110,19 +117,33 @@ function Orbit() {
 /**
  * Keeps all three people in view when the window is portrait: the camera
  * pulls back by aspect ratio (see framing.js). Once the visitor has orbited
- * or zoomed away from the framed position, a resize leaves the camera alone.
+ * or zoomed away from the framed position, a resize keeps their angle and
+ * only scales the distance by the change in framing, so rotating a phone
+ * from portrait to landscape does not leave the people tiny.
  */
 function Framing() {
   const camera = useThree((state) => state.camera);
   const size = useThree((state) => state.size);
   const framed = useRef(null);
+  const framedAspect = useRef(null);
   useEffect(() => {
-    const position = cameraPositionForAspect(size.width / size.height);
+    const aspect = size.width / size.height;
+    const position = cameraPositionForAspect(aspect);
     const untouched =
       framed.current === null ||
       camera.position.distanceTo({ x: framed.current[0], y: framed.current[1], z: framed.current[2] }) < 1e-6;
-    if (untouched) camera.position.set(...position);
+    if (untouched) {
+      camera.position.set(...position);
+    } else if (framedAspect.current !== null) {
+      const scale = cameraDistanceForAspect(aspect) / cameraDistanceForAspect(framedAspect.current);
+      if (scale !== 1) {
+        camera.position.set(
+          ...CAMERA_TARGET.map((value, i) => value + (camera.position.getComponent(i) - value) * scale),
+        );
+      }
+    }
     framed.current = position;
+    framedAspect.current = aspect;
   }, [camera, size]);
   return null;
 }
@@ -141,7 +162,7 @@ export function App() {
   const [jawOpen, setJawOpen] = useState(0.15);
   const [shown, setShown] = useState(true);
   const [loadFailures, setLoadFailures] = useState([]);
-  const failureLine = loadFailureLine(loadFailures);
+  const failureLine = loadFailureLine(loadFailures, BASE_PARAM !== null);
   return (
     <>
       <div className="panel">
@@ -157,7 +178,9 @@ export function App() {
         </label>
         {failureLine && (
           <p className="error" role="alert">
-            {failureLine}
+            {failureLine.split(BASE_HINT).flatMap((part, i, parts) =>
+              i < parts.length - 1 ? [part, <code key={i}>{BASE_HINT}</code>] : [part],
+            )}
           </p>
         )}
       </div>
