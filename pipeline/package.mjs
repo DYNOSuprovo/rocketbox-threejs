@@ -37,7 +37,8 @@
 // they were built with different face-shape sets, or when out/animations/ is
 // missing a clip file or its index.json does not match the files and
 // pipeline/clips.json, or when out/thumbs-posed/ lacks an avatar (a release
-// never mixes posed and A-pose thumbnails). `--allow-partial` packages anyway, with warnings (and
+// never mixes posed and A-pose thumbnails) or holds one older than its
+// avatar's mid file. `--allow-partial` packages anyway, with warnings (and
 // without the animations when they are not usable).
 //
 // The clip sets go in a zip of their own, not as loose release files: the
@@ -47,7 +48,7 @@
 // clipSetUrl() expect.
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateRawSync } from 'node:zlib';
@@ -162,9 +163,24 @@ function thumbnails(report) {
   }
   const posed = (a) => inside(POSED_THUMBS, `${a.name}.webp`);
   const missing = report.avatars.filter((a) => !existsSync(posed(a))).map((a) => a.name);
+  // A posed thumbnail older than the avatar's mid file was rendered from an
+  // earlier build: packaging it would ship the old picture.
+  const stale = report.avatars
+    .filter((a) => {
+      const mid = a.lods?.mid?.file ? inside(OUT, a.lods.mid.file) : null;
+      return existsSync(posed(a)) && mid && existsSync(mid) && statSync(posed(a)).mtimeMs < statSync(mid).mtimeMs;
+    })
+    .map((a) => a.name);
+  const problems = [];
+  if (missing.length) problems.push(`out/thumbs-posed/ has no thumbnail for ${missing.join(', ')}`);
+  if (stale.length) {
+    problems.push(
+      `out/thumbs-posed/ is older than the mid file for ${stale.join(', ')} (or the times were lost in a copy of out/): run \`node scripts/readme-images.mjs thumbs\` again`,
+    );
+  }
   return {
     source: (a) => (existsSync(posed(a)) ? posed(a) : null),
-    problems: missing.length ? [`out/thumbs-posed/ has no thumbnail for ${missing.join(', ')}`] : [],
+    problems,
   };
 }
 
