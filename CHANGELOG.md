@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The React Three Fiber example says so in its panel when an avatar file fails to load, naming the URL it tried and the `?base=` shortcut, instead of showing an empty canvas with the error only in the console; and it pulls the camera back by aspect ratio, so on a portrait phone all three people are in view head to toe ([#98](https://github.com/ch-bas/rocketbox-threejs/issues/98)).
+
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.

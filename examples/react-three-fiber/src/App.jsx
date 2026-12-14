@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { loadAvatar } from 'rocketbox-threejs';
 import { NeutralToneMapping } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { avatarUrl, CAMERA_FOV, CAMERA_TARGET, cameraPositionForAspect, loadFailureLine } from './framing.js';
 
 extend({ OrbitControls });
 
@@ -19,6 +20,7 @@ const AVATAR_BASE =
  */
 function useAvatarTemplate(id) {
   const [template, setTemplate] = useState(null);
+  const [failedUrl, setFailedUrl] = useState(null);
   useEffect(() => {
     let cancelled = false;
     let loaded = null;
@@ -30,14 +32,18 @@ function useAvatarTemplate(id) {
         loaded = avatar;
         setTemplate(avatar);
       })
-      .catch((error) => console.error(`Could not load ${id}:`, error));
+      .catch((error) => {
+        console.error(`Could not load ${id}:`, error);
+        if (!cancelled) setFailedUrl(avatarUrl(AVATAR_BASE, id));
+      });
     return () => {
       cancelled = true;
       loaded?.dispose();
       setTemplate(null);
+      setFailedUrl(null);
     };
   }, [id]);
-  return template;
+  return { template, failedUrl };
 }
 
 /** One copy of a template: its own bones and face weights, shared GPU data. */
@@ -74,12 +80,17 @@ function Person({ template, position, smile, jawOpen, blinkOffset }) {
   return avatar ? <primitive object={avatar.scene} position={position} dispose={null} /> : null;
 }
 
-function People({ smile, jawOpen }) {
-  const female = useAvatarTemplate('Female_Adult_01');
-  const male = useAvatarTemplate('Male_Adult_01');
+function People({ smile, jawOpen, onLoadFailures }) {
+  const { template: female, failedUrl: femaleFailedUrl } = useAvatarTemplate('Female_Adult_01');
+  const { template: male, failedUrl: maleFailedUrl } = useAvatarTemplate('Male_Adult_01');
   useEffect(() => {
     if (female && male) document.body.dataset.ready = 'true';
   }, [female, male]);
+  // The panel lives outside the Canvas, so report the failures up to App.
+  useEffect(() => {
+    onLoadFailures([femaleFailedUrl, maleFailedUrl].filter(Boolean));
+  }, [femaleFailedUrl, maleFailedUrl, onLoadFailures]);
+  useEffect(() => () => onLoadFailures([]), [onLoadFailures]);
   return (
     <>
       {female && <Person template={female} position={[-0.85, 0, -0.3]} smile={smile} jawOpen={jawOpen} blinkOffset={0} />}
@@ -93,7 +104,27 @@ function Orbit() {
   const { camera, gl } = useThree();
   const controls = useRef(null);
   useFrame(() => controls.current?.update());
-  return <orbitControls ref={controls} args={[camera, gl.domElement]} target={[0, 1.45, 0]} />;
+  return <orbitControls ref={controls} args={[camera, gl.domElement]} target={CAMERA_TARGET} />;
+}
+
+/**
+ * Keeps all three people in view when the window is portrait: the camera
+ * pulls back by aspect ratio (see framing.js). Once the visitor has orbited
+ * or zoomed away from the framed position, a resize leaves the camera alone.
+ */
+function Framing() {
+  const camera = useThree((state) => state.camera);
+  const size = useThree((state) => state.size);
+  const framed = useRef(null);
+  useEffect(() => {
+    const position = cameraPositionForAspect(size.width / size.height);
+    const untouched =
+      framed.current === null ||
+      camera.position.distanceTo({ x: framed.current[0], y: framed.current[1], z: framed.current[2] }) < 1e-6;
+    if (untouched) camera.position.set(...position);
+    framed.current = position;
+  }, [camera, size]);
+  return null;
 }
 
 /** Puts the renderer's GPU memory counts on window.__exampleInfo, to check that unmounting frees them. */
@@ -109,6 +140,8 @@ export function App() {
   const [smile, setSmile] = useState(0.7);
   const [jawOpen, setJawOpen] = useState(0.15);
   const [shown, setShown] = useState(true);
+  const [loadFailures, setLoadFailures] = useState([]);
+  const failureLine = loadFailureLine(loadFailures);
   return (
     <>
       <div className="panel">
@@ -122,9 +155,14 @@ export function App() {
           <input id="shown" type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} /> Show the people (unchecked:
           everything is disposed)
         </label>
+        {failureLine && (
+          <p className="error" role="alert">
+            {failureLine}
+          </p>
+        )}
       </div>
       <Canvas
-        camera={{ position: [0.4, 1.6, 3.4], fov: 35 }}
+        camera={{ position: cameraPositionForAspect(innerWidth / innerHeight), fov: CAMERA_FOV }}
         onCreated={({ gl }) => {
           gl.toneMapping = NeutralToneMapping;
         }}
@@ -133,7 +171,8 @@ export function App() {
         <hemisphereLight args={['#ffffff', '#40444c', 1.6]} />
         <directionalLight position={[1, 3, 2]} intensity={2.2} />
         <directionalLight position={[-2, 2, -2]} intensity={0.8} />
-        {shown && <People smile={smile} jawOpen={jawOpen} />}
+        {shown && <People smile={smile} jawOpen={jawOpen} onLoadFailures={setLoadFailures} />}
+        <Framing />
         <Orbit />
         <Stats />
       </Canvas>

@@ -82,3 +82,33 @@ test('CONTRIBUTING says how to move the examples to a new release', () => {
   assert.match(contributing, /npm install rocketbox-threejs@<version> --save-exact/);
   for (const name of VITE_EXAMPLES) assert.ok(contributing.includes(`examples/${name}`), `examples/${name} is not named`);
 });
+
+test('react-three-fiber: landscape framing is unchanged, portrait pulls back', async () => {
+  const { CAMERA_POSITION, CAMERA_TARGET, cameraPositionForAspect } = await import(
+    './react-three-fiber/src/framing.js'
+  );
+  // 1440 x 900 looks as it did before.
+  assert.deepEqual(cameraPositionForAspect(1440 / 900), CAMERA_POSITION);
+  // 390 x 844: far enough back that the outer people (x = +/-0.85, plus
+  // shoulders) fit across the horizontal field of view, on the same line
+  // from the target.
+  const portrait = cameraPositionForAspect(390 / 844);
+  const distance = Math.hypot(...portrait.map((value, i) => value - CAMERA_TARGET[i]));
+  const halfWidthAtTarget = distance * Math.tan(((35 / 2) * Math.PI) / 180) * (390 / 844);
+  assert.ok(halfWidthAtTarget >= 1.2, `half width ${halfWidthAtTarget} crops the outer people`);
+  assert.ok(portrait[2] > CAMERA_POSITION[2], 'the camera did not pull back');
+  // A square window needs a smaller pull-back than a portrait phone.
+  assert.ok(cameraPositionForAspect(1)[2] < portrait[2]);
+  assert.deepEqual(cameraPositionForAspect(Number.NaN), CAMERA_POSITION);
+});
+
+test('react-three-fiber: a failed load names the URL tried and the ?base= shortcut', async () => {
+  const { avatarUrl, loadFailureLine } = await import('./react-three-fiber/src/framing.js');
+  assert.equal(avatarUrl('./avatars/', 'Female_Adult_01'), './avatars/Female_Adult_01.mid.glb');
+  assert.equal(avatarUrl('./avatars', 'Male_Adult_01'), './avatars/Male_Adult_01.mid.glb');
+  assert.equal(loadFailureLine([]), null);
+  const line = loadFailureLine(['./avatars/Female_Adult_01.mid.glb', './avatars/Male_Adult_01.mid.glb']);
+  assert.match(line, /\.\/avatars\/Female_Adult_01\.mid\.glb/);
+  assert.match(line, /\.\/avatars\/Male_Adult_01\.mid\.glb/);
+  assert.match(line, /\?base=https:\/\/ch-bas\.github\.io\/rocketbox-threejs\//);
+});
