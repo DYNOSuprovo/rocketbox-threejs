@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - The React Three Fiber example says so in its panel when an avatar file fails to load, naming the URL it tried and the `?base=` shortcut, instead of showing an empty canvas with the error only in the console; and it pulls the camera back by aspect ratio, so on a portrait phone all three people are in view head to toe ([#98](https://github.com/ch-bas/rocketbox-threejs/issues/98)).
+- Demo: selected levels, animation chips and pressed buttons stay visible in forced colours. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#143](https://github.com/ch-bas/rocketbox-threejs/pull/143), [#90](https://github.com/ch-bas/rocketbox-threejs/issues/90)).
 
 ## [0.1.3] - 2026-12-13
 
