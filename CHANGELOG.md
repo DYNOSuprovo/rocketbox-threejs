@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Disposing one of two handles on the same scene no longer removes the avatar for the other handle: the scene stays attached, with its skeletons, until the last handle on it is disposed ([#8](https://github.com/ch-bas/rocketbox-threejs/issues/8)).
+- Demo: selected levels, animation chips and pressed buttons stay visible in forced colours. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#143](https://github.com/ch-bas/rocketbox-threejs/pull/143), [#90](https://github.com/ch-bas/rocketbox-threejs/issues/90)).
 
 ## [0.1.3] - 2026-12-13
 
