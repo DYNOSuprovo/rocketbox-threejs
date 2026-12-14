@@ -5,7 +5,7 @@ import { AvatarAnimator, clipSetUrl, clipSkeletonFor, loadAvatar, loadClipSet } 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { TALK_SEQUENCE, animParams, groupMorphs, morphLabel, snippet } from './avatars.js';
+import { TALK_SEQUENCE, animParams, faceWeights, groupMorphs, morphLabel, snippet } from './avatars.js';
 
 const $ = (id) => document.getElementById(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -103,8 +103,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   let shown = null; // { record, lod } last asked for
   let loadToken = 0;
   let morphNames = [];
-  const weights = new Map(); // face slider values, kept across avatars
-  for (const [k, v] of firstParams) if (/^(AK|AA_VI|AU|SR|HB)_/.test(k)) weights.set(k, Number(v) || 0);
+  const weights = faceWeights(firstParams); // face slider values, kept across avatars
   let talking = false;
   let talkStart = 0;
   const seconds = () => performance.now() / 1000;
