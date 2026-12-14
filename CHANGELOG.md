@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Demo: selected levels, animation chips and pressed buttons stay visible in forced colours. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#143](https://github.com/ch-bas/rocketbox-threejs/pull/143), [#90](https://github.com/ch-bas/rocketbox-threejs/issues/90)).
 - The release zips no longer depend on the machine's locale: `pipeline/package.mjs` sorts zip entries by code unit instead of `localeCompare` (under `LANG=cs_CZ.UTF-8`, "Chef" sorted after "Fire", changing the archive and its sha256). The entry order of the zips changes from this release on, in every locale: collation ignores case first and code units do not, so `CREDITS.md` and `LICENSE-ROCKETBOX.md` move up and `index.json` moves to the end of each level zip. The copy of `index.json` next to the zips records the `nodeVersion` and `zlibVersion` that packed the release, whose bundled zlib the deflated bytes depend on; the manifest inside the zips leaves them out, so the archives do not differ between Node patch versions with the same zlib ([#22](https://github.com/ch-bas/rocketbox-threejs/issues/22)).
 
 ## [0.1.3] - 2026-12-13
