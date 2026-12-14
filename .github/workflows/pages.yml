@@ -239,7 +239,21 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.again.outputs.page_url }}
     steps:
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      # The concurrency group above keeps two runs of this workflow apart, but
+      # Pages can still be finishing the deployment before this one when the
+      # request arrives, and refuses it ("due to in progress deployment"). That
+      # left the site on an older build once. Wait and ask a second time; a
+      # second refusal fails the run.
+      - name: Wait before the second try
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 120
+
+      - id: again
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

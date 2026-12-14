@@ -160,7 +160,7 @@ shellcheck scripts/*.sh
 
 In a workflow, pin every action by its full commit SHA with the version in a comment, as the existing ones do.
 
-A pull request gets its area labels (`library`, `demo`, `pipeline`, `examples`, `documentation`, `ci`) from the paths it changes: `.github/labeler.yml` maps paths to labels, and `.github/workflows/labeler.yml` applies them. That workflow runs on `pull_request_target`, so it must never check out or run the pull request's code. Labels are only added; remove a wrong one by hand.
+A pull request gets its area labels (`library`, `demo`, `pipeline`, `examples`, `documentation`, `ci`) from the paths it changes: `.github/labeler.yml` maps paths to labels, and `.github/workflows/labeler.yml` applies them. That workflow starts when a pull request's CI run is requested (`workflow_run`) and runs with a token that may write labels, so it must never check out or run the pull request's code. To label by hand, run it from Actions > Labeler > Run workflow, with the pull request numbers or with nothing for every open one. Labels are only added; remove a wrong one by hand.
 
 ## Commits and pull requests
 
