@@ -392,3 +392,27 @@ test('npm run package refuses a report with stale avatars', (t) => {
   assert.match(res.stderr, new RegExp(`error: 1 avatar\\(s\\) are stale .*: ${B}`));
   assert.ok(!existsSync(join(root, 'release')));
 });
+
+test('npm run package refuses a posed thumbnail older than its mid file', (t) => {
+  const root = sandbox(t);
+  fillOut(root, [A, B]);
+  const thumbs = join(root, 'out', 'thumbs-posed');
+  mkdirSync(thumbs, { recursive: true });
+  for (const name of [A, B]) writeFileSync(join(thumbs, `${name}.webp`), 'thumb');
+  const past = new Date(Date.now() - 60_000);
+  const future = new Date(Date.now() + 60_000);
+  utimesSync(join(thumbs, `${A}.webp`), past, past);
+  utimesSync(join(thumbs, `${B}.webp`), future, future);
+  cpSync(join(REPO, 'package.json'), join(root, 'package.json'));
+  const res = spawnSync(process.execPath, [join(root, 'pipeline', 'package.mjs'), '--out', join(root, 'release')], { encoding: 'utf8' });
+  assert.equal(res.status, 1, res.stderr);
+  assert.match(res.stderr, new RegExp(`error: out/thumbs-posed/ is older than the mid file for ${A}:`));
+  assert.doesNotMatch(res.stderr, new RegExp(`older than the mid file for [^\\n]*${B}`));
+  assert.ok(!existsSync(join(root, 'release')));
+});
+
+test('readme-images refuses an unknown target and lists the valid ones', () => {
+  const res = spawnSync(process.execPath, [join(REPO, 'scripts', 'readme-images.mjs'), 'thumb'], { encoding: 'utf8' });
+  assert.equal(res.status, 1, res.stderr);
+  assert.match(res.stderr, /unknown target thumb: expected one or more of hero, clips, avatars, social, thumbs/);
+});

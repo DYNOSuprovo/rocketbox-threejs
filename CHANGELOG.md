@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `node scripts/readme-images.mjs` with a mistyped target (such as `thumb` for `thumbs`) exits with an error listing the valid targets instead of rendering nothing and succeeding, and it picks the graphics backend per platform (the GPU on macOS, SwiftShader elsewhere, `DEMO_GL` to override) instead of always passing the macOS-only `--use-angle=metal`. `npm run package` refuses a posed thumbnail older than its avatar's `mid` file, so a rebuilt avatar cannot ship with the previous picture ([#26](https://github.com/ch-bas/rocketbox-threejs/issues/26)).
+
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
