@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Disposing one of two handles on the same scene no longer removes the avatar for the other handle: the scene stays attached, with its skeletons, until the last handle on it is disposed ([#8](https://github.com/ch-bas/rocketbox-threejs/issues/8)).
+
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
