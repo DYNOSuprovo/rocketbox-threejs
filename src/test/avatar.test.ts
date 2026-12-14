@@ -214,6 +214,22 @@ describe('Avatar', () => {
     copy.dispose();
     expect(freed).toEqual(['geometry']);
   });
+
+  it('two handles on one scene: disposing the second first keeps the scene too', async () => {
+    const avatar = await loadFixture();
+    const second = avatarFromGltf({ scene: avatar.scene });
+    const parent = new Scene();
+    parent.add(avatar.scene);
+    const skeletonDispose = vi.spyOn(avatar.skeleton as NonNullable<typeof avatar.skeleton>, 'dispose');
+    second.dispose();
+    second.dispose(); // repeated dispose must not count twice
+    expect(avatar.disposed).toBe(false);
+    expect(avatar.scene.parent).toBe(parent);
+    expect(skeletonDispose).not.toHaveBeenCalled();
+    avatar.dispose();
+    expect(avatar.scene.parent).toBeNull();
+    expect(skeletonDispose).toHaveBeenCalledOnce();
+  });
 });
 
 describe('hair option', () => {
