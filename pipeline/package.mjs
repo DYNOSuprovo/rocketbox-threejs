@@ -31,7 +31,8 @@
 // out, so the zips do not differ between Node patch versions whose zlib
 // deflates to the same bytes.
 //
-// A release must be complete: the script refuses (exit 1) when report.json
+// A release must be complete: the script refuses (exit 1) when a .glb it
+// packs lacks the asset.copyright notice, when report.json
 // lists failures or stale avatars (files kept from an earlier build after a
 // failed rebuild), when its avatars differ from pipeline/avatars.json, when
 // they were built with different face-shape sets, or when out/animations/ is
@@ -52,6 +53,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync,
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateRawSync } from 'node:zlib';
+import { copyrightProblem, LICENSE, requireCopyright } from './copyright.mjs';
 import { checkId, inside } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -216,6 +218,8 @@ function animations() {
       continue;
     }
     const data = readFileSync(path);
+    const notice = copyrightProblem(`out/animations/${name}`, data, 'node pipeline/build-anims.mjs --pack-only');
+    if (notice) problems.push(notice);
     if (data.length !== s.bytes) problems.push(`out/animations/${name} is ${data.length} bytes, its index.json says ${s.bytes}`);
     files.push({ name, data });
     listed.push({ file: name, skeleton, rig: s.rig, bytes: data.length, gzipBytes: s.gzipBytes, sha256: sha256(data) });
@@ -290,7 +294,7 @@ function main() {
     version: pkg.version,
     upstream: { repository: report.upstream.repository, commit: report.upstream.commit },
     copyright: report.copyright,
-    license: 'MIT (see LICENSE-ROCKETBOX.md)',
+    license: LICENSE,
     textureFormat: report.textureFormat,
     extensions: [...new Set(report.avatars.flatMap((a) => Object.values(a.lods).flatMap((l) => l.extensions)))].sort(),
     levels: Object.fromEntries(levels.map((lod) => [lod, {
@@ -326,6 +330,7 @@ function main() {
     for (const lod of levels) {
       const s = a.lods[lod];
       const data = readFileSync(inside(OUT, s.file));
+      requireCopyright(s.file, data, 'npm run build');
       if (data.length !== s.bytes) throw new Error(`${s.file} changed since the build (${data.length} bytes, report says ${s.bytes})`);
       entry.levels[lod] = {
         file: s.file,

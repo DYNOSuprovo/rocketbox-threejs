@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Document, NodeIO } from '@gltf-transform/core';
 import sharp from 'sharp';
 import { findBlender, probeBlender } from './blender.mjs';
+import { COPYRIGHT } from './copyright.mjs';
 
 test('the report entry names each level file by its bare basename', () => {
   const source = readFileSync(new URL('./build.mjs', import.meta.url), 'utf8');
@@ -427,4 +428,93 @@ test('readme-images refuses an unknown target and lists the valid ones', (t) => 
   const res = spawnSync(process.execPath, [join(REPO, 'scripts', 'readme-images.mjs'), 'thumb'], { encoding: 'utf8', env });
   assert.equal(res.status, 1, res.stderr);
   assert.match(res.stderr, /unknown target thumb: expected one or more of hero, clips, avatars, social, thumbs/);
+});
+
+// A one-avatar out/ the packager can read with --allow-partial (the catalogue
+// has more avatars, and there are no animations or posed thumbnails).
+async function fillPackageable(root, copyright) {
+  const out = join(root, 'out');
+  mkdirSync(out, { recursive: true });
+  const doc = new Document();
+  if (copyright !== undefined) doc.getRoot().getAsset().copyright = copyright;
+  doc.createScene().addChild(doc.createNode('avatar'));
+  const data = Buffer.from(await new NodeIO().writeBinary(doc));
+  const lods = {};
+  for (const lod of LEVELS) {
+    const file = `${A}.${lod}.glb`;
+    writeFileSync(join(out, file), data);
+    lods[lod] = { file, bytes: data.length, gzipBytes: 1, triangles: 1, vertices: 3, morphTargets: 0, textures: [], extensions: [] };
+  }
+  writeFileSync(join(out, 'report.json'), JSON.stringify({
+    upstream: { repository: 'microsoft/Microsoft-Rocketbox', commit: 'abc' },
+    copyright: COPYRIGHT,
+    textureFormat: 'webp',
+    morphs: ['arkit', 'visemes'],
+    lods: Object.fromEntries(LEVELS.map((lod) => [lod, { morphs: ['arkit', 'visemes'] }])),
+    avatars: [{ name: A, category: 'adults', gender: 'female', age: 'adult', profession: null, raw: { bones: 1 }, thumbnail: null, morphs: ['arkit', 'visemes'], lods }],
+    failed: [],
+    stale: [],
+  }));
+  cpSync(join(REPO, 'package.json'), join(root, 'package.json'));
+}
+
+test('npm run package refuses an avatar .glb without the copyright notice', async (t) => {
+  const root = sandbox(t);
+  await fillPackageable(root);
+  const res = spawnSync(process.execPath, [join(root, 'pipeline', 'package.mjs'), '--allow-partial', '--out', join(root, 'release')], { encoding: 'utf8' });
+  assert.equal(res.status, 1, res.stderr);
+  assert.match(res.stderr, new RegExp(`${A}\\.high\\.glb has no asset\\.copyright notice`));
+  assert.match(res.stderr, /run `npm run build` before packaging/);
+  assert.ok(!existsSync(join(root, 'release')));
+});
+
+test('npm run package packs an avatar .glb that carries the notice', async (t) => {
+  const root = sandbox(t);
+  await fillPackageable(root, COPYRIGHT);
+  const res = spawnSync(process.execPath, [join(root, 'pipeline', 'package.mjs'), '--allow-partial', '--out', join(root, 'release')], { encoding: 'utf8' });
+  assert.equal(res.status, 0, res.stderr);
+  assert.ok(existsSync(join(root, 'release', 'index.json')));
+});
+
+// out/animations/ as build-anims.mjs leaves it, with the given asset.copyright
+// per skeleton (undefined: none), matching pipeline/clips.json.
+async function fillAnimations(root, copyrights) {
+  const dir = join(root, 'out', 'animations');
+  mkdirSync(dir, { recursive: true });
+  const skeletons = {};
+  for (const skeleton of ['female', 'male']) {
+    const doc = new Document();
+    if (copyrights[skeleton] !== undefined) doc.getRoot().getAsset().copyright = copyrights[skeleton];
+    doc.createScene().addChild(doc.createNode('rig'));
+    const data = Buffer.from(await new NodeIO().writeBinary(doc));
+    const file = `rocketbox-anims-${skeleton}.glb`;
+    writeFileSync(join(dir, file), data);
+    skeletons[skeleton] = { file, rig: skeleton, bytes: data.length, gzipBytes: 1 };
+  }
+  const clips = JSON.parse(readFileSync(join(REPO, 'pipeline', 'clips.json'), 'utf8')).clips
+    .map((c) => ({ name: c.name, duration: { female: 1, male: 1 } }));
+  writeFileSync(join(dir, 'index.json'), JSON.stringify({ copyright: COPYRIGHT, fps: 30, sourceBytes: 1, skeletons, clips }));
+}
+
+test('npm run package refuses clip files without the copyright notice, and --allow-partial leaves them out', async (t) => {
+  const root = sandbox(t);
+  await fillPackageable(root, COPYRIGHT);
+  await fillAnimations(root, {});
+  const pack = (argv) => spawnSync(process.execPath, [join(root, 'pipeline', 'package.mjs'), ...argv, '--out', join(root, 'release')], { encoding: 'utf8' });
+  const res = pack([]);
+  assert.equal(res.status, 1, res.stderr);
+  for (const skeleton of ['female', 'male']) {
+    assert.match(res.stderr, new RegExp(`error: out/animations/rocketbox-anims-${skeleton}\\.glb has no asset\\.copyright notice`));
+  }
+  assert.match(res.stderr, /run `node pipeline\/build-anims\.mjs --pack-only` before packaging/);
+  assert.match(res.stderr, /Not packaging an incomplete release/);
+  assert.ok(!existsSync(join(root, 'release')));
+
+  const partial = pack(['--allow-partial']);
+  assert.equal(partial.status, 0, partial.stderr);
+  for (const skeleton of ['female', 'male']) {
+    assert.match(partial.stderr, new RegExp(`warning: out/animations/rocketbox-anims-${skeleton}\\.glb has no asset\\.copyright notice`));
+  }
+  assert.ok(existsSync(join(root, 'release', 'index.json')));
+  assert.ok(!existsSync(join(root, 'release', 'rocketbox-threejs-animations.zip')));
 });
