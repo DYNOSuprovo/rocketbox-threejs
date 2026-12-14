@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { emptyDoc } from './build-anims.mjs';
-import { COPYRIGHT, glbCopyright, requireCopyright } from './copyright.mjs';
+import { COPYRIGHT, copyrightProblem, glbCopyright, requireCopyright } from './copyright.mjs';
 
 async function glb(copyright) {
   const doc = new Document();
@@ -20,8 +20,21 @@ test('glbCopyright reads asset.copyright, and only that', async () => {
 });
 
 test('requireCopyright refuses a .glb without the notice', async () => {
-  requireCopyright('a.glb', await glb(COPYRIGHT));
-  assert.throws(() => requireCopyright('a.glb', Buffer.from('not a glb')), /a\.glb has no asset\.copyright notice/);
+  requireCopyright('a.glb', await glb(COPYRIGHT), 'npm run build');
+  assert.throws(
+    () => requireCopyright('a.glb', Buffer.from('not a glb'), 'npm run build'),
+    /a\.glb has no asset\.copyright notice .*run `npm run build` before packaging/,
+  );
+});
+
+test('copyrightProblem names the rebuild command, and prints a notice that differs', async () => {
+  assert.equal(copyrightProblem('a.glb', await glb(COPYRIGHT), 'npm run build'), null);
+  assert.match(
+    copyrightProblem('out/animations/rocketbox-anims-female.glb', await glb(), 'node pipeline/build-anims.mjs --pack-only'),
+    /has no asset\.copyright notice .*run `node pipeline\/build-anims\.mjs --pack-only` before packaging/,
+  );
+  const trailing = copyrightProblem('a.glb', await glb(`${COPYRIGHT} `), 'npm run build');
+  assert.ok(trailing.includes(`has asset.copyright ${JSON.stringify(`${COPYRIGHT} `)}, not the Rocketbox notice`), trailing);
 });
 
 test('a clip set document carries the notice', async () => {

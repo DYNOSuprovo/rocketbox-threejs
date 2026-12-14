@@ -61,7 +61,7 @@ The release (`out/release/`, 590 MB, published as the GitHub release `v0.1.0`) h
 
 `index.json` lists each avatar's id, category, gender, age, profession, bone count, and per level the file name, size, gzip size, sha256, triangles, vertices, face-shape count and map count, plus the archives' sizes and sha256. Every `.glb` carries `asset.copyright` = "Copyright (c) 2020 Microsoft. Microsoft Rocketbox, MIT License". Extensions used: `EXT_meshopt_compression`, `EXT_texture_webp`, `KHR_mesh_quantization`.
 
-`npm run package` refuses to write a release (exit 1) when `report.json` lists failures or stale avatars (files kept from an earlier build after a failed rebuild), when its avatars differ from `pipeline/avatars.json`, or when they were built with different `--morphs` sets; `--allow-partial` packages anyway. Every sha256 in `index.json` was checked against the files, and `unzip -t` passes on every zip.
+`npm run package` refuses to write a release (exit 1) when `report.json` lists failures or stale avatars (files kept from an earlier build after a failed rebuild), when its avatars differ from `pipeline/avatars.json`, when they were built with different `--morphs` sets, or when a `.glb` it packs lacks the Rocketbox `asset.copyright` notice; `--allow-partial` packages anyway. Every sha256 in `index.json` was checked against the files, and `unzip -t` passes on every zip.
 
 ## Build time
 

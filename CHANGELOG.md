@@ -6,13 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Fixed
-
-- The clip sets (`rocketbox-anims-female.glb`, `rocketbox-anims-male.glb`) carry the Rocketbox copyright notice in `asset.copyright`, like the avatar files, and their `index.json` names the copyright and licence. `npm run package` refuses any `.glb` without the notice ([#77](https://github.com/ch-bas/rocketbox-threejs/issues/77)).
-
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
+
+### Fixed
+
+- The clip sets (`rocketbox-anims-female.glb`, `rocketbox-anims-male.glb`) carry the Rocketbox copyright notice in `asset.copyright`, like the avatar files, and their `index.json` names the copyright and licence. `npm run package` refuses any `.glb` without the notice; existing clip sets need repacking with `node pipeline/build-anims.mjs --pack-only` before it accepts them ([#77](https://github.com/ch-bas/rocketbox-threejs/issues/77)).
 
 ## [0.1.3] - 2026-12-13
 

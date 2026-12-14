@@ -20,9 +20,22 @@ export function glbCopyright(data) {
   }
 }
 
+/**
+ * Why the .glb may not be packed, or null when it carries the notice. The
+ * match is exact, so a notice that is there but differs is printed as found;
+ * `rebuild` names the command that writes the file again.
+ */
+export function copyrightProblem(name, data, rebuild) {
+  const found = glbCopyright(data);
+  if (found === COPYRIGHT) return null;
+  const what = found === null
+    ? `has no asset.copyright notice ("${COPYRIGHT}")`
+    : `has asset.copyright ${JSON.stringify(found)}, not the Rocketbox notice ("${COPYRIGHT}")`;
+  return `${name} ${what}: run \`${rebuild}\` before packaging`;
+}
+
 /** Throws unless the .glb carries the Rocketbox copyright notice. */
-export function requireCopyright(name, data) {
-  if (glbCopyright(data) !== COPYRIGHT) {
-    throw new Error(`${name} has no asset.copyright notice ("${COPYRIGHT}"): rebuild it before packaging`);
-  }
+export function requireCopyright(name, data, rebuild) {
+  const problem = copyrightProblem(name, data, rebuild);
+  if (problem) throw new Error(problem);
 }

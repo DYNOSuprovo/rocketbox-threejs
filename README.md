@@ -338,7 +338,7 @@ The build has two steps:
 1. `pipeline/convert.py` (Blender): FBX to glTF. Rebuilds the materials from the textures on disk, applies the armature's scale and turn so the rest pose stands in metres on the ground, limits skin weights to 4 per vertex and exports the shape keys as morph targets.
 2. `pipeline/build.mjs` (glTF-Transform, meshoptimizer, sharp): per level, moves the body into a mesh without morph targets, keeps the chosen face shapes, simplifies the `low` mesh, resizes the textures and encodes them as WebP, then quantises and compresses the geometry with meshopt.
 
-The build runs several avatars at once; one that fails makes the run exit 1, without stopping the others. A build never deletes output it cannot replace: an avatar whose sources are missing is skipped, and one whose rebuild fails keeps its earlier files. The report lists avatars without output under `failed` and avatars whose files are from an earlier build under `stale`; `npm run package` refuses both. The whole library takes about 4 minutes with `--jobs 4` on an Apple M3 Pro. Options:
+The build runs several avatars at once; one that fails makes the run exit 1, without stopping the others. A build never deletes output it cannot replace: an avatar whose sources are missing is skipped, and one whose rebuild fails keeps its earlier files. The report lists avatars without output under `failed` and avatars whose files are from an earlier build under `stale`; `npm run package` refuses both, and any avatar `.glb` without the Rocketbox `asset.copyright` notice. The whole library takes about 4 minutes with `--jobs 4` on an Apple M3 Pro. Options:
 
 ```bash
 npm run build -- --only Male_Adult_01          # one avatar, any of the 115
@@ -360,7 +360,7 @@ out/report.json           sizes, triangles, bones, face shapes, textures, failur
 
 The release's thumbnails are posed instead: `node scripts/readme-images.mjs thumbs` renders every avatar headless in the `idle_breathe` clip (Playwright and a GPU, about 20 s for all 115) to `out/thumbs-posed/<Name>.webp`, 256 x 144 like the previews they replace. The demo serves them when they are there.
 
-`npm run package` (`pipeline/package.mjs`) then writes `out/release/` (or `--out <dir>`): one zip per level, the thumbnails zip, the animations zip and `index.json` (see [Download](#download)). It refuses an incomplete set: a report with failures, a different number of avatars than `pipeline/avatars.json`, avatars built with different `--morphs` sets, clip files that are missing or do not match `out/animations/index.json` (see the animation steps below), or an `out/thumbs-posed/` that lacks an avatar. Without `out/thumbs-posed/` it packs the upstream previews and warns. `--allow-partial` packages anyway.
+`npm run package` (`pipeline/package.mjs`) then writes `out/release/` (or `--out <dir>`): one zip per level, the thumbnails zip, the animations zip and `index.json` (see [Download](#download)). It refuses an incomplete set: a report with failures, a different number of avatars than `pipeline/avatars.json`, avatars built with different `--morphs` sets, clip files that are missing or do not match `out/animations/index.json` (see the animation steps below), a `.glb` without the Rocketbox `asset.copyright` notice, or an `out/thumbs-posed/` that lacks an avatar. Without `out/thumbs-posed/` it packs the upstream previews and warns. `--allow-partial` packages anyway.
 
 One avatar by hand in Blender, for the options only `convert.py` has (`--alpha clip` for alpha-clipped hair, `--no-roughness` for a flat roughness); then optimise it with `--skip-blender`:
 
@@ -380,7 +380,7 @@ node pipeline/download-anims.mjs   # the 50 FBX clips (133.8 MB) into cache/Anim
 node pipeline/build-anims.mjs      # Blender, then packing: out/animations/
 ```
 
-`download-anims.mjs` checks each file's size and skips the files it already has, so it can be stopped and run again. `build-anims.mjs` runs 4 Blender processes at a time (`--jobs <n>`) and skips the clips whose output is newer than the source; `--force` converts all of them again and `--only <clip>` converts one. It writes the two clip files and `index.json` to `out/animations/`. `npm run package` adds them to the release as `rocketbox-threejs-animations.zip` and refuses to package when a clip file is missing or does not match `index.json`.
+`download-anims.mjs` checks each file's size and skips the files it already has, so it can be stopped and run again. `build-anims.mjs` runs 4 Blender processes at a time (`--jobs <n>`) and skips the clips whose output is newer than the source; `--force` converts all of them again and `--only <clip>` converts one. It writes the two clip files and `index.json` to `out/animations/`. `npm run package` adds them to the release as `rocketbox-threejs-animations.zip` and refuses to package when a clip file is missing, does not match `index.json`, or lacks the Rocketbox `asset.copyright` notice.
 
 The demo page browses what the build wrote:
 
