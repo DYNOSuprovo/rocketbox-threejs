@@ -16,16 +16,20 @@
 //                               the clip sets from pipeline/build-anims.mjs:
 //                               rocketbox-anims-female.glb, -male.glb and
 //                               their own index.json, with the same notices
-//   index.json                  the manifest: the Node version that packed
-//                               the release, each avatar's id, metadata and
+//   index.json                  the manifest: each avatar's id, metadata and
 //                               levels with file names, sizes and sha256, the
-//                               clip files with sizes and sha256, and every
-//                               archive's size and sha256
+//                               clip files with sizes and sha256, and (in the
+//                               copy next to the zips only) every archive's
+//                               size and sha256 and the Node and zlib versions
+//                               that packed the release
 //
 // The zips are deterministic (fixed timestamps, entries sorted by code
 // unit, never by locale), deflated; no dependencies beyond Node 22
 // (zlib.crc32). The deflated bytes still depend on the zlib bundled with
-// Node, so index.json records the Node version that packed the release.
+// Node, so the copy of index.json next to the zips records the Node and zlib
+// versions that packed the release. The manifest inside each zip leaves them
+// out, so the zips do not differ between Node patch versions whose zlib
+// deflates to the same bytes.
 //
 // A release must be complete: the script refuses (exit 1) when report.json
 // lists failures or stale avatars (files kept from an earlier build after a
@@ -43,7 +47,7 @@
 // clipSetUrl() expect.
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateRawSync } from 'node:zlib';
@@ -268,7 +272,6 @@ function main() {
   const index = {
     name: PREFIX,
     version: pkg.version,
-    nodeVersion: process.version,
     upstream: { repository: report.upstream.repository, commit: report.upstream.commit },
     copyright: report.copyright,
     license: 'MIT (see LICENSE-ROCKETBOX.md)',
@@ -330,7 +333,9 @@ function main() {
   rmSync(RELEASE, { recursive: true, force: true });
   mkdirSync(RELEASE, { recursive: true });
   // The manifest inside each zip lists the avatars; archive sizes and hashes
-  // are only in the copy next to the zips (a zip can't hash itself).
+  // and the Node and zlib versions are only in the copy next to the zips (a
+  // zip can't hash itself, and the versions would make every zip differ
+  // between Node patch versions even when zlib deflates to the same bytes).
   const inner = Buffer.from(`${JSON.stringify(index, null, 2)}\n`);
   const archives = {};
   const parts = [...Object.entries(files), ['thumbs', thumbEntries]];
@@ -347,10 +352,26 @@ function main() {
     console.log(`${name.padEnd(34)} ${(data.length / 2 ** 20).toFixed(1).padStart(7)} MB  ${entries.length} files  ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   }
   index.archives = archives;
+  index.nodeVersion = process.version;
+  index.zlibVersion = process.versions.zlib;
   writeFileSync(join(RELEASE, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
   for (const n of notices) writeFileSync(join(RELEASE, n.name), n.data);
   const clipNote = anims.info ? `, ${anims.info.clips.length} clips per skeleton` : ', no animations';
   console.log(`wrote ${RELEASE.startsWith(ROOT) ? RELEASE.slice(ROOT.length + 1) : RELEASE}/ (${index.avatars.length} avatars, levels ${levels.join(', ')}${clipNote})`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+// Run as a command, not imported. Both paths are resolved with realpathSync:
+// a checkout may sit behind a symlink (on macOS the temp folder does,
+// /var -> /private/var), and comparing a symlinked argv[1] with the module's
+// real path would silently do nothing and exit 0. argv[1] may also be
+// undefined or name no file (a REPL, an import from a test): then this module
+// was imported, and importing it must stay side-effect-free.
+function isMain() {
+  try {
+    return process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) main();

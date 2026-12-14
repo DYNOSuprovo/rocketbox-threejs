@@ -6,13 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Fixed
-
-- The release zips no longer depend on the machine's locale: `pipeline/package.mjs` sorts zip entries by code unit instead of `localeCompare` (under `LANG=cs_CZ.UTF-8`, "Chef" sorted after "Fire", changing the archive and its sha256), and `index.json` records the Node version that packed the release, whose bundled zlib the deflated bytes depend on ([#22](https://github.com/ch-bas/rocketbox-threejs/issues/22)).
-
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
+
+### Fixed
+
+- The release zips no longer depend on the machine's locale: `pipeline/package.mjs` sorts zip entries by code unit instead of `localeCompare` (under `LANG=cs_CZ.UTF-8`, "Chef" sorted after "Fire", changing the archive and its sha256). The entry order of the zips changes from this release on, in every locale: collation ignores case first and code units do not, so `CREDITS.md` and `LICENSE-ROCKETBOX.md` move up and `index.json` moves to the end of each level zip. The copy of `index.json` next to the zips records the `nodeVersion` and `zlibVersion` that packed the release, whose bundled zlib the deflated bytes depend on; the manifest inside the zips leaves them out, so the archives do not differ between Node patch versions with the same zlib ([#22](https://github.com/ch-bas/rocketbox-threejs/issues/22)).
 
 ## [0.1.3] - 2026-12-13
 

@@ -2,32 +2,39 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { inflateRawSync } from 'node:zlib';
 import { zip } from './package.mjs';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 
-// "Chef" is the locale trap from the issue: cs_CZ collation treats "ch" as a
-// letter after "h", so a locale sort orders these Construction, Fire, Chef,
-// while code units order them Chef, Construction, Fire. The entries are
-// small enough to be stored rather than deflated, so the fixed sha256 does
-// not depend on the zlib bundled with Node either.
+// Real entry names from a release zip, chosen so the two sorts differ in
+// every locale, English included: collation ignores case at the first level,
+// so localeCompare orders these Construction_Male_01.glb, CREDITS.md,
+// index.json, LICENSE-ROCKETBOX.md (and under cs_CZ, whose "ch" is a letter
+// after "h", a "Chef" entry would also move after "Fire"). Code units order
+// them CREDITS.md, Construction_Male_01.glb, LICENSE-ROCKETBOX.md, index.json:
+// capitals before lowercase. The entries are small enough to be stored rather
+// than deflated, so the fixed sha256 does not depend on the zlib bundled with
+// Node either.
 const FIXTURE = [
-  { name: 'Fire.txt', data: Buffer.from('fire\n') },
-  { name: 'Chef.txt', data: Buffer.from('chef\n') },
-  { name: 'Construction.txt', data: Buffer.from('construction\n') },
+  { name: 'index.json', data: Buffer.from('{}\n') },
+  { name: 'LICENSE-ROCKETBOX.md', data: Buffer.from('license\n') },
+  { name: 'CREDITS.md', data: Buffer.from('credits\n') },
+  { name: 'Construction_Male_01.glb', data: Buffer.from('glb\n') },
 ];
-const FIXTURE_SHA256 = 'b2427adda593a0d8b6f562d5630899b5e14e2f82e11ed5b07a3bb6555230a472';
+const FIXTURE_SHA256 = 'bffb1eb66505fd170f0865018b68040f155a9b17e3a6e5285c2d53a398a5cb32';
 
 test('zip entries are sorted by code unit, not by locale', () => {
   const archive = zip(FIXTURE);
   const at = (name) => archive.indexOf(name);
-  assert.ok(at('Chef.txt') < at('Construction.txt'), 'Chef before Construction');
-  assert.ok(at('Construction.txt') < at('Fire.txt'), 'Construction before Fire');
+  assert.ok(at('CREDITS.md') < at('Construction_Male_01.glb'), 'CREDITS.md before Construction_Male_01.glb');
+  assert.ok(at('Construction_Male_01.glb') < at('LICENSE-ROCKETBOX.md'), 'Construction_Male_01.glb before LICENSE-ROCKETBOX.md');
+  assert.ok(at('LICENSE-ROCKETBOX.md') < at('index.json'), 'LICENSE-ROCKETBOX.md before index.json');
 });
 
 test('a small fixture zip has a fixed sha256, whatever the input order', () => {
@@ -37,7 +44,24 @@ test('a small fixture zip has a fixed sha256, whatever the input order', () => {
   }
 });
 
-test('index.json records the Node version that packed the release', (t) => {
+// One entry's contents from a zip this pipeline wrote (local headers, no data
+// descriptors), inflated when it was deflated.
+function zipEntry(archive, wanted) {
+  let offset = 0;
+  while (archive.readUInt32LE(offset) === 0x04034b50) {
+    const method = archive.readUInt16LE(offset + 8);
+    const size = archive.readUInt32LE(offset + 18);
+    const nameLength = archive.readUInt16LE(offset + 26);
+    const extraLength = archive.readUInt16LE(offset + 28);
+    const name = archive.subarray(offset + 30, offset + 30 + nameLength).toString('utf8');
+    const body = archive.subarray(offset + 30 + nameLength + extraLength, offset + 30 + nameLength + extraLength + size);
+    if (name === wanted) return method === 8 ? inflateRawSync(body) : body;
+    offset += 30 + nameLength + extraLength + size;
+  }
+  throw new Error(`no ${wanted} entry in the zip`);
+}
+
+test('the outer index.json records the Node and zlib versions, the manifest in the zips does not', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'rocketbox-package-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   cpSync(join(REPO, 'pipeline'), join(root, 'pipeline'), { recursive: true });
@@ -62,4 +86,21 @@ test('index.json records the Node version that packed the release', (t) => {
   assert.equal(res.status, 0, res.stderr);
   const index = JSON.parse(readFileSync(join(root, 'release', 'index.json'), 'utf8'));
   assert.equal(index.nodeVersion, process.version);
+  assert.equal(index.zlibVersion, process.versions.zlib);
+  // Inside the zips the versions would make every archive differ between Node
+  // patch versions even when zlib deflates to the same bytes.
+  const inner = JSON.parse(zipEntry(readFileSync(join(root, 'release', 'rocketbox-threejs-mid.zip')), 'index.json').toString('utf8'));
+  assert.equal('nodeVersion' in inner, false);
+  assert.equal('zlibVersion' in inner, false);
+});
+
+test('the command runs when started through a symlinked path', (t) => {
+  // On macOS the temp folder is a symlink (/var -> /private/var), so a test
+  // that copies the pipeline there starts it through one.
+  const root = mkdtempSync(join(tmpdir(), 'rocketbox-package-link-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  symlinkSync(dirname(fileURLToPath(import.meta.url)), join(root, 'pipeline'), 'dir');
+  const res = spawnSync(process.execPath, [join(root, 'pipeline', 'package.mjs'), '--no-such-option'], { encoding: 'utf8' });
+  assert.notEqual(res.status, 0, 'a silent exit 0 would mean nothing was packaged');
+  assert.match(res.stderr, /unknown argument --no-such-option/);
 });
