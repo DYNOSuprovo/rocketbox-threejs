@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The release zips no longer depend on the machine's locale: `pipeline/package.mjs` sorts zip entries by code unit instead of `localeCompare` (under `LANG=cs_CZ.UTF-8`, "Chef" sorted after "Fire", changing the archive and its sha256), and `index.json` records the Node version that packed the release, whose bundled zlib the deflated bytes depend on ([#22](https://github.com/ch-bas/rocketbox-threejs/issues/22)).
+
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.

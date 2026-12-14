@@ -16,13 +16,16 @@
 //                               the clip sets from pipeline/build-anims.mjs:
 //                               rocketbox-anims-female.glb, -male.glb and
 //                               their own index.json, with the same notices
-//   index.json                  the manifest: each avatar's id, metadata and
+//   index.json                  the manifest: the Node version that packed
+//                               the release, each avatar's id, metadata and
 //                               levels with file names, sizes and sha256, the
 //                               clip files with sizes and sha256, and every
 //                               archive's size and sha256
 //
-// The zips are deterministic (fixed timestamps, sorted entries), deflated;
-// no dependencies beyond Node 22 (zlib.crc32).
+// The zips are deterministic (fixed timestamps, entries sorted by code
+// unit, never by locale), deflated; no dependencies beyond Node 22
+// (zlib.crc32). The deflated bytes still depend on the zlib bundled with
+// Node, so index.json records the Node version that packed the release.
 //
 // A release must be complete: the script refuses (exit 1) when report.json
 // lists failures or stale avatars (files kept from an earlier build after a
@@ -57,12 +60,15 @@ const POSED_THUMBS = join(OUT, 'thumbs-posed');
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 // A minimal zip writer: deflate (or store when that is not smaller), no zip64
-// (each archive must stay under 4 GB), DOS time fixed at 1980-01-01.
-function zip(entries) {
+// (each archive must stay under 4 GB), DOS time fixed at 1980-01-01. Entries
+// are sorted by code unit (< on strings), not localeCompare: a locale sort
+// (cs_CZ puts "Chef" after "Fire") would change the archive bytes, and so
+// its sha256, with the machine's locale.
+export function zip(entries) {
   const locals = [];
   const centrals = [];
   let offset = 0;
-  for (const { name, data } of [...entries].sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const { name, data } of [...entries].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     const nameBuf = Buffer.from(name, 'utf8');
     const deflated = deflateRawSync(data, { level: 9 });
     const stored = deflated.length >= data.length;
@@ -262,6 +268,7 @@ function main() {
   const index = {
     name: PREFIX,
     version: pkg.version,
+    nodeVersion: process.version,
     upstream: { repository: report.upstream.repository, commit: report.upstream.commit },
     copyright: report.copyright,
     license: 'MIT (see LICENSE-ROCKETBOX.md)',
@@ -346,4 +353,4 @@ function main() {
   console.log(`wrote ${RELEASE.startsWith(ROOT) ? RELEASE.slice(ROOT.length + 1) : RELEASE}/ (${index.avatars.length} avatars, levels ${levels.join(', ')}${clipNote})`);
 }
 
-main();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
