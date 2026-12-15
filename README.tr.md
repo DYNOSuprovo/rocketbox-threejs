@@ -188,7 +188,7 @@ const avatar = await loadAvatar({ id: 'Female_Adult_01', lod: 'mid', baseUrl: '/
 scene.add(avatar.scene);
 ```
 
-`lod` değeri `'high'`, `'mid'` (varsayılan), `'low'` veya `'full'` olabilir. `loadAvatar` düz bir URL'yi de (`'/avatars/Female_Adult_01.full.glb'`) ve isteğe bağlı olarak kendi `GLTFLoader` örneğinizi de kabul eder; bu örnekte meshopt çözücüsünün ayarlanmış olması gerekir.
+`lod` değeri `'high'`, `'mid'` (varsayılan), `'low'` veya `'full'` olabilir. Boş olmayan bir `id` kullanın. `baseUrl` içindeki sorgu dizesi dosya URL'sinin sonunda kalır. `loadAvatar` düz bir URL'yi de (`'/avatars/Female_Adult_01.full.glb'`) ve isteğe bağlı olarak kendi `GLTFLoader` örneğinizi de kabul eder; bu örnekte meshopt çözücüsünün ayarlanmış olması gerekir.
 
 ### Yüz şekli ayarlama
 
@@ -338,7 +338,7 @@ Derleme iki adımdan oluşur:
 1. `pipeline/convert.py` (Blender): FBX'ten glTF'e. Malzemeleri diskteki dokulardan yeniden oluşturur, armature'ın ölçeğini ve dönüşünü uygulayarak dinlenme pozunun metre cinsinden zeminde durmasını sağlar, skin ağırlıklarını vertex başına 4 ile sınırlar ve shape key'leri morph target olarak dışa aktarır.
 2. `pipeline/build.mjs` (glTF-Transform, meshoptimizer, sharp): her seviye için gövdeyi morph target içermeyen bir mesh'e taşır, seçilen yüz şekillerini korur, `low` mesh'ini sadeleştirir, dokuları yeniden boyutlandırıp WebP olarak kodlar, ardından geometriyi kuantize edip meshopt ile sıkıştırır.
 
-Derleme birden çok avatarı aynı anda işler; başarısız olan bir avatar, diğerlerini durdurmadan çalıştırmanın 1 koduyla çıkmasına yol açar. Derleme, yerine yenisini koyamadığı çıktıyı asla silmez: kaynakları eksik olan bir avatar atlanır, yeniden derlemesi başarısız olan bir avatar ise önceki dosyalarını korur. Rapor, çıktısı olmayan avatarları `failed` altında, dosyaları önceki bir derlemeden kalan avatarları `stale` altında listeler; `npm run package` ikisini de reddeder. Kütüphanenin tamamı bir Apple M3 Pro'da `--jobs 4` ile yaklaşık 4 dakika sürer. Seçenekler:
+Derleme birden çok avatarı aynı anda işler; başarısız olan bir avatar, diğerlerini durdurmadan çalıştırmanın 1 koduyla çıkmasına yol açar. Derleme, yerine yenisini koyamadığı çıktıyı asla silmez: kaynakları eksik olan bir avatar atlanır, yeniden derlemesi başarısız olan bir avatar ise önceki dosyalarını korur. Rapor, çıktısı olmayan avatarları `failed` altında, dosyaları önceki bir derlemeden kalan avatarları `stale` altında listeler; `npm run package` ikisini de, ayrıca `asset.copyright` alanında Rocketbox telif hakkı bildirimi olmayan her avatar `.glb` dosyasını reddeder. Kütüphanenin tamamı bir Apple M3 Pro'da `--jobs 4` ile yaklaşık 4 dakika sürer. Seçenekler:
 
 ```bash
 npm run build -- --only Male_Adult_01          # tek avatar, 115'ten herhangi biri
@@ -358,9 +358,9 @@ out/raw/                  Blender dışa aktarımı, convert.py'nin bulguları, 
 out/report.json           boyutlar, üçgenler, kemikler, yüz şekilleri, dokular, hatalar
 ```
 
-Sürümün küçük resimleri pozludur: `node scripts/readme-images.mjs thumbs` her avatarı `idle_breathe` klibiyle görünmez bir tarayıcıda işler (Playwright ve GPU, 115'inin tamamı için yaklaşık 20 s) ve `out/thumbs-posed/<Name>.webp` olarak, yerini aldığı önizlemeler gibi 256 x 144 boyutunda yazar. `npm run package` bunlar varsa bunları paketler, bir avatar eksikse reddeder; demo da bunları gösterir.
+Sürümün küçük resimleri pozludur: `node scripts/readme-images.mjs thumbs` her avatarı `idle_breathe` klibiyle görünmez bir tarayıcıda işler (Playwright ve GPU, 115'inin tamamı için yaklaşık 20 s) ve `out/thumbs-posed/<Name>.webp` olarak, yerini aldığı önizlemeler gibi 256 x 144 boyutunda yazar. Bunlar varsa demo bunları gösterir.
 
-Ardından `npm run package` (`pipeline/package.mjs`), `out/release/` klasörünü yazar: seviye başına bir zip, küçük resim zip'i, animasyon zip'i ve `index.json` (bkz. [Dosyaları indirme](#dosyaları-indirme)). Eksik bir seti paketlemeyi reddeder: hata içeren bir rapor, `pipeline/avatars.json` dosyasındakinden farklı sayıda avatar, farklı `--morphs` setleriyle derlenmiş avatarlar ya da eksik olan veya `out/animations/index.json` ile eşleşmeyen klip dosyaları (aşağıdaki animasyon adımlarına bakın). `--allow-partial` yine de paketler.
+Ardından `npm run package` (`pipeline/package.mjs`), `out/release/` (veya `--out <dir>`) klasörünü yazar: seviye başına bir zip, küçük resim zip'i, animasyon zip'i ve `index.json` (bkz. [Dosyaları indirme](#dosyaları-indirme)). Eksik bir seti paketlemeyi reddeder: hata içeren bir rapor, `pipeline/avatars.json` dosyasındakinden farklı sayıda avatar, farklı `--morphs` setleriyle derlenmiş avatarlar, eksik olan veya `out/animations/index.json` ile eşleşmeyen klip dosyaları (aşağıdaki animasyon adımlarına bakın), `asset.copyright` alanında Rocketbox telif hakkı bildirimi olmayan bir `.glb` ya da bir avatarı eksik olan veya avatarının `mid` dosyasından ya da klip setinden (`out/animations/rocketbox-anims-<skeleton>.glb`) daha eski bir pozlu küçük resim içeren bir `out/thumbs-posed/`; ileti, daha yeni olan girdiyi ve küçük resimleri yeniden oluşturan komutu belirtir. `out/thumbs-posed/` yoksa upstream önizlemelerini paketler ve uyarı verir. `--allow-partial` yine de paketler. Hedef klasör yalnızca önceki bir sürümse önce boşaltılır: `out/`, deponun kök dizini, bu ikisinden birinin üst klasörü ve betiğin yazmadığı herhangi bir şey içeren (açılmış arşivler dahil) boş olmayan bir klasör reddedilir ve olduğu gibi bırakılır; `.DS_Store`, `Thumbs.db` ve `desktop.ini` dosyalarına dokunulmaz.
 
 Yalnızca `convert.py`'de bulunan seçenekler için (alfa kesmeli saç için `--alpha clip`, düz pürüzlülük için `--no-roughness`) tek bir avatarı Blender'da elle dönüştürüp ardından `--skip-blender` ile optimize edebilirsiniz:
 
@@ -380,7 +380,7 @@ node pipeline/download-anims.mjs   # 50 FBX klibi (133.8 MB), cache/Animations/<
 node pipeline/build-anims.mjs      # önce Blender, sonra paketleme: out/animations/
 ```
 
-`download-anims.mjs` her dosyanın boyutunu kontrol eder ve zaten var olan dosyaları atlar; bu yüzden durdurulup yeniden çalıştırılabilir. `build-anims.mjs` aynı anda 4 Blender süreci çalıştırır (`--jobs <n>`) ve çıktısı kaynağından yeni olan klipleri atlar; `--force` hepsini yeniden dönüştürür, `--only <clip>` ise tek bir klibi dönüştürür. İki klip dosyasını ve `index.json` dosyasını `out/animations/` içine yazar. `npm run package` bunları sürüme `rocketbox-threejs-animations.zip` olarak ekler ve bir klip dosyası eksikse veya `index.json` ile eşleşmiyorsa paketlemeyi reddeder.
+`download-anims.mjs` her dosyanın boyutunu kontrol eder ve zaten var olan dosyaları atlar; bu yüzden durdurulup yeniden çalıştırılabilir. `build-anims.mjs` aynı anda 4 Blender süreci çalıştırır (`--jobs <n>`) ve ham dışa aktarımı kaynağından yeni olan ve raporunda `clips.json` dosyasının istediği kaynak yazan klipleri atlar; bu yüzden bir klibin `source` değerini değiştirmek onu yeniden dönüştürür (Blender olmadan paketleyen `--pack-only` ise başka bir kaynaktan gelen dışa aktarımı reddeder); `--force` hepsini yeniden dönüştürür, `--only <clip>` ise tek bir klibi dönüştürür. İki klip dosyasını ve `index.json` dosyasını `out/animations/` içine yazar. `npm run package` bunları sürüme `rocketbox-threejs-animations.zip` olarak ekler ve bir klip dosyası eksikse, `index.json` ile eşleşmiyorsa veya `asset.copyright` alanında Rocketbox telif hakkı bildirimi yoksa paketlemeyi reddeder.
 
 Demo sayfası derlemenin ürettiği dosyalarda gezinmenizi sağlar:
 

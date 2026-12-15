@@ -188,7 +188,7 @@ const avatar = await loadAvatar({ id: 'Female_Adult_01', lod: 'mid', baseUrl: '/
 scene.add(avatar.scene);
 ```
 
-`lod` bernilai `'high'`, `'mid'` (bawaan), `'low'`, atau `'full'`. `loadAvatar` juga menerima URL biasa (`'/avatars/Female_Adult_01.full.glb'`) dan, secara opsional, `GLTFLoader` milik Anda sendiri, yang harus sudah diatur dengan decoder meshopt.
+`lod` bernilai `'high'`, `'mid'` (bawaan), `'low'`, atau `'full'`. Gunakan `id` yang tidak kosong. Query pada `baseUrl` tetap berada di akhir URL berkas. `loadAvatar` juga menerima URL biasa (`'/avatars/Female_Adult_01.full.glb'`) dan, secara opsional, `GLTFLoader` milik Anda sendiri, yang harus sudah diatur dengan decoder meshopt.
 
 ### Mengatur bentuk wajah
 
@@ -338,7 +338,7 @@ Proses build terdiri dari dua langkah:
 1. `pipeline/convert.py` (Blender): FBX ke glTF. Membangun ulang material dari tekstur di disk, menerapkan skala dan rotasi armature agar rest pose berdiri di atas tanah dalam satuan meter, membatasi bobot skin hingga 4 per vertex, dan mengekspor shape key sebagai morph target.
 2. `pipeline/build.mjs` (glTF-Transform, meshoptimizer, sharp): untuk setiap level, memindahkan tubuh ke mesh tanpa morph target, mempertahankan bentuk wajah yang dipilih, menyederhanakan mesh `low`, mengubah ukuran tekstur dan mengodekannya sebagai WebP, lalu melakukan kuantisasi dan mengompresi geometri dengan meshopt.
 
-Build memproses beberapa avatar sekaligus; avatar yang gagal membuat proses keluar dengan kode 1, tanpa menghentikan avatar lainnya. Build tidak pernah menghapus keluaran yang tidak dapat digantinya: avatar yang sumbernya tidak ada dilewati, dan avatar yang gagal dibangun ulang tetap menyimpan berkas sebelumnya. Laporan mencantumkan avatar tanpa keluaran di bawah `failed` dan avatar yang berkasnya berasal dari build sebelumnya di bawah `stale`; `npm run package` menolak keduanya. Seluruh pustaka membutuhkan sekitar 4 menit dengan `--jobs 4` pada Apple M3 Pro. Opsi:
+Build memproses beberapa avatar sekaligus; avatar yang gagal membuat proses keluar dengan kode 1, tanpa menghentikan avatar lainnya. Build tidak pernah menghapus keluaran yang tidak dapat digantinya: avatar yang sumbernya tidak ada dilewati, dan avatar yang gagal dibangun ulang tetap menyimpan berkas sebelumnya. Laporan mencantumkan avatar tanpa keluaran di bawah `failed` dan avatar yang berkasnya berasal dari build sebelumnya di bawah `stale`; `npm run package` menolak keduanya, begitu pula setiap `.glb` avatar tanpa pemberitahuan Rocketbox di `asset.copyright`. Seluruh pustaka membutuhkan sekitar 4 menit dengan `--jobs 4` pada Apple M3 Pro. Opsi:
 
 ```bash
 npm run build -- --only Male_Adult_01          # satu avatar, salah satu dari 115
@@ -358,9 +358,9 @@ out/raw/                  ekspor Blender, temuan convert.py, log
 out/report.json           ukuran, segitiga, tulang, bentuk wajah, tekstur, kegagalan
 ```
 
-Thumbnail rilis berpose: `node scripts/readme-images.mjs thumbs` merender setiap avatar secara headless dengan klip `idle_breathe` (Playwright dan GPU, sekitar 20 s untuk ke-115 avatar) ke `out/thumbs-posed/<Name>.webp`, 256 x 144 seperti pratinjau yang digantikannya. `npm run package` memaketkannya bila ada dan menolak bila ada avatar yang tidak punya; demo juga menampilkannya.
+Thumbnail rilis berpose: `node scripts/readme-images.mjs thumbs` merender setiap avatar secara headless dengan klip `idle_breathe` (Playwright dan GPU, sekitar 20 s untuk ke-115 avatar) ke `out/thumbs-posed/<Name>.webp`, 256 x 144 seperti pratinjau yang digantikannya. Demo menampilkannya bila ada.
 
-Selanjutnya `npm run package` (`pipeline/package.mjs`) menulis `out/release/`: satu zip per level, zip thumbnail, zip animasi, dan `index.json` (lihat [Unduhan](#unduhan)). Perintah ini menolak set yang tidak lengkap: laporan yang berisi kegagalan, jumlah avatar yang berbeda dari `pipeline/avatars.json`, avatar yang dibangun dengan set `--morphs` berbeda, atau berkas klip yang hilang atau tidak cocok dengan `out/animations/index.json` (lihat langkah animasi di bawah). `--allow-partial` tetap membuat paket.
+Selanjutnya `npm run package` (`pipeline/package.mjs`) menulis `out/release/` (atau `--out <dir>`): satu zip per level, zip thumbnail, zip animasi, dan `index.json` (lihat [Unduhan](#unduhan)). Perintah ini menolak set yang tidak lengkap: laporan yang berisi kegagalan, jumlah avatar yang berbeda dari `pipeline/avatars.json`, avatar yang dibangun dengan set `--morphs` berbeda, berkas klip yang hilang atau tidak cocok dengan `out/animations/index.json` (lihat langkah animasi di bawah), `.glb` tanpa pemberitahuan Rocketbox di `asset.copyright`, atau `out/thumbs-posed/` yang tidak memuat salah satu avatar atau berisi thumbnail berpose yang lebih lama daripada berkas `mid` avatarnya atau set klipnya (`out/animations/rocketbox-anims-<skeleton>.glb`); pesannya menyebutkan masukan yang lebih baru dan perintah untuk merender ulang thumbnail. Tanpa `out/thumbs-posed/`, perintah ini memaketkan pratinjau upstream dan menampilkan peringatan. `--allow-partial` tetap membuat paket. Folder tujuan hanya dikosongkan lebih dulu bila berisi rilis sebelumnya: `out/`, root repositori, folder induk dari salah satunya, dan folder tidak kosong yang memuat apa pun yang tidak ditulis oleh skrip ini (termasuk arsip yang sudah diekstrak) ditolak dan dibiarkan utuh, sedangkan `.DS_Store`, `Thumbs.db`, dan `desktop.ini` dibiarkan.
 
 Satu avatar secara manual di Blender, untuk opsi yang hanya dimiliki `convert.py` (`--alpha clip` untuk rambut dengan alpha clip, `--no-roughness` untuk roughness datar); lalu optimalkan dengan `--skip-blender`:
 
@@ -380,7 +380,7 @@ node pipeline/download-anims.mjs   # 50 klip FBX (133.8 MB) ke cache/Animations/
 node pipeline/build-anims.mjs      # Blender, lalu pengemasan: out/animations/
 ```
 
-`download-anims.mjs` memeriksa ukuran setiap berkas dan melewati berkas yang sudah ada, sehingga dapat dihentikan lalu dijalankan kembali. `build-anims.mjs` menjalankan 4 proses Blender sekaligus (`--jobs <n>`) dan melewati klip yang output-nya lebih baru daripada sumbernya; `--force` mengonversi ulang semuanya dan `--only <clip>` mengonversi satu klip saja. Perintah ini menulis dua berkas klip dan `index.json` ke `out/animations/`. `npm run package` menambahkannya ke rilis sebagai `rocketbox-threejs-animations.zip` dan menolak membuat paket jika ada berkas klip yang hilang atau tidak cocok dengan `index.json`.
+`download-anims.mjs` memeriksa ukuran setiap berkas dan melewati berkas yang sudah ada, sehingga dapat dihentikan lalu dijalankan kembali. `build-anims.mjs` menjalankan 4 proses Blender sekaligus (`--jobs <n>`) dan melewati klip yang ekspor mentahnya lebih baru daripada sumbernya dan laporannya menyebut sumber yang diminta `clips.json`, sehingga mengubah `source` sebuah klip akan mengonversinya ulang (dan `--pack-only`, yang memaketkan tanpa Blender, menolak ekspor dari sumber lain); `--force` mengonversi ulang semuanya dan `--only <clip>` mengonversi satu klip saja. Perintah ini menulis dua berkas klip dan `index.json` ke `out/animations/`. `npm run package` menambahkannya ke rilis sebagai `rocketbox-threejs-animations.zip` dan menolak membuat paket jika ada berkas klip yang hilang, tidak cocok dengan `index.json`, atau tidak memiliki pemberitahuan Rocketbox di `asset.copyright`.
 
 Halaman demo menampilkan hasil yang ditulis oleh build:
 

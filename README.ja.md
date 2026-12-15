@@ -188,7 +188,7 @@ const avatar = await loadAvatar({ id: 'Female_Adult_01', lod: 'mid', baseUrl: '/
 scene.add(avatar.scene);
 ```
 
-`lod` には `'high'`、`'mid'`（デフォルト）、`'low'`、`'full'` を指定します。`loadAvatar` は通常の URL（`'/avatars/Female_Adult_01.full.glb'`）も受け付け、独自の `GLTFLoader` を任意で渡すこともできます。その場合は meshopt デコーダーを設定しておく必要があります。
+`lod` には `'high'`、`'mid'`（デフォルト）、`'low'`、`'full'` を指定します。`id` には空でない値を指定してください。`baseUrl` に付けたクエリは、ファイル URL の末尾に残ります。`loadAvatar` は通常の URL（`'/avatars/Female_Adult_01.full.glb'`）も受け付け、独自の `GLTFLoader` を任意で渡すこともできます。その場合は meshopt デコーダーを設定しておく必要があります。
 
 ### フェイスシェイプを設定する
 
@@ -338,7 +338,7 @@ npm run package                    # リリース zip と index.json を out/rel
 1. `pipeline/convert.py`（Blender）：FBX から glTF へ。ディスク上のテクスチャからマテリアルを再構築し、アーマチュアのスケールと回転を適用してレストポーズがメートル単位で地面に立つようにし、スキンウェイトを 1 頂点あたり 4 つに制限し、シェイプキーをモーフターゲットとしてエクスポートします。
 2. `pipeline/build.mjs`（glTF-Transform、meshoptimizer、sharp）：レベルごとに、体をモーフターゲットのないメッシュへ移し、選択したフェイスシェイプを残し、`low` のメッシュを簡略化し、テクスチャをリサイズして WebP にエンコードし、最後にジオメトリを量子化して meshopt で圧縮します。
 
-ビルドは複数のアバターを並列に処理します。失敗したアバターがあると実行は終了コード 1 で終わりますが、ほかのアバターの処理は止まりません。ビルドは、置き換えられない出力を削除しません。ソースがないアバターはスキップされ、再ビルドに失敗したアバターは以前のファイルを保持します。レポートには、出力のないアバターが `failed` に、ファイルが以前のビルドのものであるアバターが `stale` に記録されます。`npm run package` はどちらも拒否します。Apple M3 Pro で `--jobs 4` を指定すると、ライブラリ全体で約 4 分かかります。オプション：
+ビルドは複数のアバターを並列に処理します。失敗したアバターがあると実行は終了コード 1 で終わりますが、ほかのアバターの処理は止まりません。ビルドは、置き換えられない出力を削除しません。ソースがないアバターはスキップされ、再ビルドに失敗したアバターは以前のファイルを保持します。レポートには、出力のないアバターが `failed` に、ファイルが以前のビルドのものであるアバターが `stale` に記録されます。`npm run package` はどちらも拒否し、`asset.copyright` に Rocketbox の著作権表示がないアバターの `.glb` も拒否します。Apple M3 Pro で `--jobs 4` を指定すると、ライブラリ全体で約 4 分かかります。オプション：
 
 ```bash
 npm run build -- --only Male_Adult_01          # 115 体のうち任意の 1 体
@@ -358,9 +358,9 @@ out/raw/                  Blender のエクスポート、convert.py の検出�
 out/report.json           サイズ、トライアングル、ボーン、フェイスシェイプ、テクスチャ、失敗
 ```
 
-リリースのサムネイルはポーズ付きです。`node scripts/readme-images.mjs thumbs` が各アバターを `idle_breathe` クリップでヘッドレスにレンダリングし（Playwright と GPU、115 体で約 20 秒）、置き換え前のプレビューと同じ 256 x 144 で `out/thumbs-posed/<Name>.webp` に書き出します。`npm run package` はこれがあればこちらを梱包し、欠けているアバターがあれば中止します。デモもこちらを表示します。
+リリースのサムネイルはポーズ付きです。`node scripts/readme-images.mjs thumbs` が各アバターを `idle_breathe` クリップでヘッドレスにレンダリングし（Playwright と GPU、115 体で約 20 秒）、置き換え前のプレビューと同じ 256 x 144 で `out/thumbs-posed/<Name>.webp` に書き出します。デモは、これがあればこちらを表示します。
 
-続いて `npm run package`（`pipeline/package.mjs`）が `out/release/` を出力します。レベルごとの zip、サムネイルの zip、アニメーションの zip、そして `index.json` です（[ダウンロード](#ダウンロード)を参照）。不完全なセットは拒否します。具体的には、失敗を含むレポート、`pipeline/avatars.json` とアバター数が異なる場合、異なる `--morphs` セットでビルドされたアバターが混在する場合、クリップファイルが欠けている、または `out/animations/index.json` と一致しない場合です（後述のアニメーションの手順を参照）。`--allow-partial` を付けると、それでもパッケージ化します。
+続いて `npm run package`（`pipeline/package.mjs`）が `out/release/`（または `--out <dir>`）を出力します。レベルごとの zip、サムネイルの zip、アニメーションの zip、そして `index.json` です（[ダウンロード](#ダウンロード)を参照）。不完全なセットは拒否します。具体的には、失敗を含むレポート、`pipeline/avatars.json` とアバター数が異なる場合、異なる `--morphs` セットでビルドされたアバターが混在する場合、クリップファイルが欠けている、または `out/animations/index.json` と一致しない場合（後述のアニメーションの手順を参照）、`.glb` の `asset.copyright` に Rocketbox の著作権表示がない場合、`out/thumbs-posed/` に欠けているアバターがある、またはポーズ付きサムネイルがそのアバターの `mid` ファイルやクリップセット（`out/animations/rocketbox-anims-<skeleton>.glb`）より古い場合です。メッセージには、新しいほうの入力ファイルと、サムネイルを再レンダリングするコマンドが示されます。`out/thumbs-posed/` がない場合は、アップストリームのプレビューを梱包して警告を出します。`--allow-partial` を付けると、それでもパッケージ化します。出力先フォルダーを最初に空にするのは、それが以前のリリースである場合だけです。`out/`、リポジトリのルート、そのいずれかの親フォルダー、そしてこのスクリプトが書き出さないもの（展開済みのアーカイブを含む）が入った空でないフォルダーは拒否され、変更されません。`.DS_Store`、`Thumbs.db`、`desktop.ini` はそのまま残します。
 
 `convert.py` にしかないオプション（髪をアルファクリップにする `--alpha clip`、ラフネスを一定にする `--no-roughness`）を使う場合は、Blender で 1 体を手動で変換し、その後 `--skip-blender` で最適化します：
 
@@ -380,7 +380,7 @@ node pipeline/download-anims.mjs   # 50 個の FBX クリップ（133.8 MB）を
 node pipeline/build-anims.mjs      # Blender の後にパッキング：out/animations/
 ```
 
-`download-anims.mjs` は各ファイルのサイズを確認し、すでにあるファイルはスキップするので、途中で止めて再実行できます。`build-anims.mjs` は Blender プロセスを同時に 4 つ実行し（`--jobs <n>`）、出力がソースより新しいクリップはスキップします。`--force` ですべてを再変換し、`--only <clip>` で 1 つだけを変換します。2 つのクリップファイルと `index.json` は `out/animations/` に出力されます。`npm run package` はそれらを `rocketbox-threejs-animations.zip` としてリリースに加え、クリップファイルが欠けている場合や `index.json` と一致しない場合はパッケージ化を拒否します。
+`download-anims.mjs` は各ファイルのサイズを確認し、すでにあるファイルはスキップするので、途中で止めて再実行できます。`build-anims.mjs` は Blender プロセスを同時に 4 つ実行し（`--jobs <n>`）、生のエクスポートがソースより新しく、かつレポートに記録されたソースが `clips.json` の指定と一致するクリップはスキップします。そのため、クリップの `source` を変更すると再変換されます（Blender を使わずにパックする `--pack-only` は、別のソースからのエクスポートを拒否します）。`--force` ですべてを再変換し、`--only <clip>` で 1 つだけを変換します。2 つのクリップファイルと `index.json` は `out/animations/` に出力されます。`npm run package` はそれらを `rocketbox-threejs-animations.zip` としてリリースに加え、クリップファイルが欠けている場合、`index.json` と一致しない場合、`asset.copyright` に Rocketbox の著作権表示がない場合はパッケージ化を拒否します。
 
 デモページでビルドの出力を閲覧できます：
 

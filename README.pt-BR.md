@@ -188,7 +188,7 @@ const avatar = await loadAvatar({ id: 'Female_Adult_01', lod: 'mid', baseUrl: '/
 scene.add(avatar.scene);
 ```
 
-`lod` pode ser `'high'`, `'mid'` (o padrão), `'low'` ou `'full'`. `loadAvatar` também aceita uma URL simples (`'/avatars/Female_Adult_01.full.glb'`) e, opcionalmente, um `GLTFLoader` seu, que precisa estar com o decoder meshopt configurado.
+`lod` pode ser `'high'`, `'mid'` (o padrão), `'low'` ou `'full'`. Use um `id` não vazio. Uma query em `baseUrl` permanece no final da URL do arquivo. `loadAvatar` também aceita uma URL simples (`'/avatars/Female_Adult_01.full.glb'`) e, opcionalmente, um `GLTFLoader` seu, que precisa estar com o decoder meshopt configurado.
 
 ### Definir uma forma facial
 
@@ -338,7 +338,7 @@ O build tem duas etapas:
 1. `pipeline/convert.py` (Blender): de FBX para glTF. Reconstrói os materiais a partir das texturas no disco, aplica a escala e a rotação da armature para que a pose de repouso fique em metros sobre o chão, limita os pesos de skin a 4 por vértice e exporta as shape keys como morph targets.
 2. `pipeline/build.mjs` (glTF-Transform, meshoptimizer, sharp): para cada nível, move o corpo para uma malha sem morph targets, mantém as formas faciais escolhidas, simplifica a malha `low`, redimensiona as texturas e as codifica em WebP, depois quantiza e comprime a geometria com meshopt.
 
-O build processa vários avatares ao mesmo tempo; um que falhe faz a execução sair com código 1, sem interromper os outros. Um build nunca apaga uma saída que não consegue substituir: um avatar cujas fontes estão faltando é pulado, e um cuja reconstrução falha mantém seus arquivos anteriores. O relatório lista os avatares sem saída em `failed` e os avatares cujos arquivos são de um build anterior em `stale`; `npm run package` recusa ambos. A biblioteca inteira leva cerca de 4 minutos com `--jobs 4` em um Apple M3 Pro. Opções:
+O build processa vários avatares ao mesmo tempo; um que falhe faz a execução sair com código 1, sem interromper os outros. Um build nunca apaga uma saída que não consegue substituir: um avatar cujas fontes estão faltando é pulado, e um cuja reconstrução falha mantém seus arquivos anteriores. O relatório lista os avatares sem saída em `failed` e os avatares cujos arquivos são de um build anterior em `stale`; `npm run package` recusa ambos, assim como qualquer `.glb` de avatar sem o aviso da Rocketbox em `asset.copyright`. A biblioteca inteira leva cerca de 4 minutos com `--jobs 4` em um Apple M3 Pro. Opções:
 
 ```bash
 npm run build -- --only Male_Adult_01          # um avatar, qualquer um dos 115
@@ -358,9 +358,9 @@ out/raw/                  a exportação do Blender, o que o convert.py encontro
 out/report.json           tamanhos, triângulos, ossos, formas faciais, texturas, falhas
 ```
 
-As miniaturas da release são posadas: `node scripts/readme-images.mjs thumbs` renderiza cada avatar sem janela no clipe `idle_breathe` (Playwright e uma GPU, cerca de 20 s para os 115) em `out/thumbs-posed/<Name>.webp`, em 256 x 144 como as prévias que substituem. O `npm run package` as empacota quando existem e recusa se faltar um avatar; a demo também as mostra.
+As miniaturas da release são posadas: `node scripts/readme-images.mjs thumbs` renderiza cada avatar sem janela no clipe `idle_breathe` (Playwright e uma GPU, cerca de 20 s para os 115) em `out/thumbs-posed/<Name>.webp`, em 256 x 144 como as prévias que substituem. A demo as mostra quando existem.
 
-Em seguida, `npm run package` (`pipeline/package.mjs`) gera `out/release/`: um zip por nível, o zip de miniaturas, o zip de animações e o `index.json` (veja [Download](#download)). Ele se recusa a empacotar um conjunto incompleto: um relatório com falhas, um número de avatares diferente do de `pipeline/avatars.json`, avatares gerados com conjuntos de `--morphs` diferentes, ou arquivos de clipes ausentes ou que não batem com `out/animations/index.json` (veja as etapas de animação abaixo). `--allow-partial` empacota mesmo assim.
+Em seguida, `npm run package` (`pipeline/package.mjs`) gera `out/release/` (ou `--out <dir>`): um zip por nível, o zip de miniaturas, o zip de animações e o `index.json` (veja [Download](#download)). Ele se recusa a empacotar um conjunto incompleto: um relatório com falhas, um número de avatares diferente do de `pipeline/avatars.json`, avatares gerados com conjuntos de `--morphs` diferentes, arquivos de clipes ausentes ou que não batem com `out/animations/index.json` (veja as etapas de animação abaixo), um `.glb` sem o aviso da Rocketbox em `asset.copyright`, ou um `out/thumbs-posed/` em que falta um avatar ou que contém uma miniatura posada mais antiga que o arquivo `mid` do seu avatar ou que o seu conjunto de clipes (`out/animations/rocketbox-anims-<skeleton>.glb`); a mensagem informa a entrada mais recente e o comando que renderiza as miniaturas de novo. Sem `out/thumbs-posed/`, ele empacota as prévias do upstream e mostra um aviso. `--allow-partial` empacota mesmo assim. A pasta de destino só é esvaziada antes quando é uma release anterior: `out/`, a raiz do repositório, uma pasta acima de qualquer uma das duas e uma pasta não vazia com qualquer coisa que o empacotador não grava (inclusive arquivos zip já extraídos) são recusadas e ficam intactas, enquanto `.DS_Store`, `Thumbs.db` e `desktop.ini` são deixados como estão.
 
 Um avatar manualmente no Blender, para as opções que só o `convert.py` tem (`--alpha clip` para cabelo com alpha clip, `--no-roughness` para uma rugosidade uniforme); depois otimize-o com `--skip-blender`:
 
@@ -380,7 +380,7 @@ node pipeline/download-anims.mjs   # os 50 clipes FBX (133.8 MB) em cache/Animat
 node pipeline/build-anims.mjs      # Blender, depois empacotamento: out/animations/
 ```
 
-`download-anims.mjs` confere o tamanho de cada arquivo e pula os que já existem, então pode ser interrompido e executado de novo. `build-anims.mjs` roda 4 processos do Blender ao mesmo tempo (`--jobs <n>`) e pula os clipes cuja saída é mais nova que a fonte; `--force` converte todos de novo e `--only <clip>` converte apenas um. Ele grava os dois arquivos de clipes e o `index.json` em `out/animations/`. `npm run package` os adiciona à release como `rocketbox-threejs-animations.zip` e se recusa a empacotar quando um arquivo de clipe está ausente ou não bate com o `index.json`.
+`download-anims.mjs` confere o tamanho de cada arquivo e pula os que já existem, então pode ser interrompido e executado de novo. `build-anims.mjs` roda 4 processos do Blender ao mesmo tempo (`--jobs <n>`) e pula os clipes cuja exportação bruta é mais nova que a fonte e cujo relatório cita a fonte pedida em `clips.json`, então mudar o `source` de um clipe faz com que ele seja convertido de novo (e `--pack-only`, que empacota sem o Blender, recusa uma exportação de outra fonte); `--force` converte todos de novo e `--only <clip>` converte apenas um. Ele grava os dois arquivos de clipes e o `index.json` em `out/animations/`. `npm run package` os adiciona à release como `rocketbox-threejs-animations.zip` e se recusa a empacotar quando um arquivo de clipe está ausente, não bate com o `index.json` ou não tem o aviso da Rocketbox em `asset.copyright`.
 
 A página de demo permite navegar pelo que o build gerou:
 

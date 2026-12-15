@@ -125,9 +125,7 @@ Los archivos por defecto conservan 67 de las 175 formas originales:
 - **ARKit** (52): de `AK_01_BrowDownLeft` a `AK_52_TongueOut`, el conjunto que usa el seguimiento facial en la web;
 - **visemas** (15): de `AA_VI_00_Sil` a `AA_VI_14_U`, el conjunto de sincronización labial de Oculus.
 
-`full` añade las unidades de acción FACS (`AU_…`, 48), SRanipal (`SR_…`,
-42) y los extras de Headbox para mandíbula, lengua y fosas nasales
-(`HB_…`, 17), para investigación y seguidores faciales de VR. Se pueden compilar otras selecciones con `--morphs` (consulta [Compilar desde el código fuente](#compilar-desde-el-código-fuente)).
+`full` añade las unidades de acción FACS (`AU_…`, 48), SRanipal (`SR_…`, 42) y los extras de Headbox para mandíbula, lengua y fosas nasales (`HB_…`, 17), para investigación y seguidores faciales de VR. Se pueden compilar otras selecciones con `--morphs` (consulta [Compilar desde el código fuente](#compilar-desde-el-código-fuente)).
 
 ## Animaciones
 
@@ -190,7 +188,7 @@ const avatar = await loadAvatar({ id: 'Female_Adult_01', lod: 'mid', baseUrl: '/
 scene.add(avatar.scene);
 ```
 
-`lod` es `'high'`, `'mid'` (por defecto), `'low'` o `'full'`. `loadAvatar` también acepta una URL simple (`'/avatars/Female_Adult_01.full.glb'`) y, opcionalmente, tu propio `GLTFLoader`, que debe tener configurado el decodificador meshopt.
+`lod` es `'high'`, `'mid'` (por defecto), `'low'` o `'full'`. Usa un `id` que no esté vacío. Una query en `baseUrl` se mantiene al final de la URL del archivo. `loadAvatar` también acepta una URL simple (`'/avatars/Female_Adult_01.full.glb'`) y, opcionalmente, tu propio `GLTFLoader`, que debe tener configurado el decodificador meshopt.
 
 ### Aplicar una blendshape
 
@@ -340,7 +338,7 @@ El build tiene dos pasos:
 1. `pipeline/convert.py` (Blender): de FBX a glTF. Reconstruye los materiales a partir de las texturas del disco, aplica la escala y el giro del armature para que la pose de reposo quede en metros sobre el suelo, limita los pesos de skin a 4 por vértice y exporta las shape keys como morph targets.
 2. `pipeline/build.mjs` (glTF-Transform, meshoptimizer, sharp): para cada nivel, mueve el cuerpo a una malla sin morph targets, conserva las blendshapes elegidas, simplifica la malla `low`, redimensiona las texturas y las codifica en WebP, y después cuantiza y comprime la geometría con meshopt.
 
-El build procesa varios avatares a la vez; uno que falla hace que la ejecución termine con código 1, sin detener a los demás. Un build nunca borra una salida que no puede reemplazar: un avatar cuyas fuentes faltan se omite, y uno cuya reconstrucción falla conserva sus archivos anteriores. El informe lista los avatares sin salida en `failed` y aquellos cuyos archivos proceden de un build anterior en `stale`; `npm run package` rechaza ambos casos. La biblioteca completa tarda unos 4 minutos con `--jobs 4` en un Apple M3 Pro. Opciones:
+El build procesa varios avatares a la vez; uno que falla hace que la ejecución termine con código 1, sin detener a los demás. Un build nunca borra una salida que no puede reemplazar: un avatar cuyas fuentes faltan se omite, y uno cuya reconstrucción falla conserva sus archivos anteriores. El informe lista los avatares sin salida en `failed` y aquellos cuyos archivos proceden de un build anterior en `stale`; `npm run package` rechaza ambos casos, así como cualquier `.glb` de avatar sin el aviso de Rocketbox en `asset.copyright`. La biblioteca completa tarda unos 4 minutos con `--jobs 4` en un Apple M3 Pro. Opciones:
 
 ```bash
 npm run build -- --only Male_Adult_01          # un avatar, cualquiera de los 115
@@ -360,9 +358,9 @@ out/raw/                  la exportación de Blender, lo que encontró convert.p
 out/report.json           tamaños, triángulos, huesos, blendshapes, texturas, fallos
 ```
 
-Las miniaturas de la release están en pose: `node scripts/readme-images.mjs thumbs` renderiza cada avatar sin ventana con el clip `idle_breathe` (Playwright y una GPU, unos 20 s para los 115) en `out/thumbs-posed/<Name>.webp`, a 256 x 144 como las vistas previas que sustituyen. `npm run package` las empaqueta cuando existen y se niega si falta un avatar; la demo también las muestra.
+Las miniaturas de la release están en pose: `node scripts/readme-images.mjs thumbs` renderiza cada avatar sin ventana con el clip `idle_breathe` (Playwright y una GPU, unos 20 s para los 115) en `out/thumbs-posed/<Name>.webp`, a 256 x 144 como las vistas previas que sustituyen. La demo las muestra cuando existen.
 
-`npm run package` (`pipeline/package.mjs`) escribe después `out/release/`: un zip por nivel, el zip de miniaturas, el zip de animaciones e `index.json` (consulta [Descarga](#descarga)). Rechaza un conjunto incompleto: un informe con fallos, un número de avatares distinto al de `pipeline/avatars.json`, avatares compilados con conjuntos `--morphs` diferentes, o archivos de clips que faltan o no coinciden con `out/animations/index.json` (consulta los pasos de animación más abajo). `--allow-partial` empaqueta de todos modos.
+`npm run package` (`pipeline/package.mjs`) escribe después `out/release/` (o `--out <dir>`): un zip por nivel, el zip de miniaturas, el zip de animaciones e `index.json` (consulta [Descarga](#descarga)). Rechaza un conjunto incompleto: un informe con fallos, un número de avatares distinto al de `pipeline/avatars.json`, avatares compilados con conjuntos `--morphs` diferentes, archivos de clips que faltan o no coinciden con `out/animations/index.json` (consulta los pasos de animación más abajo), un `.glb` sin el aviso de Rocketbox en `asset.copyright`, o un `out/thumbs-posed/` en el que falta un avatar o hay una miniatura en pose más antigua que el archivo `mid` de su avatar o que su conjunto de clips (`out/animations/rocketbox-anims-<skeleton>.glb`); el mensaje indica la entrada más reciente y el comando que vuelve a renderizar las miniaturas. Sin `out/thumbs-posed/`, empaqueta las vistas previas originales de upstream y muestra una advertencia. `--allow-partial` empaqueta de todos modos. La carpeta de destino solo se vacía antes si es una release anterior: `out/`, la raíz del repositorio, una carpeta superior a cualquiera de las dos y una carpeta no vacía que contenga algo que el empaquetador no escribe (incluidos los archivos zip descomprimidos) se rechazan y quedan intactas, mientras que `.DS_Store`, `Thumbs.db` y `desktop.ini` se dejan como están.
 
 Un avatar a mano en Blender, para las opciones que solo tiene `convert.py` (`--alpha clip` para pelo con alpha clipping, `--no-roughness` para una rugosidad uniforme); después, optimízalo con `--skip-blender`:
 
@@ -382,7 +380,7 @@ node pipeline/download-anims.mjs   # los 50 clips FBX (133.8 MB) en cache/Animat
 node pipeline/build-anims.mjs      # Blender y luego empaquetado: out/animations/
 ```
 
-`download-anims.mjs` comprueba el tamaño de cada archivo y omite los que ya tiene, así que se puede detener y reanudar. `build-anims.mjs` ejecuta 4 procesos de Blender a la vez (`--jobs <n>`) y omite los clips cuya salida es más reciente que la fuente; `--force` los vuelve a convertir todos y `--only <clip>` convierte solo uno. Escribe los dos archivos de clips e `index.json` en `out/animations/`. `npm run package` los añade a la release como `rocketbox-threejs-animations.zip` y se niega a empaquetar si falta un archivo de clips o no coincide con `index.json`.
+`download-anims.mjs` comprueba el tamaño de cada archivo y omite los que ya tiene, así que se puede detener y reanudar. `build-anims.mjs` ejecuta 4 procesos de Blender a la vez (`--jobs <n>`) y omite los clips cuya exportación sin procesar es más reciente que la fuente y cuyo informe nombra la fuente que pide `clips.json`, de modo que cambiar el `source` de un clip lo vuelve a convertir (y `--pack-only`, que empaqueta sin Blender, rechaza una exportación de otra fuente); `--force` los vuelve a convertir todos y `--only <clip>` convierte solo uno. Escribe los dos archivos de clips e `index.json` en `out/animations/`. `npm run package` los añade a la release como `rocketbox-threejs-animations.zip` y se niega a empaquetar si un archivo de clips falta, no coincide con `index.json` o no lleva el aviso de Rocketbox en `asset.copyright`.
 
 La página de demo permite explorar lo que ha generado el build:
 
