@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Demo: a face weight in the address (`?AK_25_JawOpen=5`) is limited to 0–1, like the sliders, and a value that is not a finite number is ignored. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#144](https://github.com/ch-bas/rocketbox-threejs/pull/144), [#85](https://github.com/ch-bas/rocketbox-threejs/issues/85)).
 - CI: pull requests get their area labels again. GitHub refuses the `pull_request_target` trigger on a public repository by default, so the Labeler workflow never started; it now starts from a pull request's CI run, and can be run by hand ([#157](https://github.com/ch-bas/rocketbox-threejs/pull/157)).
 - CI: the Pages deploy asks a second time when Pages refuses a deployment because the one before is still in progress ([#157](https://github.com/ch-bas/rocketbox-threejs/pull/157)).
+- The pipeline downloaders no longer stop with a stack trace when the free space cannot be read (`statfs` failing, as on some network mounts, containers and FUSE filesystems): they print one warning that the free space could not be checked and carry on. Too little free space is still refused up front, naming `--no-space-check` ([#158](https://github.com/ch-bas/rocketbox-threejs/issues/158)).
 
 ## [0.1.3] - 2026-12-13
 
