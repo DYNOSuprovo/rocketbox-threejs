@@ -157,7 +157,7 @@ Rocketbox のアニメーションは、女性用と男性用の 2 つのスケ�
 
 そのまま動かせるサンプルが [`examples/`](examples/) にあります：ビルド不要の単一 HTML ファイル、Vite を使ったローダー（2 段階の詳細レベルを持つ群衆）、React Three Fiber、MediaPipe によるフェイストラッキング、そして FrontFamily で作ったアバター一覧表と three.js ビューア（[`examples/react-avatar-table/`](examples/react-avatar-table/)）です。[デモサイトでそのまま試すこともできます](https://ch-bas.github.io/rocketbox-threejs/#examples)。
 
-ローダーは npm からインストールします。three.js は peer dependency です：
+ローダーは npm からインストールします。three.js は peer dependency です。このパッケージは ESM 専用です（CommonJS ビルドはありません）。`import` で読み込むか、Node 22.12 以降または 20.19 以降では `require()` も使えます。それより古いバージョンでは `await import('rocketbox-threejs')` を使ってください：
 
 ```bash
 npm install rocketbox-threejs three
@@ -208,7 +208,7 @@ avatar.resetMorphs();
 クリップファイルをアプリから（たとえば `/animations/` で）配信し、アバターに合ったセットを読み込みます。`clipFor` はそのアバターの体格に合わせたクリップを返し、`AvatarAnimator` がクロスフェードで再生します。
 
 ```ts
-import { Timer } from 'three';
+import { Timer } from 'three'; // r179 or later, see below
 import { AvatarAnimator, clipInfo, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // このアバターのスケルトンで作られたクリップセット。子どもはどちらの
@@ -243,7 +243,7 @@ if (walk) {
 
 `direction` は地面上の単位 `Vector3` で、アバターは +Z を向いています。`clipSkeletonFor` は `'female'`、`'male'`、`null` のいずれかを返します。4 人の女性は男性用スケルトンで作られていますが、この関数は彼女たちにも正しいセットを見つけます。クリップファイルには meshopt デコーダーが必要です。`loadClipSet` はデコーダー付きの `GLTFLoader` を自動で作成しますが、`{ loader }` で独自のものを渡すこともできます。
 
-`AvatarAnimator` は、トラックが Biped のボーン名（`Bip01 Pelvis` や `Bip01_Pelvis` など）を使っていれば、ほかの `AnimationClip` も再生できます。`Timer` は `Clock` の代わりです。`Clock` は three.js r187 で非推奨になりました（警告が出力されます）。
+`AvatarAnimator` は、トラックが Biped のボーン名（`Bip01 Pelvis` や `Bip01_Pelvis` など）を使っていれば、ほかの `AnimationClip` も再生できます。`Timer` は `Clock` の代わりです。`Clock` は three.js r187 で非推奨になりました（警告が出力されます）。`Timer` は r179 から `three` に含まれています。r160 から r178 では `three/addons/misc/Timer.js` からインポートしてください。r174 より前では `timer.connect(document)` も省きます（そのバージョンでは自動的に行われます）。
 
 アニメーターは、クリップが体を動かしている間、各メッシュのバウンディングスフィアを体の周りに保ちます。そのため、開始位置から歩いて離れたアバターも、その場所で描画され、ピックできます。`bounds: false` でこの動作を無効にできます（[仕組み](docs/api.md#bounds-and-culling)）。
 

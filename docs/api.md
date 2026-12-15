@@ -197,7 +197,7 @@ Quaternion tracks set a bone's rotation outright; they are not added to the rest
 play(clip: AnimationClip, options?: PlayOptions): AnimationAction;
 ```
 
-Binds the clip (see `bind`) and plays it, crossfading from what plays now. The animator runs the crossfades itself, in `update`: each action fades from the weight it has at that moment, so a crossfade that interrupts another does not snap, and a clip that is still fading out is taken back where it is, without starting over. Actions are stopped once they have faded out.
+Binds the clip (see `bind`) and plays it, crossfading from what plays now. Given anything but a clip it throws: `undefined` from a name the [`ClipSet`](#clipset) does not have, or the name itself instead of the clip; the message points to `ClipSet.names`. The animator runs the crossfades itself, in `update`: each action fades from the weight it has at that moment, so a crossfade that interrupts another does not snap, and a clip that is still fading out is taken back where it is, without starting over. Actions are stopped once they have faded out.
 
 Starting a clip over crossfades as well: with `restart`, or when a play-once clip that has finished is played again, the pose on screen fades to the clip's first frame over `fade`, and the weights of the running actions keep adding up to 1. The mixer has one action per clip, and an action cannot fade into its own first frame, so the new run is a second action on a copy of the bound clip (same tracks, no keyframes copied; the copies are reused). The action `play` returns, and `current`, is therefore not always the one an earlier `play` of the same clip returned, and its `getClip()` may be a copy of what `bind` returns. With `fade: 0` a restart cuts, on the clip's own action. The mixer's `finished` and `loop` events come from the new run only: the old run is held where it is if it would reach its end or wrap while it fades out.
 
@@ -215,7 +215,7 @@ Starting a clip over crossfades as well: with `restart`, or when a play-once cli
 bind(clip: AnimationClip, inPlace?: boolean): AnimationClip;
 ```
 
-The clip rewritten for this avatar: track names point at its bones (by uuid when a bone's name holds a character track paths reserve, `[ ] . : /`), tracks for bones it lacks are dropped (a track for a non-bone node is kept when a node of that name exists, such as a face-shape track on a mesh), position tracks stay only on the root nodes unless `rootPositionOnly` is `false`, and with `inPlace` the root's horizontal travel is held at the first frame. Tracks without a node name (`.morphTargetInfluences[…]`) are kept as they are. The rewritten tracks share the source clip's keyframe arrays; only an in-place root position track gets values of its own. "Up" for `inPlace` is taken from the pose the avatar is in when the animator is made, its rest pose on a freshly loaded avatar. The result is cached per clip and per `inPlace` value; the source clip is not changed.
+The clip rewritten for this avatar: track names point at its bones (by uuid when a bone's name holds a character track paths reserve, `[ ] . : /`), tracks for bones it lacks are dropped (a track for a non-bone node is kept when a node of that name exists, such as a face-shape track on a mesh), position tracks stay only on the root nodes unless `rootPositionOnly` is `false`, and with `inPlace` the root's horizontal travel is held at the first frame. Tracks without a node name (`.morphTargetInfluences[…]`) are kept as they are. The rewritten tracks share the source clip's keyframe arrays; only an in-place root position track gets values of its own. "Up" for `inPlace` is taken from the pose the avatar is in when the animator is made, its rest pose on a freshly loaded avatar. The result is cached per clip and per `inPlace` value; the source clip is not changed. Throws when it is not given a clip, as `play` does.
 
 ### `stop(fade?)`
 
@@ -234,7 +234,7 @@ update(delta: number): void;
 Runs the crossfades, advances the mixer and moves the meshes' bounding spheres to the pelvis (see [Bounds and culling](#bounds-and-culling)). Call it once per frame with the seconds since the last. three's `Timer` measures them (`Clock` is deprecated since r187):
 
 ```ts
-import { Timer } from 'three';
+import { Timer } from 'three'; // r179 or later, see below
 
 const timer = new Timer();
 timer.connect(document); // no jump in time after the tab was hidden
@@ -244,6 +244,8 @@ renderer.setAnimationLoop((time) => {
   renderer.render(scene, camera);
 });
 ```
+
+`Timer` is part of `three` since r179. On r160 to r178, import it from `three/addons/misc/Timer.js` instead. Before r174, also leave out `timer.connect(document)`: there the timer watches the tab by itself and has no `connect`.
 
 ### `dispose()`
 

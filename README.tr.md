@@ -157,7 +157,7 @@ Bu kliplerin kaynak FBX dosyaları 133.8 MB tutar; yani glTF dosyaları 48 kat d
 
 Kopyalayıp kullanabileceğiniz çalışır örnekler [`examples/`](examples/) klasöründe: derleme adımı gerektirmeyen tek bir HTML dosyası, Vite ile yükleyici (iki ayrıntı seviyeli bir kalabalık), React Three Fiber, MediaPipe ile yüz takibi ve bir three.js görüntüleyicinin yanında FrontFamily ile yapılmış bir avatar tablosu ([`examples/react-avatar-table/`](examples/react-avatar-table/)). Ayrıca [demo sitesinde canlı olarak deneyebilirsiniz](https://ch-bas.github.io/rocketbox-threejs/#examples).
 
-Yükleyiciyi npm'den kurun; three.js bir peer bağımlılığıdır:
+Yükleyiciyi npm'den kurun; three.js bir peer bağımlılığıdır. Paket yalnızca ESM'dir (CommonJS derlemesi yoktur): `import` ile ya da Node 22.12+ ve 20.19+ üzerinde `require()` ile yükleyin; daha eski sürümlerde `await import('rocketbox-threejs')` kullanın:
 
 ```bash
 npm install rocketbox-threejs three
@@ -208,7 +208,7 @@ avatar.resetMorphs();
 Klip dosyalarını uygulamanızdan, örneğin `/animations/` altından sunun ve avatara uyan seti yükleyin. `clipFor`, o avatarın vücuduna uydurulmuş bir klip döndürür; `AvatarAnimator` onu geçişlerle oynatır.
 
 ```ts
-import { Timer } from 'three';
+import { Timer } from 'three'; // r179 or later, see below
 import { AvatarAnimator, clipInfo, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // Bu avatarın iskeleti üzerinde hazırlanmış klip seti. Çocuklar iki
@@ -243,7 +243,7 @@ if (walk) {
 
 `direction`, zemin üzerinde birim uzunlukta bir `Vector3`'tür; avatarlar +Z yönüne bakar. `clipSkeletonFor`, `'female'`, `'male'` veya `null` döndürür. Dört kadın avatar erkek iskeleti üzerine kurulmuştur ve fonksiyon onlar için de doğru seti bulur. Klip dosyaları meshopt çözücüsüne ihtiyaç duyar: `loadClipSet` bu çözücüyle bir `GLTFLoader` oluşturur ya da sizinkini `{ loader }` olarak alır.
 
-`AvatarAnimator`, izleri Biped kemik adlarını (`Bip01 Pelvis` veya `Bip01_Pelvis`, …) kullanan başka herhangi bir `AnimationClip`'i de oynatır. `Timer`, three.js r187'de kullanımdan kaldırılan (uyarı loglayan) `Clock`'un yerini alır.
+`AvatarAnimator`, izleri Biped kemik adlarını (`Bip01 Pelvis` veya `Bip01_Pelvis`, …) kullanan başka herhangi bir `AnimationClip`'i de oynatır. `Timer`, three.js r187'de kullanımdan kaldırılan (uyarı loglayan) `Clock`'un yerini alır. `Timer`, r179'dan beri `three` paketinin parçasıdır: r160 ile r178 arasında onu `three/addons/misc/Timer.js` dosyasından içe aktarın; r174'ten önce `timer.connect(document)` satırını da çıkarın, çünkü o sürüm bunu kendisi yapar.
 
 Animatör ayrıca bir klip gövdeyi hareket ettirirken her mesh'in sınırlayıcı küresini gövdenin çevresinde tutar; böylece başladığı yerden yürüyerek uzaklaşan bir avatar bulunduğu yerde çizilmeye ve seçilebilmeye devam eder; `bounds: false` bunu kapatır ([nasıl](docs/api.md#bounds-and-culling)).
 

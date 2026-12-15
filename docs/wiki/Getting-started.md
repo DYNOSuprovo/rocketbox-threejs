@@ -106,7 +106,7 @@ avatar.resetMorphs(); // all back to 0
 The avatar files carry no clips (`avatar.animations` is empty). The 25 shared clips come in two separate files, one per skeleton: `rocketbox-anims-female.glb` and `rocketbox-anims-male.glb`, in the release's `rocketbox-threejs-animations.zip`. Serve them from your app, for example from `/animations/`. `AvatarAnimator` plays them with crossfades.
 
 ```ts
-import { Timer } from 'three';
+import { Timer } from 'three'; // r179 or later, see below
 import { AvatarAnimator, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // the set made on this avatar's skeleton; children match neither: choose by gender
@@ -129,9 +129,9 @@ renderer.setAnimationLoop((time) => {
 });
 ```
 
-`Timer` replaces `Clock`, which three.js r187 deprecates (it logs a warning). `AvatarAnimator` also plays any other `AnimationClip` whose tracks use the Biped bone names (`Bip01 Pelvis` or `Bip01_Pelvis`, …). See [[Rig and animation]] for the clip list, why `clipFor` scales the hips, and which avatars use which set.
+`Timer` replaces `Clock`, which three.js r187 deprecates (it logs a warning). It is part of `three` since r179: on r160 to r178, import it from `three/addons/misc/Timer.js` instead, and before r174 also leave out `timer.connect(document)`, which that version does by itself. `AvatarAnimator` also plays any other `AnimationClip` whose tracks use the Biped bone names (`Bip01 Pelvis` or `Bip01_Pelvis`, …). See [[Rig and animation]] for the clip list, why `clipFor` scales the hips, and which avatars use which set.
 
-`play` options: `fade` (seconds, `0` cuts), `loop` (default `true`; `false` plays once and holds the last frame), `inPlace`, `timeScale` and `restart`. `animator.stop(fade?)` fades the current clip out; `animator.current` is the action playing now.
+`play` options: `fade` (seconds, `0` cuts), `loop` (default: the clip's own flag, so `wave` plays once and `idle` loops; `false` plays once and holds the last frame), `inPlace`, `timeScale` and `restart`. `animator.stop(fade?)` fades the current clip out; `animator.current` is the action playing now.
 
 ## 6. Switch levels of detail
 
