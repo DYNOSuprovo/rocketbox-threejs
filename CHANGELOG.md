@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `npm run package` refuses a posed thumbnail older than its clip set (`out/animations/rocketbox-anims-<skeleton>.glb`, by gender for children), as it already did for one older than its avatar's `mid` file; the message names the newer input and the command that renders the thumbnails again, and `--allow-partial` packages anyway, with the warning ([#160](https://github.com/ch-bas/rocketbox-threejs/issues/160)).
+
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
 
 ## [0.1.3] - 2026-12-13
