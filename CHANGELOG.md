@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-15
+
+Fixes to the library, the build pipeline, the demo and the examples, most of them from outside contributors: avatars that stay visible, errors that say what is wrong, a packager that never empties the wrong folder, and `require()` support. The packager checks more than in 0.1.3, and a failed `loadClipSet` rejects with another error: read **Changed** and **Fixed** before you update.
+
 ### Added
 
 - The bug report template offers Examples as a part, the issue template chooser links questions to Discussions, and `CITATION.cff` lets GitHub offer "Cite this repository" for the Rocketbox paper. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#194](https://github.com/ch-bas/rocketbox-threejs/pull/194), [#106](https://github.com/ch-bas/rocketbox-threejs/issues/106)).
@@ -144,7 +148,8 @@ The first release: all 115 Microsoft Rocketbox avatars as optimised glTF, in fou
 - Demo: URL parameters (`anim`, `inplace`, `animTime`, `view`) apply to the avatar they open, not to every later one; `inplace` takes 0, false, off or no; a finished play-once clip replays on a second click.
 - Samples fall back to the child's gender for the clip set.
 
-[Unreleased]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.0...v0.1.1
