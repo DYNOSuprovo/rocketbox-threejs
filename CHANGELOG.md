@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- An `AvatarAnimator` made while the avatar, or a parent of it, is at scale 0 no longer leaves the bounding spheres at radius 0 once the scale is back: the reach is measured on the first `update` after the scale returns, and a reach of 0 is never cached for a geometry with vertices, so clones made meanwhile are not poisoned either ([#166](https://github.com/ch-bas/rocketbox-threejs/issues/166)).
+- An `AvatarAnimator` made while the avatar, or a parent of it, is at scale 0 no longer leaves the bounding spheres at radius 0 once the scale is back, and growing back one axis at a time keeps the full radii too: the reach is measured in the avatar's own units, without the scale of the root or anything above it, and a reach that a zero scale between the root and the pelvis makes unmeasurable is never cached for a geometry with vertices, so clones made meanwhile are not poisoned either ([#166](https://github.com/ch-bas/rocketbox-threejs/issues/166)).
 
 ### Changed
 

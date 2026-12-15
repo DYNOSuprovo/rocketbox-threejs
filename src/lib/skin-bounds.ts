@@ -81,23 +81,42 @@ function collapsedScale(node: Object3D): boolean {
  * of the bone chain from the anchor to that bone, plus the vertex's distance
  * from that bone in the bind pose. A blended vertex lies between the places
  * its bones would put it, so the largest of these bounds it. Lengths are in
- * the root's units, taken from the world matrices (update them first).
+ * the root's units: each node's matrix is built from the local matrices
+ * below the root, the root itself being the identity, so a scale on the
+ * root or above it (an avatar brought in by growing it, one axis at a time
+ * included) does not shrink the measure. Local matrices must be up to date.
  */
 function measureReach(mesh: SkinnedMesh, root: Object3D, anchor: Object3D): number {
   const { skeleton, geometry } = mesh;
   const position = geometry.getAttribute('position');
   const skinIndex = geometry.getAttribute('skinIndex');
   const skinWeight = geometry.getAttribute('skinWeight');
-  const unit = 1 / (root.matrixWorld.getMaxScaleOnAxis() || 1);
+
+  // Each node's matrix relative to the root, from the local matrices.
+  const relative = new Map<Object3D, Matrix4>();
+  const relativeMatrix = (node: Object3D): Matrix4 => {
+    let matrix = relative.get(node);
+    if (matrix) return matrix;
+    const path: Object3D[] = [];
+    for (let n: Object3D | null = node; n && n !== root; n = n.parent) path.push(n);
+    matrix = new Matrix4();
+    for (let i = path.length - 1; i >= 0; i--) {
+      const step = path[i];
+      if (step) matrix.multiply(step.matrix);
+    }
+    relative.set(node, matrix);
+    return matrix;
+  };
+  const place = (node: Object3D, target: Vector3): Vector3 => target.setFromMatrixPosition(relativeMatrix(node));
 
   // Distance along the bones from every node above the anchor to the anchor.
   const above = new Map<Object3D, number>();
-  const anchorWorld = new Vector3().setFromMatrixPosition(anchor.matrixWorld);
+  const anchorPlace = place(anchor, new Vector3());
   let walked = 0;
-  const from = anchorWorld.clone();
+  const from = anchorPlace.clone();
   const to = new Vector3();
   for (let node: Object3D | null = anchor; node; node = node.parent) {
-    to.setFromMatrixPosition(node.matrixWorld);
+    place(node, to);
     walked += from.distanceTo(to);
     above.set(node, walked);
     from.copy(to);
@@ -112,27 +131,25 @@ function measureReach(mesh: SkinnedMesh, root: Object3D, anchor: Object3D): numb
   skeleton.bones.forEach((bone, index) => {
     let chain = 0;
     let node: Object3D | null = bone;
-    from.setFromMatrixPosition(bone.matrixWorld);
+    place(bone, from);
     while (node && !above.has(node)) {
       node = node.parent;
       if (!node) break;
-      to.setFromMatrixPosition(node.matrixWorld);
+      place(node, to);
       chain += from.distanceTo(to);
       from.copy(to);
     }
     // not under the root's bones at all: the straight line stands in
-    chain = node
-      ? chain + (above.get(node) ?? 0)
-      : from.setFromMatrixPosition(bone.matrixWorld).distanceTo(anchorWorld);
-    chains.push(chain * unit);
+    chain = node ? chain + (above.get(node) ?? 0) : place(bone, from).distanceTo(anchorPlace);
+    chains.push(chain);
     const inverse = skeleton.boneInverses[index];
     if (!inverse) {
       binds.push(new Vector3());
-      scales.push(unit);
+      scales.push(1);
       return;
     }
     binds.push(new Vector3().setFromMatrixPosition(scratch.copy(inverse).invert()));
-    scales.push(scratch.multiplyMatrices(bone.matrixWorld, inverse).getMaxScaleOnAxis() * unit);
+    scales.push(scratch.multiplyMatrices(relativeMatrix(bone), inverse).getMaxScaleOnAxis());
   });
 
   let reach = 0;
@@ -144,7 +161,7 @@ function measureReach(mesh: SkinnedMesh, root: Object3D, anchor: Object3D): numb
       const bone = skinIndex.getComponent(i, k);
       const bind = binds[bone];
       if (!bind) continue;
-      const distance = (chains[bone] ?? 0) + local.distanceTo(bind) * (scales[bone] ?? unit);
+      const distance = (chains[bone] ?? 0) + local.distanceTo(bind) * (scales[bone] ?? 1);
       if (distance > reach) reach = distance;
     }
   }
@@ -170,11 +187,13 @@ function measureReach(mesh: SkinnedMesh, root: Object3D, anchor: Object3D): numb
  * move or scale bones below the anchor (`rootPositionOnly: false`). Scales
  * on the anchor and on the nodes above it are read in `update`.
  *
- * An animator made while the avatar, or a parent of it, is at scale 0 (a
- * character brought in by growing it) cannot measure the reach: every
- * length under that scale is 0. Such a reach is neither kept nor cached —
- * the sphere stays infinite, so nothing is culled — and `update` measures
- * it once the scale is back.
+ * A scale on the root or above it does not enter the measure (see
+ * `measureReach`), so an animator made while the avatar is at scale 0, or
+ * growing back one axis at a time, still measures the full reach. A zero
+ * scale between the root and the anchor does enter it, and flattens every
+ * length under it: such a reach is neither kept nor cached, the sphere
+ * stays infinite so nothing is culled, and `update` measures it once the
+ * scale is back.
  */
 export class BodyBounds {
   /** The nodes from the anchor up to below the root. */
@@ -182,7 +201,7 @@ export class BodyBounds {
   private readonly tracked: Tracked[] = [];
 
   /**
-   * @param root the avatar's root; world matrices must be up to date
+   * @param root the avatar's root; local matrices below it must be up to date
    * @param anchor the bone the spheres follow: the pelvis
    */
   constructor(
@@ -214,11 +233,8 @@ export class BodyBounds {
     this.update();
   }
 
-  /** Whether a scale on the root, above it, or down to the anchor collapses the avatar. */
+  /** Whether a scale between the root and the anchor collapses the measure. */
   private collapsed(): boolean {
-    for (let node: Object3D | null = this.root; node; node = node.parent) {
-      if (collapsedScale(node)) return true;
-    }
     return this.anchorPath.some(collapsedScale);
   }
 

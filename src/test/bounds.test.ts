@@ -291,6 +291,25 @@ describe('AvatarAnimator bounds', () => {
     },
   );
 
+  it('an avatar growing back one axis at a time keeps the full radii', async () => {
+    const control = await loadFixture();
+    new AvatarAnimator(control);
+    const radii = control.skinnedMeshes.map((mesh) => mesh.boundingSphere.radius);
+
+    const avatar = await loadFixture();
+    avatar.scene.scale.set(1, 0, 1);
+    const animator = new AvatarAnimator(avatar);
+    // y grows from 0 to 1 over a second: the reach measured on the first
+    // frame, while the body is still flat, must not be the flat one
+    for (let frame = 1; frame <= 60; frame++) {
+      avatar.scene.scale.y = frame / 60;
+      animator.update(1 / 60);
+    }
+    avatar.skinnedMeshes.forEach((mesh, index) => {
+      expect(mesh.boundingSphere.radius).toBeCloseTo(radii[index] ?? NaN, 6);
+    });
+  });
+
   it('dispose hands the spheres back to three', async () => {
     const avatar = await loadFixture();
     const animator = new AvatarAnimator(avatar);
