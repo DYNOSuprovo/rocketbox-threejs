@@ -40,8 +40,8 @@
 // clipSetUrl() expect.
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { checkId, inside } from './paths.mjs';
@@ -222,6 +222,58 @@ function animations() {
   return { files, info, problems };
 }
 
+// `path` with symlinks resolved as far as it exists, so a link to out/ or to
+// the repository root is recognised as one.
+function canonical(path) {
+  if (existsSync(path)) return realpathSync(path);
+  const parent = dirname(path);
+  return parent === path ? path : join(canonical(parent), basename(path));
+}
+
+// True when `path` is `ancestor` itself or inside it.
+function within(ancestor, path) {
+  const rel = relative(ancestor, path);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+// The entries of the release folder, after checking that emptying it can only
+// remove an earlier release: never out/, the repository root or a parent of
+// either, and a non-empty folder only when its index.json is this packager's
+// manifest (its `name`) and every entry is a file the packager writes (the
+// manifest, the notices, a `rocketbox-threejs-<level>.zip`). Anything else
+// is refused before a file is touched, so a mistyped `--out` cannot empty an
+// unrelated folder that happens to hold an index.json.
+function checkReleaseDir(release) {
+  const target = canonical(release);
+  for (const [path, what] of [[OUT, 'out/'], [ROOT, 'the repository root']]) {
+    if (within(target, canonical(path))) {
+      throw new Error(`${release} is ${what} or a parent of it: not emptying it`);
+    }
+  }
+  if (!existsSync(release)) return [];
+  if (!statSync(release).isDirectory()) throw new Error(`${release} is not a folder: not emptying it`);
+  const entries = readdirSync(release);
+  if (!entries.length) return entries;
+  const refuse = (why) => {
+    throw new Error(`${release} is not empty and ${why}: not emptying it`);
+  };
+  let manifest;
+  try {
+    manifest = JSON.parse(readFileSync(join(release, 'index.json'), 'utf8'));
+  } catch {
+    refuse('holds no readable release manifest (index.json)');
+  }
+  if (manifest?.name !== PREFIX) refuse(`its index.json is not a ${PREFIX} release manifest`);
+  const written = new RegExp(`^${PREFIX}-[\\w-]+\\.zip$`);
+  for (const entry of entries) {
+    if (entry !== 'index.json' && !NOTICES.includes(entry) && !written.test(entry)) {
+      refuse(`holds ${entry}, which the packager does not write`);
+    }
+    if (!statSync(join(release, entry)).isFile()) refuse(`holds ${entry}, which is not a file`);
+  }
+  return entries;
+}
+
 function parseArgs(argv) {
   const args = { allowPartial: false, release: join(OUT, 'release') };
   for (let i = 0; i < argv.length; i++) {
@@ -234,6 +286,8 @@ function parseArgs(argv) {
 
 function main() {
   const { allowPartial, release: RELEASE } = parseArgs(process.argv.slice(2));
+  // Checked before anything is read or written: a refused folder loses nothing.
+  const earlier = checkReleaseDir(RELEASE);
   const reportFile = join(OUT, 'report.json');
   if (!existsSync(reportFile)) throw new Error('no out/report.json: run `npm run build` first');
   let report;
@@ -316,12 +370,10 @@ function main() {
     index.avatars.push(entry);
   }
 
-  // The folder is emptied first: never one that holds something else.
-  if (existsSync(RELEASE) && readdirSync(RELEASE).length && !existsSync(join(RELEASE, 'index.json'))) {
-    throw new Error(`${RELEASE} is not empty and holds no release (index.json): not emptying it`);
-  }
-  rmSync(RELEASE, { recursive: true, force: true });
+  // Only the earlier release's own files go (checkReleaseDir listed them);
+  // the folder itself, and anything put in it since, stays.
   mkdirSync(RELEASE, { recursive: true });
+  for (const entry of earlier) unlinkSync(join(RELEASE, entry));
   // The manifest inside each zip lists the avatars; archive sizes and hashes
   // are only in the copy next to the zips (a zip can't hash itself).
   const inner = Buffer.from(`${JSON.stringify(index, null, 2)}\n`);

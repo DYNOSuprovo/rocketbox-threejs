@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
 
+### Fixed
+
+- `npm run package -- --out <dir>` no longer empties any folder that holds an `index.json`. It refuses `out/`, the repository root and a parent of either, and a non-empty folder whose `index.json` is not a `rocketbox-threejs` release manifest or that holds a file the packager does not write; an earlier release folder is emptied of the packager's own files only ([#161](https://github.com/ch-bas/rocketbox-threejs/issues/161)).
+
 ## [0.1.3] - 2026-12-13
 
 Fixes to the animator, the clips, the build pipeline, the demo and the examples, checks in CI for the npm package, the demo, the docs and a release, and more fixes from outside contributors. A few defaults and checks are stricter than in 0.1.2: read **Changed** before you update.
