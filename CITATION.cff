@@ -17,7 +17,40 @@ keywords:
 preferred-citation:
   type: article
   authors:
-    - name: "Gonzalez-Franco, M., et al."
+    - given-names: Mar
+      family-names: Gonzalez-Franco
+    - given-names: Eyal
+      family-names: Ofek
+    - given-names: Ye
+      family-names: Pan
+    - given-names: Angus
+      family-names: Antley
+    - given-names: Anthony
+      family-names: Steed
+    - given-names: Bernhard
+      family-names: Spanlang
+    - given-names: Antonella
+      family-names: Maselli
+    - given-names: Domna
+      family-names: Banakou
+    - given-names: Nuria
+      family-names: Pelechano
+    - given-names: Sergio
+      family-names: Orts-Escolano
+    - given-names: Veronica
+      family-names: Orvalho
+    - given-names: Laura
+      family-names: Trutoiu
+    - given-names: Markus
+      family-names: Wojcik
+    - given-names: Maria V.
+      family-names: Sanchez-Vives
+    - given-names: Jeremy
+      family-names: Bailenson
+    - given-names: Mel
+      family-names: Slater
+    - given-names: Jaron
+      family-names: Lanier
   title: "The Rocketbox Library and the Utility of Freely Available Rigged Avatars"
   journal: "Frontiers in Virtual Reality"
   volume: 1
