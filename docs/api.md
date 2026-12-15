@@ -341,7 +341,7 @@ function clipSetFromGltf(gltf: ClipSetSource | GLTF): ClipSet;
 
 The same for a file you loaded yourself: pass the whole object `GLTFLoader` returns (on three before r180 the clips' info is read from its `parser.json`; see [`clipInfo`](#clipinfoclip) and [`ClipSetSource`](#clipsetsource)).
 
-The build stores the set's skeleton and rest pelvis height in the scene's extras. Without them — a file from elsewhere, or one whose extras were stripped — `skeleton` is `null`, `restPelvisHeight` falls back to the `Bip01 Pelvis` node's own `position.y` (`0` when the scene has no such node), and `rest` is still measured from the scene's rig (or `null` when it lacks the bones [`restMeasures`](#restmeasuresavatar) needs). The clips then carry no info unless their `userData` already has it.
+The build stores the set's skeleton and rest pelvis height in the scene's extras. Without them (a file from elsewhere, or one whose extras were stripped), `skeleton` is `null`, `restPelvisHeight` falls back to the `Bip01 Pelvis` node's own `position.y` (`0` when the scene has no such node), and `rest` is still measured from the scene's rig (or `null` when it lacks the bones [`restMeasures`](#restmeasuresavatar) needs). The clips' info is unaffected: it comes from each animation's own extras, not the scene's (see [`clipInfo`](#clipinfoclip)).
 
 ### `clipSetUrl(skeleton, baseUrl?)`
 

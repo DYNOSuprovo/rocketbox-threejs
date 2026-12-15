@@ -43,7 +43,9 @@ Play a clip:
 import { AvatarAnimator, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // Children match neither skeleton: give them the set of their gender
-// ('male' for a boy, 'female' for a girl).
+// ('male' for a boy, 'female' for a girl). `record` is the avatar's entry
+// in the release's index.json.
+const isMale = record.gender === 'male';
 const skeleton = clipSkeletonFor(avatar) ?? (isMale ? 'male' : 'female');
 const clips = await loadClipSet(clipSetUrl(skeleton, '/animations/'));
 const animator = new AvatarAnimator(avatar, { fade: 0.3 });

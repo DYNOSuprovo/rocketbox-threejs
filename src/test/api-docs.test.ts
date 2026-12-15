@@ -4,9 +4,12 @@ import clipsTs from '../lib/clips.ts?raw';
 import indexTs from '../lib/index.ts?raw';
 
 /**
- * Every export of `src/lib/index.ts` must be mentioned in `docs/api.md`, so
- * the reference cannot fall behind the public API again (it once had no
- * signature for any clip-set export). The names are read from the source:
+ * Every export of `src/lib/index.ts` must be documented in `docs/api.md`:
+ * named in a heading, or declared in one of its TypeScript blocks, so the
+ * import block alone cannot satisfy the test when a whole section is
+ * deleted. That keeps the reference from falling behind the public API
+ * again (it once had no signature for any clip-set export). The names are
+ * read from the source:
  * the named exports of `index.ts`, plus, for each `export * from …`, the
  * exported declarations of that module. The sources come in as Vite `?raw`
  * imports, since the tests have no Node types; a new `export *` module needs
@@ -34,12 +37,16 @@ function listedNames(list: string): string[] {
 /** The exported names declared in one module's source. */
 function declaredExports(source: string, specifier: string): string[] {
   const names: string[] = [];
-  for (const match of source.matchAll(
-    /^export\s+(?:declare\s+)?(?:async\s+)?(?:function|class|const|let|var|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm,
-  )) {
+  const declarations = [
+    ...source.matchAll(
+      /^export\s+(?:declare\s+)?(?:async\s+)?(?:function|class|const|let|var|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm,
+    ),
+  ];
+  for (const match of declarations) {
     names.push(match[1]!);
   }
-  for (const match of source.matchAll(/^export\s+(?:type\s+)?\{([^}]*)\}(?!\s+from)/gm)) {
+  const lists = [...source.matchAll(/^export\s+(?:type\s+)?\{([^}]*)\}(?!\s+from)/gm)];
+  for (const match of lists) {
     names.push(...listedNames(match[1]!));
   }
   // A re-export inside a star-exported module would slip past the two shapes
@@ -48,6 +55,13 @@ function declaredExports(source: string, specifier: string): string[] {
     source.match(/^export\s+(?:type\s+)?(?:\{[^}]*\}|\*)\s+from\s+/gm) ?? [],
     `${specifier} re-exports from another module: teach api-docs.test.ts to follow it`,
   ).toEqual([]);
+  // Anything exported in a shape this does not parse (an abstract class, a
+  // generator, a namespace, `export * as …`) must fail loudly, not slip past.
+  const parsed = source.match(/^export\b/gm)?.length ?? 0;
+  expect(
+    declarations.length + lists.length,
+    `an export in ${specifier} is in a shape api-docs.test.ts does not parse`,
+  ).toBe(parsed);
   return names;
 }
 
@@ -71,11 +85,36 @@ function publicExports(): string[] {
   return [...new Set(names)];
 }
 
+/**
+ * The names `docs/api.md` documents: those in a heading, plus those declared
+ * in a TypeScript block (a signature, an interface, a `new X(…)` constructor).
+ * A name that only appears in the import block or in prose does not count.
+ */
+function documentedNames(): Set<string> {
+  const names = new Set<string>();
+  for (const line of apiMd.split('\n')) {
+    if (!line.startsWith('#')) continue;
+    for (const match of line.matchAll(/[A-Za-z_$][\w$]*/g)) names.add(match[0]);
+  }
+  for (const block of apiMd.matchAll(/```ts\n([\s\S]*?)```/g)) {
+    for (const match of block[1]!.matchAll(
+      /^(?:export\s+)?(?:declare\s+)?(?:async\s+)?(?:function|class|const|let|var|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm,
+    )) {
+      names.add(match[1]!);
+    }
+    for (const match of block[1]!.matchAll(/^new\s+([A-Za-z_$][\w$]*)\s*\(/gm)) {
+      names.add(match[1]!);
+    }
+  }
+  return names;
+}
+
 describe('docs/api.md', () => {
-  it('mentions every export of src/lib/index.ts', () => {
+  it('documents every export of src/lib/index.ts in a heading or a declaration', () => {
     const exports = publicExports();
     expect(exports.length).toBeGreaterThan(0);
-    const missing = exports.filter((name) => !new RegExp(`\\b${name}\\b`).test(apiMd));
-    expect(missing, 'exports not mentioned in docs/api.md').toEqual([]);
+    const documented = documentedNames();
+    const missing = exports.filter((name) => !documented.has(name));
+    expect(missing, 'exports with no heading or declaration in docs/api.md').toEqual([]);
   });
 });
