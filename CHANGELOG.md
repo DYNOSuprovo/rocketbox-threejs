@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The catalogue script rejects unknown arguments before contacting GitHub or writing files. It offers offline help and a read-only `--check` for comparing both catalogues with upstream ([#171](https://github.com/ch-bas/rocketbox-threejs/issues/171)).
+
 ## [0.1.4] - 2026-12-15
 
 Fixes to the library, the build pipeline, the demo and the examples, most of them from outside contributors: avatars that stay visible, errors that say what is wrong, a packager that never empties the wrong folder, and `require()` support. The packager checks more than in 0.1.3, and a failed `loadClipSet` rejects with another error: read **Changed** and **Fixed** before you update.
