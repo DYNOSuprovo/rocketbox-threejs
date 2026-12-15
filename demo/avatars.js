@@ -99,6 +99,22 @@ export function pageMeta(avatar) {
   return { canonical: `${SITE_URL}?avatar=${encodeURIComponent(avatar.id)}`, ogTitle: `${avatar.name} · rocketbox-threejs` };
 }
 
+/**
+ * How much of an avatar file has arrived, as a fraction in [0, 1]. `size` is
+ * the file's decoded size from the report, and `event.loaded` counts decoded
+ * bytes, so the two divide cleanly. `event.total` does not: it is the
+ * response's Content-Length, which on a host that gzip-encodes `.glb` files
+ * (GitHub Pages does) is the compressed size, so loaded / total read 100 %
+ * with a fifth of the file still to come (#174). The report size also keeps
+ * the bar moving on a host that sends no Content-Length at all; `event.total`
+ * is only the fallback for a report without a size.
+ */
+export function loadingFraction(event, size) {
+  const total = size > 0 ? size : event.total;
+  if (!(total > 0)) return 0;
+  return Math.min(1, Math.max(0, event.loaded / total));
+}
+
 // The page's views: the gallery, the examples (#examples) and the viewer
 // (?avatar=…). An avatar in the query wins over the hash.
 export const EXAMPLES_HASH = '#examples';

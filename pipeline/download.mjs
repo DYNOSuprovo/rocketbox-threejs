@@ -26,7 +26,7 @@ import { mkdir, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertFreeSpace, downloadFile, pendingBytes, topLevelError } from './download-file.mjs';
-import { checkId, inside } from './paths.mjs';
+import { checkId, inside, isMain } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, 'cache');
@@ -174,7 +174,7 @@ async function main() {
   if (failed.length) process.exit(1);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   main().catch((err) => {
     console.error(topLevelError(err));
     process.exit(1);

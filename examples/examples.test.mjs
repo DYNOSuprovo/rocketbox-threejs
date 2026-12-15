@@ -2,13 +2,27 @@
 //
 // The three Vite examples must run from a fresh clone (`npm install && npm
 // run dev`, with rocketbox-threejs from npm), and must still build on the
-// repository's own loader for the site (`--mode source`). Reads files only:
-// no install, no network.
+// repository's loader for the site (`--mode source`).
+// Reads files and stages temporary copies of the plain examples.
+// No install or network access is required.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { stagePlainExamples } from '../scripts/stage-plain-examples.mjs';
 
 const here = import.meta.dirname;
 const VITE_EXAMPLES = ['vite-library', 'react-three-fiber', 'react-avatar-table'];
@@ -53,6 +67,70 @@ test('the Pages workflow builds every Vite example in source mode', () => {
   assert.match(loop[0], /npx vite build [^\n]*--mode source/);
 });
 
+test('Pages copies start at the site root; local copies and explicit overrides are unchanged', () => {
+  const workflow = read('..', '.github', 'workflows', 'pages.yml');
+  assert.match(workflow, /paths:\n(?:[ \t]+- [^\n]+\n)*[ \t]+- 'scripts\/stage-plain-examples\.mjs'/);
+  assert.match(workflow, /node scripts\/stage-plain-examples\.mjs dist/);
+  const root = mkdtempSync(join(tmpdir(), 'rocketbox-pages-'));
+  try {
+    for (const name of ['plain-html', 'face-tracking']) {
+      cpSync(join(here, name), join(root, 'dist', 'examples', name), { recursive: true });
+    }
+    stagePlainExamples(join(root, 'dist'));
+
+    const base = (file, search) => {
+      const declaration = readFileSync(file, 'utf8').match(/^\s*const AVATAR_BASE = (.+);$/m);
+      assert.ok(declaration, `no AVATAR_BASE declaration in ${file}`);
+      return runInNewContext(declaration[1], { URLSearchParams, location: { search } });
+    };
+    for (const example of ['plain-html/index.html', 'face-tracking/main.js']) {
+      const deployed = `dist/examples/${example}`;
+      assert.equal(base(join(root, deployed), ''), '../../', example);
+      assert.equal(base(join(here, example), ''), './avatars/', example);
+      assert.equal(base(join(root, deployed), '?base=custom%2F'), 'custom/', example);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the staging CLI runs from a symlinked checkout path', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rocketbox-pages-'));
+  try {
+    for (const name of ['plain-html', 'face-tracking']) {
+      cpSync(join(here, name), join(root, 'dist', 'examples', name), { recursive: true });
+    }
+    const checkout = join(root, 'checkout');
+    symlinkSync(join(here, '..'), checkout, 'junction');
+    execFileSync(process.execPath, [join(checkout, 'scripts', 'stage-plain-examples.mjs'), join(root, 'dist')]);
+    for (const example of ['plain-html/index.html', 'face-tracking/main.js']) {
+      assert.match(readFileSync(join(root, 'dist', 'examples', example), 'utf8'), /\?\? '\.\.\/\.\.\/';/);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('staging rejects a missing or duplicate default before writing either file', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rocketbox-pages-'));
+  try {
+    for (const name of ['plain-html', 'face-tracking']) {
+      cpSync(join(here, name), join(root, 'examples', name), { recursive: true });
+    }
+    const plain = join(root, 'examples', 'plain-html', 'index.html');
+    const face = join(root, 'examples', 'face-tracking', 'main.js');
+    const original = readFileSync(face, 'utf8');
+    const declaration = original.match(/^const AVATAR_BASE = .+;$/m)[0];
+    for (const broken of [original.replace(declaration, ''), `${original}\n${declaration}\n`]) {
+      writeFileSync(face, broken);
+      assert.throws(() => stagePlainExamples(root), /face-tracking.*exactly one/);
+      assert.equal(readFileSync(plain, 'utf8'), read('plain-html', 'index.html'));
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('CI runs this file and builds every Vite example both ways', () => {
   const ci = read('..', '.github', 'workflows', 'ci.yml');
   assert.match(ci, /node --test examples\/examples\.test\.mjs/);
@@ -74,6 +152,22 @@ test('Dependabot watches the three examples and leaves the rocketbox-threejs pin
     const entry = dependabot.split('- package-ecosystem:').find((block) => block.includes(`directory: /examples/${name}\n`));
     assert.ok(entry, `no entry for examples/${name}`);
     assert.match(entry, /ignore:\n(\s+#[^\n]*\n)*\s+- dependency-name: rocketbox-threejs\n/, `examples/${name} does not ignore rocketbox-threejs`);
+  }
+});
+
+test('Dependabot watches every example with a lockfile', () => {
+  const dependabot = read('..', '.github', 'dependabot.yml');
+  const withLockfile = readdirSync(here, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(here, entry.name, 'package-lock.json')))
+    .map((entry) => entry.name);
+  assert.ok(withLockfile.length > 0, 'no example with a lockfile was found');
+  for (const name of withLockfile) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(
+      dependabot,
+      new RegExp(`^\\s*directory:\\s*["']?/examples/${escaped}["']?\\s*$`, 'm'),
+      `no Dependabot entry for examples/${name}`,
+    );
   }
 });
 
