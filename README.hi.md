@@ -208,7 +208,7 @@ avatar.resetMorphs();
 क्लिप फ़ाइलें अपने ऐप से serve करें, उदाहरण के लिए `/animations/` से, और वह सेट लोड करें जो अवतार पर फ़िट बैठता है। `clipFor` उस अवतार के शरीर के हिसाब से फ़िट की गई क्लिप लौटाता है; `AvatarAnimator` उसे crossfade के साथ चलाता है।
 
 ```ts
-import { Timer } from 'three'; // r179 or later, see below
+import { Timer } from 'three'; // r179 या उसके बाद, नीचे देखें
 import { AvatarAnimator, clipInfo, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // इस अवतार के skeleton पर बना क्लिप सेट। बच्चे किसी भी skeleton से मेल
@@ -243,7 +243,7 @@ if (walk) {
 
 `direction` ज़मीन पर एक unit `Vector3` है; अवतारों का चेहरा +Z की ओर है। `clipSkeletonFor` `'female'`, `'male'` या `null` लौटाता है। चार महिलाएँ पुरुष skeleton पर बनी हैं, और यह उनके लिए भी सही सेट ढूँढ लेता है। क्लिप फ़ाइलों को meshopt डिकोडर चाहिए: `loadClipSet` उसके साथ एक `GLTFLoader` बनाता है, या `{ loader }` के रूप में आपका अपना ले लेता है।
 
-`AvatarAnimator` कोई भी दूसरा `AnimationClip` भी चला सकता है जिसके ट्रैक Biped bone नाम (`Bip01 Pelvis` या `Bip01_Pelvis`, …) इस्तेमाल करते हों। `Timer`, `Clock` की जगह लेता है, जिसे three.js r187 में deprecate कर दिया गया है (यह एक warning लॉग करता है)। `Timer` r179 से `three` का हिस्सा है: r160 से r178 तक इसे `three/addons/misc/Timer.js` से import करें, और r174 से पहले `timer.connect(document)` भी हटा दें, क्योंकि वह वर्ज़न यह काम खुद करता है।
+`AvatarAnimator` कोई भी दूसरा `AnimationClip` भी चला सकता है जिसके ट्रैक Biped bone नाम (`Bip01 Pelvis` या `Bip01_Pelvis`, …) इस्तेमाल करते हों। `Timer`, `Clock` की जगह लेता है, जिसे three.js r183 में deprecate कर दिया गया है (यह एक warning लॉग करता है)। `Timer` r179 से `three` का हिस्सा है: r160 से r178 तक इसे `three/addons/misc/Timer.js` से import करें, और r174 से पहले `timer.connect(document)` भी हटा दें, क्योंकि वह वर्ज़न यह काम खुद करता है।
 
 जब कोई क्लिप शरीर को हिलाता है, तब एनिमेटर हर मेश के bounding sphere को भी शरीर के आसपास बनाए रखता है, इसलिए जो अवतार अपनी शुरुआती जगह से चलकर दूर चला जाता है वह वहाँ भी ड्रॉ होता है और pick किया जा सकता है; `bounds: false` इसे बंद कर देता है ([कैसे](docs/api.md#bounds-and-culling))।
 

@@ -231,7 +231,7 @@ Fades the current action out over `fade` seconds (the animator's `fade` when lef
 update(delta: number): void;
 ```
 
-Runs the crossfades, advances the mixer and moves the meshes' bounding spheres to the pelvis (see [Bounds and culling](#bounds-and-culling)). Call it once per frame with the seconds since the last. three's `Timer` measures them (`Clock` is deprecated since r187):
+Runs the crossfades, advances the mixer and moves the meshes' bounding spheres to the pelvis (see [Bounds and culling](#bounds-and-culling)). Call it once per frame with the seconds since the last. three's `Timer` measures them (`Clock` is deprecated since r183):
 
 ```ts
 import { Timer } from 'three'; // r179 or later, see below
@@ -245,7 +245,7 @@ renderer.setAnimationLoop((time) => {
 });
 ```
 
-`Timer` is part of `three` since r179. On r160 to r178, import it from `three/addons/misc/Timer.js` instead. Before r174, also leave out `timer.connect(document)`: there the timer watches the tab by itself and has no `connect`.
+`Timer` is part of `three` since r179. On r160 to r178, import it from `three/addons/misc/Timer.js` instead. Before r174, also leave out `timer.connect(document)`: there the timer watches the tab by itself and has no `connect`. With `@types/three` 0.160 or 0.161, call `timer.update()` without the argument: those typings do not know it.
 
 ### `dispose()`
 

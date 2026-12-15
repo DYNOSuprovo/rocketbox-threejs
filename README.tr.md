@@ -208,7 +208,7 @@ avatar.resetMorphs();
 Klip dosyalarını uygulamanızdan, örneğin `/animations/` altından sunun ve avatara uyan seti yükleyin. `clipFor`, o avatarın vücuduna uydurulmuş bir klip döndürür; `AvatarAnimator` onu geçişlerle oynatır.
 
 ```ts
-import { Timer } from 'three'; // r179 or later, see below
+import { Timer } from 'three'; // r179 veya sonrası, aşağıya bakın
 import { AvatarAnimator, clipInfo, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // Bu avatarın iskeleti üzerinde hazırlanmış klip seti. Çocuklar iki
@@ -243,7 +243,7 @@ if (walk) {
 
 `direction`, zemin üzerinde birim uzunlukta bir `Vector3`'tür; avatarlar +Z yönüne bakar. `clipSkeletonFor`, `'female'`, `'male'` veya `null` döndürür. Dört kadın avatar erkek iskeleti üzerine kurulmuştur ve fonksiyon onlar için de doğru seti bulur. Klip dosyaları meshopt çözücüsüne ihtiyaç duyar: `loadClipSet` bu çözücüyle bir `GLTFLoader` oluşturur ya da sizinkini `{ loader }` olarak alır.
 
-`AvatarAnimator`, izleri Biped kemik adlarını (`Bip01 Pelvis` veya `Bip01_Pelvis`, …) kullanan başka herhangi bir `AnimationClip`'i de oynatır. `Timer`, three.js r187'de kullanımdan kaldırılan (uyarı loglayan) `Clock`'un yerini alır. `Timer`, r179'dan beri `three` paketinin parçasıdır: r160 ile r178 arasında onu `three/addons/misc/Timer.js` dosyasından içe aktarın; r174'ten önce `timer.connect(document)` satırını da çıkarın, çünkü o sürüm bunu kendisi yapar.
+`AvatarAnimator`, izleri Biped kemik adlarını (`Bip01 Pelvis` veya `Bip01_Pelvis`, …) kullanan başka herhangi bir `AnimationClip`'i de oynatır. `Timer`, three.js r183'te kullanımdan kaldırılan (uyarı loglayan) `Clock`'un yerini alır. `Timer`, r179'dan beri `three` paketinin parçasıdır: r160 ile r178 arasında onu `three/addons/misc/Timer.js` dosyasından içe aktarın; r174'ten önce `timer.connect(document)` satırını da çıkarın, çünkü o sürüm bunu kendisi yapar.
 
 Animatör ayrıca bir klip gövdeyi hareket ettirirken her mesh'in sınırlayıcı küresini gövdenin çevresinde tutar; böylece başladığı yerden yürüyerek uzaklaşan bir avatar bulunduğu yerde çizilmeye ve seçilebilmeye devam eder; `bounds: false` bunu kapatır ([nasıl](docs/api.md#bounds-and-culling)).
 

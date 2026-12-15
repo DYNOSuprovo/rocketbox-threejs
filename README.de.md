@@ -157,7 +157,7 @@ Die FBX-Quelldateien dieser Clips umfassen 133.8 MB, die glTF-Dateien sind also 
 
 Lauffähige Beispiele zum Kopieren finden Sie in [`examples/`](examples/): eine einzelne HTML-Datei ohne Build-Schritt, der Loader mit Vite (eine Menschenmenge mit zwei Detailstufen), React Three Fiber, Face-Tracking mit MediaPipe und eine mit FrontFamily gebaute Avatar-Tabelle neben einem three.js-Viewer ([`examples/react-avatar-table/`](examples/react-avatar-table/)). Sie können sie auch [live auf der Demo-Seite ausprobieren](https://ch-bas.github.io/rocketbox-threejs/#examples).
 
-Installieren Sie den Loader von npm; three.js ist eine Peer-Abhängigkeit. Das Paket ist reines ESM (es gibt keinen CommonJS-Build): Laden Sie es mit `import`, oder mit `require()` ab Node 22.12 bzw. 20.19; in älteren Versionen mit `await import('rocketbox-threejs')`:
+Installieren Sie den Loader von npm; three.js ist eine Peer-Abhängigkeit. Das Paket ist reines ESM (es gibt keinen CommonJS-Build): Laden Sie es mit `import` oder mit `require()` ab Node 22.12 bzw. 20.19; in älteren Versionen mit `await import('rocketbox-threejs')`:
 
 ```bash
 npm install rocketbox-threejs three
@@ -208,7 +208,7 @@ avatar.resetMorphs();
 Liefern Sie die Clip-Dateien aus Ihrer App aus, zum Beispiel unter `/animations/`, und laden Sie den Satz, der zum Avatar passt. `clipFor` liefert einen an den Körper dieses Avatars angepassten Clip; `AvatarAnimator` spielt ihn mit Überblendungen ab.
 
 ```ts
-import { Timer } from 'three'; // r179 or later, see below
+import { Timer } from 'three'; // ab r179, siehe unten
 import { AvatarAnimator, clipInfo, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // Der Clip-Satz, der auf dem Skelett dieses Avatars erstellt wurde. Kinder
@@ -243,7 +243,7 @@ if (walk) {
 
 `direction` ist ein Einheits-`Vector3` auf dem Boden; die Avatare blicken in Richtung +Z. `clipSkeletonFor` gibt `'female'`, `'male'` oder `null` zurück. Vier Frauen sind auf dem männlichen Skelett aufgebaut, und die Funktion findet für sie den richtigen Satz. Die Clip-Dateien benötigen den Meshopt-Decoder: `loadClipSet` erzeugt einen `GLTFLoader` damit oder übernimmt Ihren eigenen als `{ loader }`.
 
-`AvatarAnimator` spielt auch jeden anderen `AnimationClip` ab, dessen Spuren die Biped-Bone-Namen verwenden (`Bip01 Pelvis` oder `Bip01_Pelvis`, …). `Timer` ersetzt `Clock`, das three.js r187 als veraltet markiert (es gibt eine Warnung aus). `Timer` gehört seit r179 zu `three`: Mit r160 bis r178 importieren Sie ihn stattdessen aus `three/addons/misc/Timer.js`, und vor r174 lassen Sie auch `timer.connect(document)` weg, denn das erledigt diese Version von selbst.
+`AvatarAnimator` spielt auch jeden anderen `AnimationClip` ab, dessen Spuren die Biped-Bone-Namen verwenden (`Bip01 Pelvis` oder `Bip01_Pelvis`, …). `Timer` ersetzt `Clock`, das three.js r183 als veraltet markiert (es gibt eine Warnung aus). `Timer` gehört seit r179 zu `three`: Mit r160 bis r178 importieren Sie ihn stattdessen aus `three/addons/misc/Timer.js`, und vor r174 lassen Sie auch `timer.connect(document)` weg, denn das erledigt diese Version von selbst.
 
 Der Animator hält außerdem die Bounding Sphere jedes Meshes um den Körper, während ein Clip ihn bewegt; ein Avatar, der sich von seinem Startpunkt entfernt, wird also auch dort noch gezeichnet und beim Picking getroffen; `bounds: false` schaltet das ab ([so funktioniert es](docs/api.md#bounds-and-culling)).
 

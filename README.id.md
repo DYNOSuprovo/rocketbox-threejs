@@ -208,7 +208,7 @@ avatar.resetMorphs();
 Sajikan berkas klip dari aplikasi Anda, misalnya dari `/animations/`, lalu muat set yang sesuai dengan avatar. `clipFor` mengembalikan klip yang sudah disesuaikan dengan tubuh avatar tersebut; `AvatarAnimator` memutarnya dengan crossfade.
 
 ```ts
-import { Timer } from 'three'; // r179 or later, see below
+import { Timer } from 'three'; // r179 atau lebih baru, lihat di bawah
 import { AvatarAnimator, clipInfo, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // Set klip yang dibuat pada kerangka avatar ini. Anak-anak tidak cocok
@@ -243,7 +243,7 @@ if (walk) {
 
 `direction` adalah `Vector3` satuan di bidang tanah; avatar menghadap +Z. `clipSkeletonFor` mengembalikan `'female'`, `'male'`, atau `null`. Empat avatar wanita dibangun di atas kerangka pria, dan fungsi ini menemukan set yang tepat untuk mereka. Berkas klip memerlukan decoder meshopt: `loadClipSet` membuat `GLTFLoader` dengan decoder tersebut, atau menerima milik Anda sendiri sebagai `{ loader }`.
 
-`AvatarAnimator` juga dapat memutar `AnimationClip` lain yang track-nya menggunakan nama tulang Biped (`Bip01 Pelvis` atau `Bip01_Pelvis`, …). `Timer` menggantikan `Clock`, yang dinyatakan usang di three.js r187 (dan memunculkan peringatan). `Timer` menjadi bagian dari `three` sejak r179: pada r160 sampai r178, impor dari `three/addons/misc/Timer.js`, dan sebelum r174 hapus juga `timer.connect(document)`, karena versi itu melakukannya sendiri.
+`AvatarAnimator` juga dapat memutar `AnimationClip` lain yang track-nya menggunakan nama tulang Biped (`Bip01 Pelvis` atau `Bip01_Pelvis`, …). `Timer` menggantikan `Clock`, yang dinyatakan usang di three.js r183 (dan memunculkan peringatan). `Timer` menjadi bagian dari `three` sejak r179: pada r160 sampai r178, impor dari `three/addons/misc/Timer.js`, dan sebelum r174 hapus juga `timer.connect(document)`, karena versi itu melakukannya sendiri.
 
 Animator juga menjaga bounding sphere setiap mesh tetap di sekitar tubuh selama klip menggerakkannya, sehingga avatar yang berjalan menjauh dari titik awalnya tetap digambar dan dapat dipilih di sana; `bounds: false` menonaktifkannya ([caranya](docs/api.md#bounds-and-culling)).
 
