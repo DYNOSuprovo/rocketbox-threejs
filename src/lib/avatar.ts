@@ -157,6 +157,14 @@ function cloneScene(source: Object3D): Object3D {
 const owners = new WeakMap<Object3D, SharedResources>();
 
 /**
+ * How many live handles share each scene object. Two handles on one scene
+ * share its place in the graph and its skeletons too, so detaching and
+ * skeleton disposal wait for the last of them; a clone has a scene of its
+ * own and counts separately.
+ */
+const sceneHandles = new WeakMap<Object3D, number>();
+
+/**
  * Wraps a glTF you loaded yourself. The handle owns its GPU resources from
  * here on. A second handle on the same scene shares them: they are freed when
  * the last handle (or clone) is disposed.
@@ -235,6 +243,7 @@ export class Avatar {
     this.skinnedMeshes = skinned;
     this.skeleton = skinned[0]?.skeleton ?? null;
     this.morphs = morphs;
+    sceneHandles.set(scene, (sceneHandles.get(scene) ?? 0) + 1);
   }
 
   /**
@@ -286,15 +295,21 @@ export class Avatar {
   /**
    * Removes the avatar from its parent and frees its skeleton textures. Its
    * geometries, materials and textures are freed too, unless a clone still
-   * uses them. Safe to call twice.
+   * uses them. When another handle shares this scene, the scene stays in
+   * place with its skeletons until that handle is disposed too. Safe to
+   * call twice.
    */
   dispose(): void {
     if (this.released) return;
     this.released = true;
-    this.scene.removeFromParent();
-    const skeletons = new Set<Skeleton>();
-    for (const mesh of this.skinnedMeshes) skeletons.add(mesh.skeleton);
-    for (const skeleton of skeletons) skeleton.dispose();
+    const handles = (sceneHandles.get(this.scene) ?? 1) - 1;
+    sceneHandles.set(this.scene, handles);
+    if (handles === 0) {
+      this.scene.removeFromParent();
+      const skeletons = new Set<Skeleton>();
+      for (const mesh of this.skinnedMeshes) skeletons.add(mesh.skeleton);
+      for (const skeleton of skeletons) skeleton.dispose();
+    }
     this.resources.release();
   }
 

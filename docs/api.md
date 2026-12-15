@@ -61,7 +61,7 @@ function avatarFromGltf(
 ): Avatar;
 ```
 
-Wraps a glTF you loaded yourself (or anything with a `scene`). It takes ownership: from then on the returned `Avatar` owns the scene's geometries, materials and textures and frees them in `dispose()`. A second handle on the same scene shares them with the first: they are freed when the last handle or clone is disposed.
+Wraps a glTF you loaded yourself (or anything with a `scene`). It takes ownership: from then on the returned `Avatar` owns the scene's geometries, materials and textures and frees them in `dispose()`. A second handle on the same scene shares them with the first: they are freed when the last handle or clone is disposed, and the scene stays in place until the last handle on it is disposed.
 
 Wrap only a glTF that nothing else holds on to. A loader cache such as drei's `useGLTF` hands the same scene to every caller, and the avatar's `dispose()` would free textures and geometry that the cache, and everything else that took the scene from it, still use. Load with `loadAvatar` (or a `GLTFLoader` of your own) instead, and share copies with `clone()`.
 
@@ -151,7 +151,7 @@ A second copy with its own bones and face weights (three's `SkeletonUtils.clone`
 dispose(): void;
 ```
 
-Removes `scene` from its parent and disposes the skeletons' bone textures. The geometries, materials and textures are disposed too, unless a clone still uses them. Calling it twice does nothing.
+Removes `scene` from its parent and disposes the skeletons' bone textures. The geometries, materials and textures are disposed too, unless a clone still uses them. When another handle shares this scene, the scene stays in place with its skeletons until that handle is disposed too. Calling it twice does nothing.
 
 ## `AvatarAnimator`
 

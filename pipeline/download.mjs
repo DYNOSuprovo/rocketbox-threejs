@@ -3,7 +3,8 @@
 // (body and facial FBX, TGA textures, PNG preview) at the pinned commit.
 //
 //   node pipeline/download.mjs [--only Female_Adult_01] [--category adults] [--jobs 6]
-//   node pipeline/download.mjs --check     # verify what is in cache/, download nothing
+//   node pipeline/download.mjs --check          # verify what is in cache/, download nothing
+//   node pipeline/download.mjs --no-space-check # skip the free-space check below
 //
 // Output: cache/<Category>/<Name>/{Export/*.fbx, Textures/*.tga, <Name>.png},
 // laid out as upstream. Each file is written to `<file>.part`, its size and
@@ -11,17 +12,20 @@
 // Resumable: a file already in cache/ is skipped when its size and hash match,
 // and downloaded again when they do not. The hash is the git blob sha1
 // (sha1 of "blob <size>\0" + content) or, for a file in Git LFS, the sha256 of
-// the content (`lfsOid`). Failed requests are retried with backoff, first
-// from raw.githubusercontent.com, then from media.githubusercontent.com.
+// the content (`lfsOid`). Failed requests are retried with backoff from
+// raw.githubusercontent.com; media.githubusercontent.com (the Git LFS host)
+// is tried only for a file with an `lfsOid`. Local errors are not retried,
+// and the free space is compared with the bytes still to download (by size
+// alone) first; --no-space-check skips that comparison, for a volume whose
+// purgeable space the check cannot see.
 // The animations are not downloaded.
 
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, readFileSync } from 'node:fs';
-import { mkdir, rename, rm, stat } from 'node:fs/promises';
+import { createReadStream, readFileSync } from 'node:fs';
+import { mkdir, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { assertFreeSpace, downloadFile, pendingBytes, topLevelError } from './download-file.mjs';
 import { checkId, inside } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,13 +36,13 @@ const HOSTS = [
   `https://raw.githubusercontent.com/${repository}/${commit}/`,
   `https://media.githubusercontent.com/media/${repository}/${commit}/`,
 ];
-const ATTEMPTS = 6;
 
 function parseArgs(argv) {
-  const args = { only: null, category: null, jobs: 6, check: false };
+  const args = { only: null, category: null, jobs: 6, check: false, noSpaceCheck: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--only') args.only = checkId(argv[++i]);
     else if (argv[i] === '--check') args.check = true;
+    else if (argv[i] === '--no-space-check') args.noSpaceCheck = true;
     else if (argv[i] === '--category') args.category = argv[++i]?.toLowerCase();
     else if (argv[i] === '--jobs') args.jobs = Math.max(1, Number(argv[++i]) || 1);
     else throw new Error(`unknown argument ${argv[i]}`);
@@ -59,6 +63,7 @@ export function avatarFiles(avatar) {
     remote: `${avatar.path}/${f.rel}`,
     local: inside(CACHE, folder, f.rel),
     size: f.size,
+    lfsOid: f.lfsOid,
     hash: f.lfsOid ? { algorithm: 'sha256', expected: f.lfsOid, git: false }
       : f.sha ? { algorithm: 'sha1', expected: f.sha, git: true }
         : null,
@@ -87,48 +92,12 @@ async function verify(path, file) {
 
 const isValid = (path, file) => verify(path, file).then(() => true, () => false);
 
-const encodePath = (p) => p.split('/').map(encodeURIComponent).join('/');
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
 async function sizeOf(path) {
   try {
     return (await stat(path)).size;
   } catch {
     return -1;
   }
-}
-
-async function fetchTo(url, part) {
-  const res = await fetch(url, { redirect: 'follow' });
-  if (!res.ok || !res.body) {
-    const err = new Error(`HTTP ${res.status} for ${url}`);
-    err.status = res.status;
-    throw err;
-  }
-  await pipeline(Readable.fromWeb(res.body), createWriteStream(part));
-}
-
-async function download(file) {
-  if ((await sizeOf(file.local)) === file.size && (await isValid(file.local, file))) return 'skipped';
-  await mkdir(dirname(file.local), { recursive: true });
-  const part = `${file.local}.part`;
-  let lastError;
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    // Alternate hosts after the first failures on raw.githubusercontent.com.
-    const host = HOSTS[attempt < 3 ? 0 : attempt % HOSTS.length];
-    try {
-      await fetchTo(host + encodePath(file.remote), part);
-      await verify(part, file);
-      await rename(part, file.local);
-      return 'downloaded';
-    } catch (err) {
-      lastError = err;
-      await rm(part, { force: true });
-      if (err.status === 404 && host === HOSTS[HOSTS.length - 1]) break;
-      await sleep(Math.min(60_000, 1000 * 2 ** attempt) + Math.random() * 500);
-    }
-  }
-  throw lastError;
 }
 
 async function mapLimit(items, limit, fn) {
@@ -179,6 +148,8 @@ async function main() {
   console.log(`${avatars.length} avatars, ${files.length} files, ${gb(total)}`);
   if (unhashed) console.warn(`warning: ${unhashed} files have no hash in avatars.json (run pipeline/catalog.mjs); only their size is checked`);
   if (args.check) return check(files, args.jobs);
+  await mkdir(CACHE, { recursive: true });
+  await assertFreeSpace(CACHE, await pendingBytes(files), { skip: args.noSpaceCheck });
 
   let done = 0;
   let bytes = 0;
@@ -187,7 +158,7 @@ async function main() {
   const t0 = Date.now();
   await mapLimit(files, args.jobs, async (file) => {
     try {
-      counts[await download(file)]++;
+      counts[await downloadFile(file, { hosts: HOSTS, verify, isValid })]++;
     } catch (err) {
       failed.push({ file: file.remote, error: String(err.message ?? err) });
     }
@@ -205,7 +176,7 @@ async function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((err) => {
-    console.error(err);
+    console.error(topLevelError(err));
     process.exit(1);
   });
 }
