@@ -2,13 +2,27 @@
 //
 // The three Vite examples must run from a fresh clone (`npm install && npm
 // run dev`, with rocketbox-threejs from npm), and must still build on the
-// repository's own loader for the site (`--mode source`). Reads files only:
-// no install, no network.
+// repository's loader for the site (`--mode source`).
+// Reads files and stages temporary copies of the plain examples.
+// No install or network access is required.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { stagePlainExamples } from '../scripts/stage-plain-examples.mjs';
 
 const here = import.meta.dirname;
 const VITE_EXAMPLES = ['vite-library', 'react-three-fiber', 'react-avatar-table'];
@@ -53,6 +67,70 @@ test('the Pages workflow builds every Vite example in source mode', () => {
   assert.match(loop[0], /npx vite build [^\n]*--mode source/);
 });
 
+test('Pages copies start at the site root; local copies and explicit overrides are unchanged', () => {
+  const workflow = read('..', '.github', 'workflows', 'pages.yml');
+  assert.match(workflow, /paths:\n(?:[ \t]+- [^\n]+\n)*[ \t]+- 'scripts\/stage-plain-examples\.mjs'/);
+  assert.match(workflow, /node scripts\/stage-plain-examples\.mjs dist/);
+  const root = mkdtempSync(join(tmpdir(), 'rocketbox-pages-'));
+  try {
+    for (const name of ['plain-html', 'face-tracking']) {
+      cpSync(join(here, name), join(root, 'dist', 'examples', name), { recursive: true });
+    }
+    stagePlainExamples(join(root, 'dist'));
+
+    const base = (file, search) => {
+      const declaration = readFileSync(file, 'utf8').match(/^\s*const AVATAR_BASE = (.+);$/m);
+      assert.ok(declaration, `no AVATAR_BASE declaration in ${file}`);
+      return runInNewContext(declaration[1], { URLSearchParams, location: { search } });
+    };
+    for (const example of ['plain-html/index.html', 'face-tracking/main.js']) {
+      const deployed = `dist/examples/${example}`;
+      assert.equal(base(join(root, deployed), ''), '../../', example);
+      assert.equal(base(join(here, example), ''), './avatars/', example);
+      assert.equal(base(join(root, deployed), '?base=custom%2F'), 'custom/', example);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the staging CLI runs from a symlinked checkout path', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rocketbox-pages-'));
+  try {
+    for (const name of ['plain-html', 'face-tracking']) {
+      cpSync(join(here, name), join(root, 'dist', 'examples', name), { recursive: true });
+    }
+    const checkout = join(root, 'checkout');
+    symlinkSync(join(here, '..'), checkout, 'junction');
+    execFileSync(process.execPath, [join(checkout, 'scripts', 'stage-plain-examples.mjs'), join(root, 'dist')]);
+    for (const example of ['plain-html/index.html', 'face-tracking/main.js']) {
+      assert.match(readFileSync(join(root, 'dist', 'examples', example), 'utf8'), /\?\? '\.\.\/\.\.\/';/);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('staging rejects a missing or duplicate default before writing either file', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rocketbox-pages-'));
+  try {
+    for (const name of ['plain-html', 'face-tracking']) {
+      cpSync(join(here, name), join(root, 'examples', name), { recursive: true });
+    }
+    const plain = join(root, 'examples', 'plain-html', 'index.html');
+    const face = join(root, 'examples', 'face-tracking', 'main.js');
+    const original = readFileSync(face, 'utf8');
+    const declaration = original.match(/^const AVATAR_BASE = .+;$/m)[0];
+    for (const broken of [original.replace(declaration, ''), `${original}\n${declaration}\n`]) {
+      writeFileSync(face, broken);
+      assert.throws(() => stagePlainExamples(root), /face-tracking.*exactly one/);
+      assert.equal(readFileSync(plain, 'utf8'), read('plain-html', 'index.html'));
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('CI runs this file and builds every Vite example both ways', () => {
   const ci = read('..', '.github', 'workflows', 'ci.yml');
   assert.match(ci, /node --test examples\/examples\.test\.mjs/);
@@ -77,8 +155,60 @@ test('Dependabot watches the three examples and leaves the rocketbox-threejs pin
   }
 });
 
+test('Dependabot watches every example with a lockfile', () => {
+  const dependabot = read('..', '.github', 'dependabot.yml');
+  const withLockfile = readdirSync(here, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(here, entry.name, 'package-lock.json')))
+    .map((entry) => entry.name);
+  assert.ok(withLockfile.length > 0, 'no example with a lockfile was found');
+  for (const name of withLockfile) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(
+      dependabot,
+      new RegExp(`^\\s*directory:\\s*["']?/examples/${escaped}["']?\\s*$`, 'm'),
+      `no Dependabot entry for examples/${name}`,
+    );
+  }
+});
+
 test('CONTRIBUTING says how to move the examples to a new release', () => {
   const contributing = read('..', 'CONTRIBUTING.md');
   assert.match(contributing, /npm install rocketbox-threejs@<version> --save-exact/);
   for (const name of VITE_EXAMPLES) assert.ok(contributing.includes(`examples/${name}`), `examples/${name} is not named`);
+});
+
+test('react-three-fiber: landscape framing is unchanged, portrait pulls back', async () => {
+  const { CAMERA_POSITION, CAMERA_TARGET, cameraDistanceForAspect, cameraPositionForAspect } = await import(
+    './react-three-fiber/src/framing.js'
+  );
+  // 1440 x 900 looks as it did before.
+  assert.deepEqual(cameraPositionForAspect(1440 / 900), CAMERA_POSITION);
+  // 390 x 844: far enough back that the outer people (x = +/-0.85, with
+  // A-pose hands reaching about 1.4 m from the centre) fit across the
+  // horizontal field of view, on the same line from the target.
+  const portrait = cameraPositionForAspect(390 / 844);
+  const distance = Math.hypot(...portrait.map((value, i) => value - CAMERA_TARGET[i]));
+  const halfWidthAtTarget = distance * Math.tan(((35 / 2) * Math.PI) / 180) * (390 / 844);
+  assert.ok(halfWidthAtTarget >= 1.5, `half width ${halfWidthAtTarget} crops the outer people`);
+  assert.ok(portrait[2] > CAMERA_POSITION[2], 'the camera did not pull back');
+  // A square window needs a smaller pull-back than a portrait phone.
+  assert.ok(cameraPositionForAspect(1)[2] < portrait[2]);
+  assert.deepEqual(cameraPositionForAspect(Number.NaN), CAMERA_POSITION);
+  // Rotating that phone to landscape scales an orbited camera's distance
+  // back by the framing change, instead of keeping the portrait distance.
+  assert.ok(cameraDistanceForAspect(844 / 390) < cameraDistanceForAspect(390 / 844));
+  assert.equal(cameraDistanceForAspect(844 / 390), cameraDistanceForAspect(1440 / 900));
+});
+
+test('react-three-fiber: a failed load names the URL tried and the ?base= shortcut', async () => {
+  const { loadFailureLine } = await import('./react-three-fiber/src/framing.js');
+  assert.equal(loadFailureLine([]), null);
+  const line = loadFailureLine(['./avatars/Female_Adult_01.mid.glb', './avatars/Male_Adult_01.mid.glb']);
+  assert.match(line, /\.\/avatars\/Female_Adult_01\.mid\.glb/);
+  assert.match(line, /\.\/avatars\/Male_Adult_01\.mid\.glb/);
+  assert.match(line, /\?base=https:\/\/ch-bas\.github\.io\/rocketbox-threejs\//);
+  // With a ?base= already in the page URL, the hint is to check it.
+  const withBase = loadFailureLine(['https://example.test/Female_Adult_01.mid.glb'], true);
+  assert.match(withBase, /Check the address/);
+  assert.doesNotMatch(withBase, /Add \?base=/);
 });

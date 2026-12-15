@@ -28,6 +28,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { slimGalleryReport } from './gallery-report.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -193,7 +194,7 @@ export function fixtureGallery(report, avatars, count) {
 
 /**
  * The built demo with the fixture avatars, as a deploy lays it out: the
- * fixture's files answer first (report.json, the .glb files, thumbs/,
+ * fixture's files answer first (a slim report.json, the .glb files, thumbs/,
  * animations/), dist/ gives the rest. Nothing is copied and out/ is not read.
  * `avatars` (a number or `'all'`) serves a long gallery instead of the
  * fixture's two: see fixtureGallery. The fixture's index.json stays as it is.
@@ -202,19 +203,16 @@ export async function serveFixtureSite({ dist = DIST, fixture = FIXTURE, port = 
   if (!existsSync(join(dist, 'index.html'))) throw new Error(`no ${join(dist, 'index.html')}: run \`npm run demo:build\` first`);
   if (!existsSync(join(fixture, 'report.json'))) throw new Error(`no ${join(fixture, 'report.json')}: the fixture is missing`);
   const roots = [fixture, dist];
-  if (avatars === null) {
-    const site = await serveStatic({ roots, prefix: SITE_PATH, port });
-    return { ...site, report: fixtureReport(fixture) };
-  }
-  const gallery = fixtureGallery(fixtureReport(fixture), catalogue(), avatars);
-  const body = `${JSON.stringify(gallery.report)}\n`;
+  const sourceReport = fixtureReport(fixture);
+  const gallery = avatars === null ? null : fixtureGallery(sourceReport, catalogue(), avatars);
+  const body = `${JSON.stringify(slimGalleryReport(gallery?.report ?? sourceReport))}\n`;
   const virtual = (path) => {
     if (path === 'report.json') return { body, type: TYPES['.json'] };
-    const source = gallery.files.get(path);
+    const source = gallery?.files.get(path);
     return source ? { file: join(fixture, source) } : null;
   };
   const site = await serveStatic({ roots, prefix: SITE_PATH, port, virtual });
-  return { ...site, report: gallery.report };
+  return { ...site, report: JSON.parse(body) };
 }
 
 /**
