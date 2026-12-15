@@ -18,19 +18,28 @@
 //                               their own index.json, with the same notices
 //   index.json                  the manifest: each avatar's id, metadata and
 //                               levels with file names, sizes and sha256, the
-//                               clip files with sizes and sha256, and every
-//                               archive's size and sha256
+//                               clip files with sizes and sha256, and (in the
+//                               copy next to the zips only) every archive's
+//                               size and sha256 and the Node and zlib versions
+//                               that packed the release
 //
-// The zips are deterministic (fixed timestamps, sorted entries), deflated;
-// no dependencies beyond Node 22 (zlib.crc32).
+// The zips are deterministic (fixed timestamps, entries sorted by code
+// unit, never by locale), deflated; no dependencies beyond Node 22
+// (zlib.crc32). The deflated bytes still depend on the zlib bundled with
+// Node, so the copy of index.json next to the zips records the Node and zlib
+// versions that packed the release. The manifest inside each zip leaves them
+// out, so the zips do not differ between Node patch versions whose zlib
+// deflates to the same bytes.
 //
-// A release must be complete: the script refuses (exit 1) when report.json
+// A release must be complete: the script refuses (exit 1) when a .glb it
+// packs lacks the asset.copyright notice, when report.json
 // lists failures or stale avatars (files kept from an earlier build after a
 // failed rebuild), when its avatars differ from pipeline/avatars.json, when
 // they were built with different face-shape sets, or when out/animations/ is
 // missing a clip file or its index.json does not match the files and
 // pipeline/clips.json, or when out/thumbs-posed/ lacks an avatar (a release
-// never mixes posed and A-pose thumbnails). `--allow-partial` packages anyway, with warnings (and
+// never mixes posed and A-pose thumbnails) or holds one older than its
+// avatar's mid file. `--allow-partial` packages anyway, with warnings (and
 // without the animations when they are not usable).
 //
 // The clip sets go in a zip of their own, not as loose release files: the
@@ -44,6 +53,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSyn
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateRawSync } from 'node:zlib';
+import { copyrightProblem, LICENSE, requireCopyright } from './copyright.mjs';
 import { checkId, inside } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -57,12 +67,15 @@ const POSED_THUMBS = join(OUT, 'thumbs-posed');
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 // A minimal zip writer: deflate (or store when that is not smaller), no zip64
-// (each archive must stay under 4 GB), DOS time fixed at 1980-01-01.
-function zip(entries) {
+// (each archive must stay under 4 GB), DOS time fixed at 1980-01-01. Entries
+// are sorted by code unit (< on strings), not localeCompare: a locale sort
+// (cs_CZ puts "Chef" after "Fire") would change the archive bytes, and so
+// its sha256, with the machine's locale.
+export function zip(entries) {
   const locals = [];
   const centrals = [];
   let offset = 0;
-  for (const { name, data } of [...entries].sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const { name, data } of [...entries].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
     const nameBuf = Buffer.from(name, 'utf8');
     const deflated = deflateRawSync(data, { level: 9 });
     const stored = deflated.length >= data.length;
@@ -152,9 +165,24 @@ function thumbnails(report) {
   }
   const posed = (a) => inside(POSED_THUMBS, `${a.name}.webp`);
   const missing = report.avatars.filter((a) => !existsSync(posed(a))).map((a) => a.name);
+  // A posed thumbnail older than the avatar's mid file was rendered from an
+  // earlier build: packaging it would ship the old picture.
+  const stale = report.avatars
+    .filter((a) => {
+      const mid = a.lods?.mid?.file ? inside(OUT, a.lods.mid.file) : null;
+      return existsSync(posed(a)) && mid && existsSync(mid) && statSync(posed(a)).mtimeMs < statSync(mid).mtimeMs;
+    })
+    .map((a) => a.name);
+  const problems = [];
+  if (missing.length) problems.push(`out/thumbs-posed/ has no thumbnail for ${missing.join(', ')}`);
+  if (stale.length) {
+    problems.push(
+      `out/thumbs-posed/ is older than the mid file for ${stale.join(', ')} (or the times were lost in a copy of out/): run \`node scripts/readme-images.mjs thumbs\` again`,
+    );
+  }
   return {
     source: (a) => (existsSync(posed(a)) ? posed(a) : null),
-    problems: missing.length ? [`out/thumbs-posed/ has no thumbnail for ${missing.join(', ')}`] : [],
+    problems,
   };
 }
 
@@ -190,6 +218,8 @@ function animations() {
       continue;
     }
     const data = readFileSync(path);
+    const notice = copyrightProblem(`out/animations/${name}`, data, 'node pipeline/build-anims.mjs --pack-only');
+    if (notice) problems.push(notice);
     if (data.length !== s.bytes) problems.push(`out/animations/${name} is ${data.length} bytes, its index.json says ${s.bytes}`);
     files.push({ name, data });
     listed.push({ file: name, skeleton, rig: s.rig, bytes: data.length, gzipBytes: s.gzipBytes, sha256: sha256(data) });
@@ -318,7 +348,7 @@ function main() {
     version: pkg.version,
     upstream: { repository: report.upstream.repository, commit: report.upstream.commit },
     copyright: report.copyright,
-    license: 'MIT (see LICENSE-ROCKETBOX.md)',
+    license: LICENSE,
     textureFormat: report.textureFormat,
     extensions: [...new Set(report.avatars.flatMap((a) => Object.values(a.lods).flatMap((l) => l.extensions)))].sort(),
     levels: Object.fromEntries(levels.map((lod) => [lod, {
@@ -354,6 +384,7 @@ function main() {
     for (const lod of levels) {
       const s = a.lods[lod];
       const data = readFileSync(inside(OUT, s.file));
+      requireCopyright(s.file, data, 'npm run build');
       if (data.length !== s.bytes) throw new Error(`${s.file} changed since the build (${data.length} bytes, report says ${s.bytes})`);
       entry.levels[lod] = {
         file: s.file,
@@ -375,7 +406,9 @@ function main() {
   mkdirSync(RELEASE, { recursive: true });
   for (const entry of earlier) unlinkSync(join(RELEASE, entry));
   // The manifest inside each zip lists the avatars; archive sizes and hashes
-  // are only in the copy next to the zips (a zip can't hash itself).
+  // and the Node and zlib versions are only in the copy next to the zips (a
+  // zip can't hash itself, and the versions would make every zip differ
+  // between Node patch versions even when zlib deflates to the same bytes).
   const inner = Buffer.from(`${JSON.stringify(index, null, 2)}\n`);
   const archives = {};
   const parts = [...Object.entries(files), ['thumbs', thumbEntries]];
@@ -392,10 +425,26 @@ function main() {
     console.log(`${name.padEnd(34)} ${(data.length / 2 ** 20).toFixed(1).padStart(7)} MB  ${entries.length} files  ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   }
   index.archives = archives;
+  index.nodeVersion = process.version;
+  index.zlibVersion = process.versions.zlib;
   writeFileSync(join(RELEASE, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
   for (const n of notices) writeFileSync(join(RELEASE, n.name), n.data);
   const clipNote = anims.info ? `, ${anims.info.clips.length} clips per skeleton` : ', no animations';
   console.log(`wrote ${RELEASE.startsWith(ROOT) ? RELEASE.slice(ROOT.length + 1) : RELEASE}/ (${index.avatars.length} avatars, levels ${levels.join(', ')}${clipNote})`);
 }
 
-main();
+// Run as a command, not imported. Both paths are resolved with realpathSync:
+// a checkout may sit behind a symlink (on macOS the temp folder does,
+// /var -> /private/var), and comparing a symlinked argv[1] with the module's
+// real path would silently do nothing and exit 0. argv[1] may also be
+// undefined or name no file (a REPL, an import from a test): then this module
+// was imported, and importing it must stay side-effect-free.
+function isMain() {
+  try {
+    return process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) main();

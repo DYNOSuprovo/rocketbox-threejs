@@ -1,6 +1,7 @@
-import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import { slimGalleryReport } from './gallery-report.mjs';
 
 const here = import.meta.dirname;
 const root = resolve(here, '..');
@@ -46,9 +47,10 @@ function catalog() {
 }
 
 // The demo serves the pipeline's output folder (out/) as its static files:
-// /report.json, /<Name>.<lod>.glb, /thumbs/<Name>.webp and /animations/. A build copies only
-// those, never out/raw (Blender's unoptimised exports, ~40 MB per avatar) or
-// out/release.
+// /report.json, /<Name>.<lod>.glb, /thumbs/<Name>.webp and /animations/. The
+// dev server serves report.json whole; a build writes a slim copy with only the
+// fields the gallery and viewer read, and copies only those files, never
+// out/raw (Blender's unoptimised exports, ~40 MB per avatar) or out/release.
 function copyAvatars() {
   return {
     name: 'copy-avatars',
@@ -59,7 +61,11 @@ function copyAvatars() {
       if (!existsSync(out)) return;
       for (const name of readdirSync(out)) {
         const from = join(out, name);
-        if (statSync(from).isFile() && (name.endsWith('.glb') || name === 'report.json')) {
+        if (!statSync(from).isFile()) continue;
+        if (name === 'report.json') {
+          const report = slimGalleryReport(JSON.parse(readFileSync(from, 'utf8')));
+          writeFileSync(join(dist, name), JSON.stringify(report));
+        } else if (name.endsWith('.glb')) {
           copyFileSync(from, join(dist, name));
         }
       }
