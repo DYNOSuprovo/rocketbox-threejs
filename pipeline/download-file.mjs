@@ -111,11 +111,23 @@ export async function pendingBytes(files) {
  * than `bytes`, so a full disk is reported once, up front, instead of as a
  * failure per file. `dir` must exist. `statfs` does not count purgeable
  * space (APFS), so the check can refuse a download that would fit; `skip`
- * (the downloaders' --no-space-check) is the way out.
+ * (the downloaders' --no-space-check) is the way out. When `statfs` itself
+ * fails (a filesystem that does not support it, such as some network
+ * mounts, containers and FUSE filesystems), the check is only a
+ * convenience: warn once and carry on rather than stop the download.
  */
-export async function assertFreeSpace(dir, bytes, { skip = false, statfsImpl = statfs } = {}) {
+export async function assertFreeSpace(dir, bytes, { skip = false, statfsImpl = statfs, warnImpl = console.warn } = {}) {
   if (skip || !bytes) return;
-  const { bavail, bsize } = await statfsImpl(dir);
+  let bavail, bsize;
+  try {
+    ({ bavail, bsize } = await statfsImpl(dir));
+  } catch (err) {
+    warnImpl(
+      `warning: could not check the free space in ${dir} (${err?.code ?? err?.message ?? err}); ` +
+        'continuing without the check (--no-space-check skips it)',
+    );
+    return;
+  }
   const free = bavail * bsize;
   if (free < bytes) {
     const err = new Error(

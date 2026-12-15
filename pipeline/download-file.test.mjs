@@ -135,6 +135,31 @@ test('free space is compared with the pending bytes, and --no-space-check skips 
   await assertFreeSpace(dir, 4097, { skip: true, statfsImpl: unusable });
 });
 
+test('a failing statfs warns once and carries on, a full disk is still refused', async (t) => {
+  const dir = fixture(t);
+  // A filesystem that does not support statfs: the check is a convenience,
+  // so one warning line and the download starts.
+  const warnings = [];
+  const failing = async () => {
+    const err = new Error('ENOSYS: function not implemented, statfs');
+    err.code = 'ENOSYS';
+    throw err;
+  };
+  await assertFreeSpace(dir, 4097, { statfsImpl: failing, warnImpl: (line) => warnings.push(line) });
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /warning: could not check the free space in .* \(ENOSYS\); continuing/);
+  assert.equal(warnings[0].includes('\n'), false);
+
+  // statfs answered and there is too little room: still refused, naming
+  // --no-space-check, and no warning is printed.
+  const full = async () => ({ bavail: 0, bsize: 4096 });
+  await assert.rejects(
+    assertFreeSpace(dir, 1, { statfsImpl: full, warnImpl: (line) => warnings.push(line) }),
+    (err) => err.code === 'ENOSPC' && /--no-space-check/.test(err.message),
+  );
+  assert.equal(warnings.length, 1);
+});
+
 test('a local top-level failure is one plain line, anything else keeps its stack', async (t) => {
   const dir = fixture(t);
   const statfsImpl = async () => ({ bavail: 0, bsize: 4096 });
