@@ -6,22 +6,32 @@ The `rocketbox-threejs` package (source in `src/lib/`) loads the converted Rocke
 import {
   Avatar,
   AvatarAnimator,
+  CLIP_RIG_LEG_LENGTHS,
+  ClipSet,
   avatarFromGltf,
   avatarLod,
   avatarUrl,
   boneKey,
+  clipInfo,
+  clipSetFromGltf,
+  clipSetUrl,
+  clipSkeletonFor,
   defaultAvatarLoader,
   loadAvatar,
+  loadClipSet,
+  restMeasures,
+  scaleRootMotion,
 } from 'rocketbox-threejs';
 ```
 
-`three` (r160 or later) is a peer dependency. The package is ES modules only and has no side effects on import.
+`three` (r160 or later) is a peer dependency. The package is ES modules only and declares `sideEffects: false`, so a bundler can drop the exports you do not import. Importing the loaders is not side-effect free, though: they import three's `MeshoptDecoder`, and that module starts instantiating its WebAssembly decoder as soon as it is loaded.
 
 - [Loading](#loading): `loadAvatar`, `avatarFromGltf`, `avatarUrl`, `defaultAvatarLoader`
 - [`Avatar`](#avatar)
 - [`AvatarAnimator`](#avataranimator)
 - [`avatarLod`](#avatarlod)
 - [`boneKey`](#bonekey)
+- [Clip sets](#clip-sets): `loadClipSet`, `clipSetFromGltf`, `clipSetUrl`, `clipSkeletonFor`, `ClipSet`, `clipInfo`, `restMeasures`, `scaleRootMotion`, `CLIP_RIG_LEG_LENGTHS`
 - [Types](#types)
 
 ## Loading
@@ -301,6 +311,211 @@ boneKey('Bip01_L_Thigh'); // 'bip01 l thigh'
 boneKey('Armature|Bip01 L Thigh'); // 'bip01 l thigh'
 ```
 
+## Clip sets
+
+The shared animation clips (phase 3, [phase3.md](phase3.md)) come as one GLB per skeleton: `rocketbox-anims-female.glb` and `rocketbox-anims-male.glb`.
+
+```ts
+import { AvatarAnimator, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
+
+// Children match neither skeleton: fall back to their gender. `record` is
+// the avatar's entry in the release's index.json.
+const isMale = record.gender === 'male';
+const clips = await loadClipSet(clipSetUrl(clipSkeletonFor(avatar) ?? (isMale ? 'male' : 'female'), '/animations/'));
+new AvatarAnimator(avatar).play(clips.clipFor('idle', avatar)!);
+```
+
+### `loadClipSet(url, options?)`
+
+```ts
+function loadClipSet(url: string, options?: LoadClipSetOptions): Promise<ClipSet>;
+```
+
+Loads a clip file and returns a [`ClipSet`](#clipset). `options.loader` is your own `GLTFLoader`; it must have the meshopt decoder set, because the clip files use `EXT_meshopt_compression`. When left out, one shared loader with the decoder is made on first use. See [`LoadClipSetOptions`](#loadclipsetoptions). A failed load throws as `loadAvatar` does: the error names the URL, keeps the loader's error as `cause`, and hints at the path or at the missing decoder, as the cause says. An empty URL is refused before loading, and a file with no clips (an avatar, say) is refused instead of giving an empty set.
+
+### `clipSetFromGltf(gltf)`
+
+```ts
+function clipSetFromGltf(gltf: ClipSetSource | GLTF): ClipSet;
+```
+
+The same for a file you loaded yourself: pass the whole object `GLTFLoader` returns (on three before r180 the clips' info is read from its `parser.json`; see [`clipInfo`](#clipinfoclip) and [`ClipSetSource`](#clipsetsource)).
+
+The build stores the set's skeleton and rest pelvis height in the scene's extras. Without them (a file from elsewhere, or one whose extras were stripped), `skeleton` is `null`, `restPelvisHeight` falls back to the `Bip01 Pelvis` node's own `position.y` (`0` when the scene has no such node), and `rest` is still measured from the scene's rig (or `null` when it lacks the bones [`restMeasures`](#restmeasuresavatar) needs). The clips' info is unaffected: it comes from each animation's own extras, not the scene's (see [`clipInfo`](#clipinfoclip)).
+
+### `clipSetUrl(skeleton, baseUrl?)`
+
+```ts
+function clipSetUrl(skeleton: ClipSkeleton, baseUrl?: string): string;
+```
+
+Joins the base path and `rocketbox-anims-<skeleton>.glb`, keeping any query string or fragment after the file name. `baseUrl` defaults to `./animations/`; an empty base gives a relative file name.
+
+```ts
+clipSetUrl('female'); // './animations/rocketbox-anims-female.glb'
+clipSetUrl('male', '/animations/?v=2'); // '/animations/rocketbox-anims-male.glb?v=2'
+```
+
+### `clipSkeletonFor(avatar)`
+
+```ts
+function clipSkeletonFor(avatar: Avatar | Object3D): ClipSkeleton | null;
+```
+
+`'female'` or `'male'` when the avatar is built on that clip set's skeleton (leg length within 0.5 % of the reference rig's, see [`CLIP_RIG_LEG_LENGTHS`](#clip_rig_leg_lengths)), else `null` (children: choose by gender, as in the example above). Four women use the male skeleton (`Police_Female_01`, `Fire_Female_01` to `03`), and this finds the male set for them.
+
+### `ClipSet`
+
+The clips of one skeleton. `loadClipSet` and `clipSetFromGltf` return one; the constructor is public for a set you assemble yourself:
+
+```ts
+new ClipSet(
+  clips: readonly AnimationClip[],
+  restPelvisHeight: number,
+  rest: RestMeasures | null,
+  skeleton?: ClipSkeleton | null,
+);
+```
+
+`clips` is keyed by clip name, so a later clip with the same name replaces an earlier one. `skeleton` defaults to `null`.
+
+| Property | Type | |
+|---|---|---|
+| `clips` | `ReadonlyMap<string, AnimationClip>` | The clips by name (`idle`, `walk`, `sit_down_chair`, …). |
+| `names` | `string[]` (getter) | Clip names in file order. |
+| `skeleton` | `ClipSkeleton \| null` | `female` or `male`, as the build wrote it; `null` for a file from elsewhere. |
+| `restPelvisHeight` | `number` | Rest pelvis height of the rig the clips were made on, in metres. |
+| `rest` | `RestMeasures \| null` | That rig's rest measures (see [`restMeasures`](#restmeasuresavatar)); `null` when the file has no such bones. |
+
+#### `get(name)`
+
+```ts
+get(name: string): AnimationClip | undefined;
+```
+
+The clip as stored, or `undefined` when the set has no clip of that name.
+
+#### `info(name)`
+
+```ts
+info(name: string): ClipInfo | null;
+```
+
+The clip's [`ClipInfo`](#clipinfo), or `null` when there is no such clip or it carries no info.
+
+#### `scaleFor(avatar)`
+
+```ts
+scaleFor(avatar: Avatar | Object3D): number;
+```
+
+How much the pelvis track must be scaled for this avatar: its hip height over the clips' rig's, so the feet meet the ground as they did on the rig. `1` when either height is unknown, and also when the scale is within 0.5 % of 1 (the same skeleton plays as stored).
+
+#### `clipFor(name, avatar)`
+
+```ts
+clipFor(name: string, avatar: Avatar | Object3D): AnimationClip | undefined;
+```
+
+The clip with its pelvis track scaled to the avatar (see `scaleFor`), cached per clip and scale; the stored clip itself when no scaling is needed, and `undefined` when there is no clip of that name.
+
+### `clipInfo(clip)`
+
+```ts
+function clipInfo(clip: AnimationClip): ClipInfo | null;
+```
+
+What the build stored on a clip (`clip.userData`): `category`, `loop`, `rootMotion` (`'none'`, `'xy'` or `'xyz'`), `speed` (m/s, `xy` clips) and `source`; see [`ClipInfo`](#clipinfo). `null` for a clip from elsewhere (no `category` string in its `userData`). Fields the file left out take defaults: `loop` is `true` unless stored `false`, `rootMotion` is `'none'`, `speed` is `null` and `source` is `''`.
+
+The info is in the file as glTF extras. GLTFLoader copies them to `clip.userData` from three r180; on r160 to r179 `loadClipSet` and `clipSetFromGltf` copy them, so the result is the same on every supported three. A clip you take from a `GLTFLoader` result yourself on those versions has no info until it has been through `clipSetFromGltf`.
+
+### `restMeasures(avatar)`
+
+```ts
+function restMeasures(target: Avatar | Object3D): RestMeasures | null;
+```
+
+The [`RestMeasures`](#restmeasures) of the bind pose, in metres, read from the skin (unchanged while the avatar plays), or `null` without `Bip01 Pelvis`, `Bip01 L Foot` and `Bip01 L Toe0`. `target` is an `Avatar` or any object whose descendants hold the skinned mesh.
+
+### `scaleRootMotion(clip, scale)`
+
+```ts
+function scaleRootMotion(clip: AnimationClip, scale: number): AnimationClip;
+```
+
+A copy of the clip with the `Bip01 Pelvis` translation (and `speed` in its info) scaled. Only that track is new: the copy shares every other track, and the key times, with the source. When `scale` is 1 (within 1e-6) the clip itself is returned.
+
+### `CLIP_RIG_LEG_LENGTHS`
+
+```ts
+const CLIP_RIG_LEG_LENGTHS: Readonly<Record<ClipSkeleton, number>>;
+```
+
+The leg lengths of the two rigs the clips were made on (`Female_Adult_01` and `Male_Adult_01` in the build), in metres: `{ female: 0.8344, male: 0.8023 }`. `clipSkeletonFor` compares an avatar's leg length (see `restMeasures`) with these.
+
+### Clip-set types
+
+#### `ClipSkeleton`
+
+```ts
+type ClipSkeleton = 'female' | 'male';
+```
+
+The two skeletons the Rocketbox clips were made on.
+
+#### `RootMotion`
+
+```ts
+type RootMotion = 'none' | 'xy' | 'xyz';
+```
+
+How a clip's pelvis moves: in place, along the ground, or in height too (sitting down).
+
+#### `ClipInfo`
+
+```ts
+interface ClipInfo {
+  category: string;
+  loop: boolean; // meant to loop (idles, walks) or to play once (sit down, wave)
+  rootMotion: RootMotion;
+  speed: number | null; // ground speed in m/s on the clip's own skeleton (walk clips), else null
+  source: string; // the upstream clip, e.g. 'f_walk_neutral_01'
+}
+```
+
+What the build stored with each clip, in the glTF extras; read it with [`clipInfo`](#clipinfoclip) or `ClipSet.info`.
+
+#### `RestMeasures`
+
+```ts
+interface RestMeasures {
+  legLength: number; // Bip01 Pelvis to Bip01 L Foot (the ankle), in metres
+  hipHeight: number; // height of Bip01 Pelvis above Bip01 L Toe0, in metres
+}
+```
+
+Body measures of a rig in its bind (rest) pose. `legLength` tells the two clip skeletons apart; `hipHeight` is what the pelvis track is scaled by.
+
+#### `LoadClipSetOptions`
+
+```ts
+interface LoadClipSetOptions {
+  loader?: GLTFLoader; // your own; it needs the meshopt decoder
+}
+```
+
+#### `ClipSetSource`
+
+What [`clipSetFromGltf`](#clipsetfromgltfgltf) reads of a loaded glTF; the object GLTFLoader returns fits. On three before r180 the clips' info comes from `parser.json`, matched to each clip by name, so a filtered or reordered `animations` list is fine; without `parser` those clips have no info there.
+
+```ts
+interface ClipSetSource {
+  scene: Object3D;
+  animations: readonly AnimationClip[];
+  parser?: { json?: { animations?: readonly { name?: string; extras?: unknown }[] } };
+}
+```
+
 ## Types
 
 ### `AvatarLodLevel`
@@ -397,66 +612,3 @@ interface AvatarLodDistances {
   hysteresis?: number;
 }
 ```
-
-### `ClipSetSource`
-
-What [`clipSetFromGltf`](#loadclipseturl-options) reads of a loaded glTF; the object GLTFLoader returns fits. On three before r180 the clips' info comes from `parser.json`, matched to each clip by name, so a filtered or reordered `animations` list is fine; without `parser` those clips have no info there.
-
-```ts
-interface ClipSetSource {
-  scene: Object3D;
-  animations: readonly AnimationClip[];
-  parser?: { json?: { animations?: readonly { name?: string; extras?: unknown }[] } };
-}
-```
-
-## Clip sets
-
-The shared animation clips (phase 3, [phase3.md](phase3.md)) come as one GLB per skeleton: `rocketbox-anims-female.glb` and `rocketbox-anims-male.glb`.
-
-```ts
-import { AvatarAnimator, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
-
-// Children match neither skeleton: fall back to their gender. `record` is
-// the avatar's entry in the release's index.json.
-const isMale = record.gender === 'male';
-const clips = await loadClipSet(clipSetUrl(clipSkeletonFor(avatar) ?? (isMale ? 'male' : 'female'), '/animations/'));
-new AvatarAnimator(avatar).play(clips.clipFor('idle', avatar)!);
-```
-
-### `loadClipSet(url, options?)`
-
-Loads a clip file and returns a `ClipSet`. `options.loader` is your own GLTFLoader (it needs the meshopt decoder); one with it is made when left out. A failed load throws as `loadAvatar` does: the error names the URL, keeps the loader's error as `cause`, and hints at the path or at the missing decoder, as the cause says. An empty URL is refused before loading, and a file with no clips (an avatar, say) is refused instead of giving an empty set. `clipSetFromGltf(gltf)` does the same for a file you loaded yourself: pass the whole object GLTFLoader returns (on three before r180 the clips' info is read from its `parser.json`; see `clipInfo`).
-
-### `clipSetUrl(skeleton, baseUrl?)`
-
-Joins the base path and `rocketbox-anims-<skeleton>.glb`, keeping any query string or fragment after the file name. `baseUrl` defaults to `./animations/`.
-
-### `clipSkeletonFor(avatar)`
-
-`'female'` or `'male'` when the avatar is built on that clip set's skeleton (leg length within 0.5 % of the reference rig's), else `null` (children: choose by gender). Four women use the male skeleton (`Police_Female_01`, `Fire_Female_01` to `03`).
-
-### `ClipSet`
-
-| Member | What |
-| --- | --- |
-| `names` | clip names in file order |
-| `get(name)` | the clip as stored |
-| `info(name)` | its `ClipInfo`, or null |
-| `clipFor(name, avatar)` | the clip with its pelvis track scaled to the avatar (cached; the stored clip when no scaling is needed) |
-| `scaleFor(avatar)` | that scale: the avatar's hip height over the rig's |
-| `skeleton`, `restPelvisHeight`, `rest` | the rig the clips were made on |
-
-### `clipInfo(clip)`
-
-What the build stored on a clip (`clip.userData`): `category`, `loop`, `rootMotion` (`'none'`, `'xy'` or `'xyz'`), `speed` (m/s, `xy` clips) and `source`. Null for a clip from elsewhere.
-
-The info is in the file as glTF extras. GLTFLoader copies them to `clip.userData` from three r180; on r160 to r179 `loadClipSet` and `clipSetFromGltf` copy them, so the result is the same on every supported three. A clip you take from a `GLTFLoader` result yourself on those versions has no info until it has been through `clipSetFromGltf`.
-
-### `restMeasures(avatar)`
-
-`{ legLength, hipHeight }` of the bind pose, in metres, read from the skin (unchanged while the avatar plays), or null without `Bip01 Pelvis`, `Bip01 L Foot` and `Bip01 L Toe0`.
-
-### `scaleRootMotion(clip, scale)`
-
-A copy of the clip with the `Bip01 Pelvis` translation (and `speed`) scaled. Only that track is new: the copy shares every other track, and the key times, with the source.
