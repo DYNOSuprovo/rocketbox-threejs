@@ -6,7 +6,7 @@
 // no install, no network.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -74,6 +74,22 @@ test('Dependabot watches the three examples and leaves the rocketbox-threejs pin
     const entry = dependabot.split('- package-ecosystem:').find((block) => block.includes(`directory: /examples/${name}\n`));
     assert.ok(entry, `no entry for examples/${name}`);
     assert.match(entry, /ignore:\n(\s+#[^\n]*\n)*\s+- dependency-name: rocketbox-threejs\n/, `examples/${name} does not ignore rocketbox-threejs`);
+  }
+});
+
+test('Dependabot watches every example with a lockfile', () => {
+  const dependabot = read('..', '.github', 'dependabot.yml');
+  const withLockfile = readdirSync(here, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(here, entry.name, 'package-lock.json')))
+    .map((entry) => entry.name);
+  assert.ok(withLockfile.length > 0, 'no example with a lockfile was found');
+  for (const name of withLockfile) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(
+      dependabot,
+      new RegExp(`^\\s*directory:\\s*["']?/examples/${escaped}["']?\\s*$`, 'm'),
+      `no Dependabot entry for examples/${name}`,
+    );
   }
 });
 
