@@ -127,6 +127,21 @@ export function animParams(params) {
   };
 }
 
+/**
+ * Face weights from one URL's query (`AK_25_JawOpen=0.5`): clamped to the
+ * sliders' 0–1 range, so the face, the slider and its read-out agree.
+ * Values that are not numbers are ignored.
+ */
+export function faceWeights(params) {
+  const weights = new Map();
+  for (const [name, value] of params) {
+    if (!/^(AK|AA_VI|AU|SR|HB)_/.test(name) || value.trim() === '') continue;
+    const weight = Number(value);
+    if (Number.isFinite(weight)) weights.set(name, Math.min(1, Math.max(0, weight)));
+  }
+  return weights;
+}
+
 // Face shape sets by name prefix, in the order the panel shows them.
 export const MORPH_GROUPS = [
   { key: 'visemes', label: 'Visemes', test: (n) => n.startsWith('AA_VI_') },

@@ -199,11 +199,36 @@ describe('Avatar', () => {
     avatar.skinnedMeshes[0]?.geometry.addEventListener('dispose', () => freed.push('geometry'));
     const second = avatarFromGltf({ scene: avatar.scene });
     const copy = second.clone();
+    const parent = new Scene();
+    parent.add(avatar.scene);
+    const skeletonDispose = vi.spyOn(avatar.skeleton as NonNullable<typeof avatar.skeleton>, 'dispose');
     avatar.dispose();
+    // the second handle still uses this scene: it stays attached, skeletons intact
+    expect(second.disposed).toBe(false);
+    expect(avatar.scene.parent).toBe(parent);
+    expect(skeletonDispose).not.toHaveBeenCalled();
     second.dispose();
+    expect(avatar.scene.parent).toBeNull();
+    expect(skeletonDispose).toHaveBeenCalledOnce();
     expect(freed).toEqual([]); // the clone still renders them
     copy.dispose();
     expect(freed).toEqual(['geometry']);
+  });
+
+  it('two handles on one scene: disposing the second first keeps the scene too', async () => {
+    const avatar = await loadFixture();
+    const second = avatarFromGltf({ scene: avatar.scene });
+    const parent = new Scene();
+    parent.add(avatar.scene);
+    const skeletonDispose = vi.spyOn(avatar.skeleton as NonNullable<typeof avatar.skeleton>, 'dispose');
+    second.dispose();
+    second.dispose(); // repeated dispose must not count twice
+    expect(avatar.disposed).toBe(false);
+    expect(avatar.scene.parent).toBe(parent);
+    expect(skeletonDispose).not.toHaveBeenCalled();
+    avatar.dispose();
+    expect(avatar.scene.parent).toBeNull();
+    expect(skeletonDispose).toHaveBeenCalledOnce();
   });
 });
 

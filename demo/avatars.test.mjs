@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { animParams, filterAvatars, groupMorphs, mergeAvatars, morphLabel, paramOff, pageMeta, resolveRequest, snippet, viewFor } from './avatars.js';
+import { animParams, faceWeights, filterAvatars, groupMorphs, mergeAvatars, morphLabel, paramOff, pageMeta, resolveRequest, snippet, viewFor } from './avatars.js';
 
 const catalog = [
   { id: 'Female_Adult_01', category: 'adults', gender: 'female', age: 'adult', profession: null },
@@ -107,6 +107,19 @@ test('animParams reads the animation switches of one URL', () => {
   assert.equal(q('inplace=1').inPlace, true);
   assert.equal(q('animTime=abc').animTime, null);
   assert.equal(q('animTime=').animTime, 0); // Number('') is 0: a bare animTime freezes the first frame
+});
+
+test('faceWeights clamps URL weights to 0–1 and ignores non-numbers', () => {
+  const q = (s) => faceWeights(new URLSearchParams(s));
+  assert.deepEqual([...q('AK_25_JawOpen=5')], [['AK_25_JawOpen', 1]]);
+  assert.deepEqual([...q('AK_25_JawOpen=-1')], [['AK_25_JawOpen', 0]]);
+  assert.deepEqual([...q('AK_25_JawOpen=0.5&AA_VI_13_O=2')], [
+    ['AK_25_JawOpen', 0.5],
+    ['AA_VI_13_O', 1],
+  ]);
+  assert.deepEqual([...q('AK_25_JawOpen=abc&AU_01_X=&avatar=Chef_Female_09')], []);
+  assert.deepEqual([...q('AK_25_JawOpen=Infinity&AA_VI_13_O=-Infinity')], []);
+  assert.deepEqual([...q('AK_25_JawOpen=5&AK_25_JawOpen=0.25')], [['AK_25_JawOpen', 0.25]]);
 });
 
 test('viewFor picks the view of a URL: viewer, examples or gallery', () => {

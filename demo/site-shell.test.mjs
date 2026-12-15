@@ -41,7 +41,7 @@ for (const name of EXAMPLES) {
     const panel = name === 'react-three-fiber' ? read('..', 'examples', name, 'src', 'App.jsx')
       : name === 'react-avatar-table' ? read('..', 'examples', name, 'src', 'App.tsx')
       : index;
-    assert.match(panel, /href="\.\.\/\.\.\/">rocketbox-threejs demo</);
+    assert.match(panel, /href="https:\/\/ch-bas\.github\.io\/rocketbox-threejs\/">rocketbox-threejs demo</);
     assert.ok(panel.includes(`https://github.com/ch-bas/rocketbox-threejs/tree/main/examples/${name}`), 'no source link');
     if (name !== 'react-avatar-table') {
       assert.match(panel, /<main[\s>]/);
@@ -49,3 +49,11 @@ for (const name of EXAMPLES) {
     }
   });
 }
+
+test('react-avatar-table: small screens hide only the FrontFamily note, not the way back', () => {
+  const styles = read('..', 'examples', 'react-avatar-table', 'src', 'styles.css');
+  assert.match(styles, /\.credit-note \{\s*display: none;/);
+  assert.doesNotMatch(styles, /\.credit \{\s*display: none;/);
+  const panel = read('..', 'examples', 'react-avatar-table', 'src', 'App.tsx');
+  assert.match(panel, /className="credit-note"/);
+});
