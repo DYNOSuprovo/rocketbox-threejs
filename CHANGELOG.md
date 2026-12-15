@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - The bug report template offers Examples as a part, the issue template chooser links questions to Discussions, and `CITATION.cff` lets GitHub offer "Cite this repository" for the Rocketbox paper. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#194](https://github.com/ch-bas/rocketbox-threejs/pull/194), [#106](https://github.com/ch-bas/rocketbox-threejs/issues/106)).
+- The demo site has an SVG favicon from the brand mark and a `404.html` in the site's look, linking to the gallery and the examples. Each live example links back to the demo and to its source and carries a description; the four small ones have a heading and a main landmark. An avatar address now names itself in `canonical`, `og:url` and `og:title` instead of the home page. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#191](https://github.com/ch-bas/rocketbox-threejs/pull/191), [#43](https://github.com/ch-bas/rocketbox-threejs/issues/43)).
 
 ### Changed
 

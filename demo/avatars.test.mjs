@@ -3,8 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { animParams, faceWeights, filterAvatars, groupMorphs, loadingFraction, mergeAvatars, morphLabel, paramOff, resolveRequest, snippet, viewFor } from './avatars.js';
-
+import { animParams, faceWeights, filterAvatars, groupMorphs, loadingFraction, mergeAvatars, morphLabel, paramOff, pageMeta, resolveRequest, snippet, viewFor } from './avatars.js';
 const catalog = [
   { id: 'Female_Adult_01', category: 'adults', gender: 'female', age: 'adult', profession: null },
   { id: 'Male_Child_01', category: 'children', gender: 'male', age: 'child', profession: null },
@@ -142,6 +141,17 @@ test('pasted IDs and display names select the exact avatar without bypassing fac
     assert.deepEqual(filterAvatars(avatars, { q }).map((avatar) => avatar.id), ['Male_Adult_01']);
     assert.deepEqual(filterAvatars(avatars, { q, profession: 'Business' }), []);
   }
+});
+
+test('pageMeta names the avatar address, else the home page', () => {
+  assert.deepEqual(pageMeta(null), {
+    canonical: 'https://ch-bas.github.io/rocketbox-threejs/',
+    ogTitle: 'rocketbox-threejs: Rocketbox avatars for three.js',
+  });
+  assert.deepEqual(pageMeta({ id: 'Business_Female_01', name: 'Business Female 01' }), {
+    canonical: 'https://ch-bas.github.io/rocketbox-threejs/?avatar=Business_Female_01',
+    ogTitle: 'Business Female 01 · rocketbox-threejs',
+  });
 });
 
 test('loadingFraction divides decoded bytes by the decoded size, not the compressed total', () => {
