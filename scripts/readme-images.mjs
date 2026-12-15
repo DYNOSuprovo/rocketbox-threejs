@@ -21,6 +21,16 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { createServer } from 'vite';
+import { browserArgs } from '../demo/test-site.mjs';
+
+const TARGETS = ['hero', 'clips', 'avatars', 'social', 'thumbs'];
+const targets = process.argv.slice(2);
+const unknown = targets.filter((name) => !TARGETS.includes(name));
+if (unknown.length) {
+  console.error(`unknown target ${unknown.join(', ')}: expected one or more of ${TARGETS.join(', ')} (or none for all of them)`);
+  process.exit(1);
+}
+const wants = (name) => targets.length === 0 || targets.includes(name);
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const IMAGES = process.env.IMAGES_DIR ?? join(ROOT, 'docs', 'images');
@@ -62,9 +72,6 @@ const CLIPS = [
   { id: 'Female_Adult_02', clip: 'drink', at: 2.6, timeScale: 1.1, x: 2.1, z: 0, turn: -30 },
 ];
 
-const targets = process.argv.slice(2);
-const wants = (name) => targets.length === 0 || targets.includes(name);
-
 const server = await createServer({
   configFile: false,
   root: join(ROOT, 'scripts', 'readme-images'),
@@ -76,9 +83,11 @@ const server = await createServer({
 await server.listen();
 const base = server.resolvedUrls.local[0];
 
+// The GPU on macOS, SwiftShader elsewhere; DEMO_GL picks another backend
+// (demo/test-site.mjs), as in the demo's browser checks.
 const browser = await chromium.launch({
   headless: true,
-  args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'],
+  args: browserArgs(),
 });
 
 async function openStage(width, height, options = {}) {
