@@ -2,11 +2,13 @@
 //
 // The three Vite examples must run from a fresh clone (`npm install && npm
 // run dev`, with rocketbox-threejs from npm), and must still build on the
-// repository's loader for the site (`--mode source`). Stages temporary copies:
-// no install, no network.
+// repository's loader for the site (`--mode source`).
+// Reads files and stages temporary copies of the plain examples.
+// No install or network access is required.
 
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -58,6 +60,7 @@ test('the Pages workflow builds every Vite example in source mode', () => {
 
 test('Pages copies start at the site root; local copies and explicit overrides are unchanged', () => {
   const workflow = read('..', '.github', 'workflows', 'pages.yml');
+  assert.match(workflow, /paths:\n(?:[ \t]+- [^\n]+\n)*[ \t]+- 'scripts\/stage-plain-examples\.mjs'/);
   assert.match(workflow, /node scripts\/stage-plain-examples\.mjs dist/);
   const root = mkdtempSync(join(tmpdir(), 'rocketbox-pages-'));
   try {
@@ -76,6 +79,23 @@ test('Pages copies start at the site root; local copies and explicit overrides a
       assert.equal(base(join(root, deployed), ''), '../../', example);
       assert.equal(base(join(here, example), ''), './avatars/', example);
       assert.equal(base(join(root, deployed), '?base=custom%2F'), 'custom/', example);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the staging CLI runs from a symlinked checkout path', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rocketbox-pages-'));
+  try {
+    for (const name of ['plain-html', 'face-tracking']) {
+      cpSync(join(here, name), join(root, 'dist', 'examples', name), { recursive: true });
+    }
+    const checkout = join(root, 'checkout');
+    symlinkSync(join(here, '..'), checkout, 'junction');
+    execFileSync(process.execPath, [join(checkout, 'scripts', 'stage-plain-examples.mjs'), join(root, 'dist')]);
+    for (const example of ['plain-html/index.html', 'face-tracking/main.js']) {
+      assert.match(readFileSync(join(root, 'dist', 'examples', example), 'utf8'), /\?\? '\.\.\/\.\.\/';/);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
