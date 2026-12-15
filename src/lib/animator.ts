@@ -337,8 +337,9 @@ export class AvatarAnimator {
       const next = action.time + delta * action.getEffectiveTimeScale() * this.mixer.timeScale;
       if (next >= action.getClip().duration || next < 0) action.paused = true;
     }
+    const fadeDelta = delta * Math.abs(this.mixer.timeScale);
     for (const [action, ramp] of this.ramps) {
-      ramp.elapsed += delta;
+      ramp.elapsed += fadeDelta;
       const t = ramp.duration > 0 ? Math.min(1, ramp.elapsed / ramp.duration) : 1;
       action.setEffectiveWeight(ramp.from + (ramp.to - ramp.from) * t);
       if (t < 1) continue;
