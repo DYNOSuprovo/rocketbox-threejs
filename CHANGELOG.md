@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
 
+### Fixed
+
+- The clip build (`pipeline/build-anims.mjs`) no longer reuses a raw export after its clip's `source` changed in `clips.json` or its conversion was cut short: an export counts as fresh only when its report names the asked-for source, Blender writes to temporary names that replace the export only on success, `--pack-only` refuses an export from another source, and a Blender that ends by a signal is reported with the clip's name ([#169](https://github.com/ch-bas/rocketbox-threejs/issues/169)).
+
 ## [0.1.3] - 2026-12-13
 
 Fixes to the animator, the clips, the build pipeline, the demo and the examples, checks in CI for the npm package, the demo, the docs and a release, and more fixes from outside contributors. A few defaults and checks are stricter than in 0.1.2: read **Changed** before you update.
