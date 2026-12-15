@@ -57,3 +57,8 @@ test('react-avatar-table: small screens hide only the FrontFamily note, not the 
   const panel = read('..', 'examples', 'react-avatar-table', 'src', 'App.tsx');
   assert.match(panel, /className="credit-note"/);
 });
+
+test('face-tracking: the way back sits above the live shape list, so it stays still', () => {
+  const index = read('..', 'examples', 'face-tracking', 'index.html');
+  assert.ok(index.indexOf('class="back"') < index.indexOf('id="shapes"'));
+});
