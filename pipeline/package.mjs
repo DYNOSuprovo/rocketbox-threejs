@@ -39,8 +39,8 @@
 // missing a clip file or its index.json does not match the files and
 // pipeline/clips.json, or when out/thumbs-posed/ lacks an avatar (a release
 // never mixes posed and A-pose thumbnails) or holds one older than its
-// avatar's mid file. `--allow-partial` packages anyway, with warnings (and
-// without the animations when they are not usable).
+// avatar's mid file or its clip set. `--allow-partial` packages anyway, with
+// warnings (and without the animations when they are not usable).
 //
 // The clip sets go in a zip of their own, not as loose release files: the
 // zip carries the licence notices with them like every other archive, and
@@ -165,20 +165,39 @@ function thumbnails(report) {
   }
   const posed = (a) => inside(POSED_THUMBS, `${a.name}.webp`);
   const missing = report.avatars.filter((a) => !existsSync(posed(a))).map((a) => a.name);
-  // A posed thumbnail older than the avatar's mid file was rendered from an
-  // earlier build: packaging it would ship the old picture.
+  // A posed thumbnail is rendered from two inputs: the avatar's mid file and
+  // the idle_breathe clip of its clip set. One older than either input was
+  // rendered from an earlier build: packaging it would ship the old picture.
+  // Name the newer input, so a rebuild of out/animations/ alone is not
+  // mistaken for an avatar rebuild.
+  const olderThan = (a, input) =>
+    existsSync(posed(a)) && input && existsSync(input) && statSync(posed(a)).mtimeMs < statSync(input).mtimeMs;
   const stale = report.avatars
-    .filter((a) => {
-      const mid = a.lods?.mid?.file ? inside(OUT, a.lods.mid.file) : null;
-      return existsSync(posed(a)) && mid && existsSync(mid) && statSync(posed(a)).mtimeMs < statSync(mid).mtimeMs;
-    })
+    .filter((a) => olderThan(a, a.lods?.mid?.file ? inside(OUT, a.lods.mid.file) : null))
     .map((a) => a.name);
+  // These four are built on the male skeleton (docs/phase3.md), so
+  // scripts/readme-images/stage.js renders them with the male clip set;
+  // everyone else, children included, uses the set of their gender.
+  const maleSkeleton = new Set(['Police_Female_01', 'Fire_Female_01', 'Fire_Female_02', 'Fire_Female_03']);
+  const staleClip = Object.fromEntries(SKELETONS.map((skeleton) => [skeleton, []]));
+  for (const a of report.avatars) {
+    const skeleton = maleSkeleton.has(a.name) ? 'male' : a.gender;
+    if (!SKELETONS.includes(skeleton)) continue;
+    if (olderThan(a, join(ANIMATIONS, `rocketbox-anims-${skeleton}.glb`))) staleClip[skeleton].push(a.name);
+  }
   const problems = [];
   if (missing.length) problems.push(`out/thumbs-posed/ has no thumbnail for ${missing.join(', ')}`);
   if (stale.length) {
     problems.push(
       `out/thumbs-posed/ is older than the mid file for ${stale.join(', ')} (or the times were lost in a copy of out/): run \`node scripts/readme-images.mjs thumbs\` again`,
     );
+  }
+  for (const skeleton of SKELETONS) {
+    if (staleClip[skeleton].length) {
+      problems.push(
+        `out/thumbs-posed/ is older than out/animations/rocketbox-anims-${skeleton}.glb for ${staleClip[skeleton].join(', ')} (or the times were lost in a copy of out/): run \`node scripts/readme-images.mjs thumbs\` again`,
+      );
+    }
   }
   return {
     source: (a) => (existsSync(posed(a)) ? posed(a) : null),
