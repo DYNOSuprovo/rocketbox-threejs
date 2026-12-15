@@ -7,10 +7,10 @@ Microsoft Rocketbox के अवतार, three.js के लिए ऑप्�
 [![CI](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml/badge.svg)](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/rocketbox-threejs.svg)](https://www.npmjs.com/package/rocketbox-threejs)
 
 <p align="center">
-  <img src="docs/images/hero.webp" alt="एक ही फ़र्श पर ग्यारह Rocketbox अवतार, साझा क्लिपों के पोज़ में: फ़ोन पर बात करते, चलते, हाथ हिलाते, बोलते और पीते हुए" width="100%">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/images/hero.webp" alt="एक ही फ़र्श पर ग्यारह Rocketbox अवतार, साझा क्लिपों के पोज़ में: फ़ोन पर बात करते, चलते, हाथ हिलाते, बोलते और पीते हुए" width="100%"></a>
 </p>
 
-[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) 115 रिग किए हुए, MIT लाइसेंस वाले मानव अवतारों की एक लाइब्रेरी है, जिनमें चेहरे के blendshapes भी हैं; इसे रिसर्च और VR के लिए बनाया गया था। इसके सोर्स FBX फ़ाइलें और बिना कंप्रेस किए TGA टेक्सचर हैं, कुल मिलाकर लगभग 10 GB। यह प्रोजेक्ट उन्हें छोटी `.glb` फ़ाइलों में बदलता है, जिन्हें three.js सीधे लोड कर सकता है, और साथ में फ़ेस शेप, एनिमेशन और डिटेल लेवल के लिए एक छोटा लोडर देता है।
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) 115 रिग किए हुए, MIT लाइसेंस वाले मानव अवतारों की एक लाइब्रेरी है, जिनमें चेहरे के blendshapes भी हैं; इसे रिसर्च और VR के लिए बनाया गया था। इसके सोर्स FBX फ़ाइलें और बिना कंप्रेस किए TGA टेक्सचर हैं, कुल मिलाकर लगभग 10 GB। यह प्रोजेक्ट उन्हें छोटी `.glb` फ़ाइलों में बदलता है, जिन्हें three.js सीधे लोड कर सकता है, और साथ में फ़ेस शेप, एनिमेशन और डिटेल लेवल के लिए एक छोटा लोडर देता है। [लाइव डेमो](https://ch-bas.github.io/rocketbox-threejs/)।
 
 > **स्थिति:** फ़ेज़ 1, 2 और 3 पूरे हो चुके हैं। सभी 115 अवतार कन्वर्ट होते हैं,
 > एक भी फ़ेल नहीं होता, चार लेवल में:
@@ -30,8 +30,8 @@ Microsoft Rocketbox के अवतार, three.js के लिए ऑप्�
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/demo/gallery-desktop.jpg" alt="डेमो की गैलरी: अवतार कार्ड, खोज और उम्र, जेंडर व पेशे के फ़िल्टर के साथ" width="100%"></td>
-    <td width="50%"><img src="docs/demo/viewer-desktop.jpg" alt="डेमो का व्यूअर: हाथ हिलाती Business_Female_01, लेवल स्विच, एनिमेशन चुनने के विकल्प और फ़ाइल आँकड़ों के साथ" width="100%"></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-desktop.jpg" alt="डेमो की गैलरी: अवतार कार्ड, खोज और उम्र, जेंडर व पेशे के फ़िल्टर के साथ" width="100%"></a></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-desktop.jpg" alt="डेमो का व्यूअर: हाथ हिलाती Business_Female_01, लेवल स्विच, एनिमेशन चुनने के विकल्प और फ़ाइल आँकड़ों के साथ" width="100%"></a></td>
   </tr>
   <tr>
     <td align="center"><sub>गैलरी: 115 अवतार खोजें और फ़िल्टर करें</sub></td>
@@ -40,9 +40,9 @@ Microsoft Rocketbox के अवतार, three.js के लिए ऑप्�
 </table>
 
 <p align="center">
-  <img src="docs/demo/gallery-phone.jpg" alt="फ़ोन पर गैलरी" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone.jpg" alt="फ़ोन पर व्यूअर" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone-controls.jpg" alt="फ़ोन पर एनिमेशन चुनना" width="180">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-phone.jpg" alt="फ़ोन पर गैलरी" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone.jpg" alt="फ़ोन पर व्यूअर" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone-controls.jpg" alt="फ़ोन पर एनिमेशन चुनना" width="180"></a>
   <br><sub>फ़ोन पर</sub>
 </p>
 

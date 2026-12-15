@@ -7,10 +7,10 @@ Avatar Microsoft Rocketbox, dikonversi ke glTF yang dioptimalkan untuk three.js.
 [![CI](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml/badge.svg)](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/rocketbox-threejs.svg)](https://www.npmjs.com/package/rocketbox-threejs)
 
 <p align="center">
-  <img src="docs/images/hero.webp" alt="Sebelas avatar Rocketbox di satu lantai, berpose dengan klip bersama: menelepon, berjalan, melambai, berbicara, dan minum" width="100%">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/images/hero.webp" alt="Sebelas avatar Rocketbox di satu lantai, berpose dengan klip bersama: menelepon, berjalan, melambai, berbicara, dan minum" width="100%"></a>
 </p>
 
-[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) adalah pustaka berisi 115 avatar manusia yang sudah di-rig, memiliki blendshape wajah, dan berlisensi MIT, yang dibuat untuk riset dan VR. Berkas sumbernya berupa FBX dan tekstur TGA tanpa kompresi, sekitar 10 GB seluruhnya. Proyek ini mengubahnya menjadi berkas `.glb` berukuran kecil yang dapat dimuat langsung oleh three.js, serta menambahkan loader ringkas untuk bentuk wajah, animasi, dan level detail.
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) adalah pustaka berisi 115 avatar manusia yang sudah di-rig, memiliki blendshape wajah, dan berlisensi MIT, yang dibuat untuk riset dan VR. Berkas sumbernya berupa FBX dan tekstur TGA tanpa kompresi, sekitar 10 GB seluruhnya. Proyek ini mengubahnya menjadi berkas `.glb` berukuran kecil yang dapat dimuat langsung oleh three.js, serta menambahkan loader ringkas untuk bentuk wajah, animasi, dan level detail. [Demo langsung](https://ch-bas.github.io/rocketbox-threejs/).
 
 > **Status:** fase 1, 2, dan 3 telah selesai. Seluruh 115 avatar berhasil
 > dikonversi tanpa ada yang gagal, dalam empat level:
@@ -30,8 +30,8 @@ Avatar Microsoft Rocketbox, dikonversi ke glTF yang dioptimalkan untuk three.js.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/demo/gallery-desktop.jpg" alt="Galeri demo: kartu avatar dengan pencarian dan filter usia, jenis kelamin, dan profesi" width="100%"></td>
-    <td width="50%"><img src="docs/demo/viewer-desktop.jpg" alt="Penampil demo: Business_Female_01 melambai, dengan pemilih level, pemilih animasi, dan statistik berkas" width="100%"></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-desktop.jpg" alt="Galeri demo: kartu avatar dengan pencarian dan filter usia, jenis kelamin, dan profesi" width="100%"></a></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-desktop.jpg" alt="Penampil demo: Business_Female_01 melambai, dengan pemilih level, pemilih animasi, dan statistik berkas" width="100%"></a></td>
   </tr>
   <tr>
     <td align="center"><sub>Galeri: cari dan saring 115 avatar</sub></td>
@@ -40,9 +40,9 @@ Avatar Microsoft Rocketbox, dikonversi ke glTF yang dioptimalkan untuk three.js.
 </table>
 
 <p align="center">
-  <img src="docs/demo/gallery-phone.jpg" alt="Galeri di ponsel" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone.jpg" alt="Penampil di ponsel" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone-controls.jpg" alt="Pemilih animasi di ponsel" width="180">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-phone.jpg" alt="Galeri di ponsel" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone.jpg" alt="Penampil di ponsel" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone-controls.jpg" alt="Pemilih animasi di ponsel" width="180"></a>
   <br><sub>Di ponsel</sub>
 </p>
 

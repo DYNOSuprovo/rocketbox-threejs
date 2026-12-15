@@ -25,7 +25,7 @@ Then open the URL it prints.
 
 `AVATAR_BASE` defaults to `./avatars/`. Add `?base=<url>` to the page URL to load from another folder or server, for example `?base=http://localhost:8080/` when serving the build's `out/` folder there (that server must allow cross-origin requests).
 
-The `.glb` files will be downloadable from the project's GitHub releases and GitHub Pages; until then, build them (see the main README) or copy them from a build.
+Download `.glb` files from the project's [GitHub releases](https://github.com/ch-bas/rocketbox-threejs/releases) (or add `?base=https://ch-bas.github.io/rocketbox-threejs/` to the page URL), or build them from source (see the main README).
 
 ## What to look at
 

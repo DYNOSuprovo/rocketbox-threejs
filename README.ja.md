@@ -7,10 +7,10 @@ Microsoft Rocketbox のアバターを、three.js 向けに最適化した glTF 
 [![CI](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml/badge.svg)](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/rocketbox-threejs.svg)](https://www.npmjs.com/package/rocketbox-threejs)
 
 <p align="center">
-  <img src="docs/images/hero.webp" alt="同じ床に並んだ 11 体の Rocketbox アバター。共通クリップのポーズ：電話、歩く、手を振る、話す、飲む" width="100%">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/images/hero.webp" alt="同じ床に並んだ 11 体の Rocketbox アバター。共通クリップのポーズ：電話、歩く、手を振る、話す、飲む" width="100%"></a>
 </p>
 
-[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) は、研究や VR 向けに作られた、リギング済みで MIT ライセンスの人物アバター 115 体を収録したライブラリで、顔のブレンドシェイプも備えています。ソースは FBX ファイルと非圧縮の TGA テクスチャで、合計約 10 GB あります。このプロジェクトはそれらを three.js がそのまま読み込める小さな `.glb` ファイルに変換し、フェイスシェイプ、アニメーション、詳細レベル (LOD) を扱う小さなローダーを提供します。
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) は、研究や VR 向けに作られた、リギング済みで MIT ライセンスの人物アバター 115 体を収録したライブラリで、顔のブレンドシェイプも備えています。ソースは FBX ファイルと非圧縮の TGA テクスチャで、合計約 10 GB あります。このプロジェクトはそれらを three.js がそのまま読み込める小さな `.glb` ファイルに変換し、フェイスシェイプ、アニメーション、詳細レベル (LOD) を扱う小さなローダーを提供します。[ライブデモ](https://ch-bas.github.io/rocketbox-threejs/)。
 
 > **ステータス：** フェーズ 1、2、3 は完了しています。115 体すべてのアバターが
 > 1 体の失敗もなく、4 つのレベルで変換されます：
@@ -30,8 +30,8 @@ Microsoft Rocketbox のアバターを、three.js 向けに最適化した glTF 
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/demo/gallery-desktop.jpg" alt="デモのギャラリー：検索と、年齢・性別・職業で絞り込めるアバターカード" width="100%"></td>
-    <td width="50%"><img src="docs/demo/viewer-desktop.jpg" alt="デモのビューア：手を振る Business_Female_01。レベル切り替え、アニメーション選択、ファイル情報を表示" width="100%"></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-desktop.jpg" alt="デモのギャラリー：検索と、年齢・性別・職業で絞り込めるアバターカード" width="100%"></a></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-desktop.jpg" alt="デモのビューア：手を振る Business_Female_01。レベル切り替え、アニメーション選択、ファイル情報を表示" width="100%"></a></td>
   </tr>
   <tr>
     <td align="center"><sub>ギャラリー：115 体のアバターを検索・絞り込み</sub></td>
@@ -40,9 +40,9 @@ Microsoft Rocketbox のアバターを、three.js 向けに最適化した glTF 
 </table>
 
 <p align="center">
-  <img src="docs/demo/gallery-phone.jpg" alt="スマートフォンで表示したギャラリー" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone.jpg" alt="スマートフォンで表示したビューア" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone-controls.jpg" alt="スマートフォンで表示したアニメーション選択" width="180">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-phone.jpg" alt="スマートフォンで表示したギャラリー" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone.jpg" alt="スマートフォンで表示したビューア" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone-controls.jpg" alt="スマートフォンで表示したアニメーション選択" width="180"></a>
   <br><sub>スマートフォンでの表示</sub>
 </p>
 

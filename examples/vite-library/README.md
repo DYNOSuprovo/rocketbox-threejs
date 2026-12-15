@@ -5,7 +5,7 @@ A minimal Vite project that uses `rocketbox-threejs`:
 - `loadAvatar` for the `mid` and `low` levels of one avatar;
 - `clone()` for a crowd of 20 that shares one copy of the GPU data;
 - `setMorph` for a different smile and brow on every copy;
-- `AvatarAnimator` playing a small stand-in clip (the converted avatars carry no clips yet; shared clips come with phase 3, and any clip on the Biped bone names plays the same way);
+- `AvatarAnimator` playing a shared clip loaded with `loadClipSet` (any clip using the Biped bone names plays the same way);
 - `avatarLod` with two levels: `low` beyond 12 m, with a 10% band against flicker;
 - `dispose()` on unmount: the "Dispose everything" button, and Vite's hot reload, free the animators, every clone and then the originals.
 
@@ -23,9 +23,11 @@ npm run dev                # or: npm run build && npm run preview
 The avatars are not in git. Either add `?base=https://ch-bas.github.io/rocketbox-threejs/` to the page URL, which loads them from the project's site, or copy the two files this example shows from a build's `out/` folder or an unzipped [release zip](https://github.com/ch-bas/rocketbox-threejs/releases):
 
 ```bash
-mkdir -p public/avatars
+mkdir -p public/avatars/animations
 cp ../../out/Male_Adult_01.mid.glb ../../out/Male_Adult_01.low.glb public/avatars/
+cp ../../out/animations/rocketbox-anims-male.glb public/avatars/animations/
 ```
+For animations, you can also unpack `rocketbox-threejs-animations.zip` from the [release zip](https://github.com/ch-bas/rocketbox-threejs/releases) into `public/avatars/animations/` (or build them into `out/animations/`).
 
 ### Against the loader in this repository
 
@@ -41,4 +43,4 @@ That is Vite's `--mode source`: `vite.config.js` then points `rocketbox-threejs`
 
 The base URL is, in order: `?base=<url>` on the page URL, the `VITE_AVATAR_BASE` environment variable at build time, or `./avatars/` (`public/avatars/` in development, `dist/avatars/` after a build).
 
-The `.glb` files are in the [release zips](https://github.com/ch-bas/rocketbox-threejs/releases) and on the project's site: `https://ch-bas.github.io/rocketbox-threejs/` works as the base URL, from any origin.
+The `.glb` files and `animations/` clip files are in the [release zips](https://github.com/ch-bas/rocketbox-threejs/releases) and on the project's site: `https://ch-bas.github.io/rocketbox-threejs/` works as the base URL, from any origin.

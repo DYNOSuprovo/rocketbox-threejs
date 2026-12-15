@@ -7,10 +7,10 @@ Microsoft Rocketbox avatarları, three.js için optimize edilmiş glTF biçimind
 [![CI](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml/badge.svg)](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/rocketbox-threejs.svg)](https://www.npmjs.com/package/rocketbox-threejs)
 
 <p align="center">
-  <img src="docs/images/hero.webp" alt="Aynı zeminde on bir Rocketbox avatarı, ortak kliplerden pozlarla: telefonda, yürürken, el sallarken, konuşurken ve bir şey içerken" width="100%">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/images/hero.webp" alt="Aynı zeminde on bir Rocketbox avatarı, ortak kliplerden pozlarla: telefonda, yürürken, el sallarken, konuşurken ve bir şey içerken" width="100%"></a>
 </p>
 
-[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), araştırma ve VR için hazırlanmış, rig'li, yüz blendshape'lerine sahip ve MIT lisanslı 115 insan avatarından oluşan bir kütüphanedir. Kaynak dosyaları FBX ve sıkıştırılmamış TGA dokularıdır; toplamda yaklaşık 10 GB tutar. Bu proje onları three.js'in doğrudan yükleyebildiği küçük `.glb` dosyalarına dönüştürür ve yüz şekilleri, animasyon ve ayrıntı seviyeleri için küçük bir yükleyici ekler.
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), araştırma ve VR için hazırlanmış, rig'li, yüz blendshape'lerine sahip ve MIT lisanslı 115 insan avatarından oluşan bir kütüphanedir. Kaynak dosyaları FBX ve sıkıştırılmamış TGA dokularıdır; toplamda yaklaşık 10 GB tutar. Bu proje onları three.js'in doğrudan yükleyebildiği küçük `.glb` dosyalarına dönüştürür ve yüz şekilleri, animasyon ve ayrıntı seviyeleri için küçük bir yükleyici ekler. [Canlı demo](https://ch-bas.github.io/rocketbox-threejs/).
 
 > **Durum:** 1., 2. ve 3. aşamalar tamamlandı. 115 avatarın tamamı hatasız
 > dönüştürülüyor, dört seviyede:
@@ -30,8 +30,8 @@ Microsoft Rocketbox avatarları, three.js için optimize edilmiş glTF biçimind
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/demo/gallery-desktop.jpg" alt="Demo galerisi: arama ve yaş, cinsiyet, meslek filtreleriyle avatar kartları" width="100%"></td>
-    <td width="50%"><img src="docs/demo/viewer-desktop.jpg" alt="Demo görüntüleyicisi: el sallayan Business_Female_01; seviye seçici, animasyon seçici ve dosya istatistikleriyle" width="100%"></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-desktop.jpg" alt="Demo galerisi: arama ve yaş, cinsiyet, meslek filtreleriyle avatar kartları" width="100%"></a></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-desktop.jpg" alt="Demo görüntüleyicisi: el sallayan Business_Female_01; seviye seçici, animasyon seçici ve dosya istatistikleriyle" width="100%"></a></td>
   </tr>
   <tr>
     <td align="center"><sub>Galeri: 115 avatarı arayın ve filtreleyin</sub></td>
@@ -40,9 +40,9 @@ Microsoft Rocketbox avatarları, three.js için optimize edilmiş glTF biçimind
 </table>
 
 <p align="center">
-  <img src="docs/demo/gallery-phone.jpg" alt="Telefonda galeri" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone.jpg" alt="Telefonda görüntüleyici" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone-controls.jpg" alt="Telefonda animasyon seçici" width="180">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-phone.jpg" alt="Telefonda galeri" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone.jpg" alt="Telefonda görüntüleyici" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone-controls.jpg" alt="Telefonda animasyon seçici" width="180"></a>
   <br><sub>Telefonda</sub>
 </p>
 

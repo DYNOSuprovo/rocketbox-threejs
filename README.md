@@ -7,10 +7,10 @@ The Microsoft Rocketbox avatars, converted to optimised glTF for three.js.
 [![CI](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml/badge.svg)](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/rocketbox-threejs.svg)](https://www.npmjs.com/package/rocketbox-threejs)
 
 <p align="center">
-  <img src="docs/images/hero.webp" alt="Eleven Rocketbox avatars on one floor, posed with the shared clips: on the phone, walking, waving, talking and drinking" width="100%">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/images/hero.webp" alt="Eleven Rocketbox avatars on one floor, posed with the shared clips: on the phone, walking, waving, talking and drinking" width="100%"></a>
 </p>
 
-[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) is a library of 115 rigged, MIT-licensed human avatars with facial blendshapes, made for research and VR. Its sources are FBX files and uncompressed TGA textures, about 10 GB in all. This project turns them into small `.glb` files that three.js loads directly, and adds a small loader for face shapes, animation and detail levels.
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) is a library of 115 rigged, MIT-licensed human avatars with facial blendshapes, made for research and VR. Its sources are FBX files and uncompressed TGA textures, about 10 GB in all. This project turns them into small `.glb` files that three.js loads directly, and adds a small loader for face shapes, animation and detail levels. [Live demo](https://ch-bas.github.io/rocketbox-threejs/).
 
 > **Status:** phases 1, 2 and 3 are done. All 115 avatars convert, none
 > fails, in four levels:
@@ -30,8 +30,8 @@ The Microsoft Rocketbox avatars, converted to optimised glTF for three.js.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/demo/gallery-desktop.jpg" alt="The demo's gallery: avatar cards with search and filters for age, gender and profession" width="100%"></td>
-    <td width="50%"><img src="docs/demo/viewer-desktop.jpg" alt="The demo's viewer: Business_Female_01 waving, with the level switch, the animation picker and file stats" width="100%"></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-desktop.jpg" alt="The demo's gallery: avatar cards with search and filters for age, gender and profession" width="100%"></a></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-desktop.jpg" alt="The demo's viewer: Business_Female_01 waving, with the level switch, the animation picker and file stats" width="100%"></a></td>
   </tr>
   <tr>
     <td align="center"><sub>Gallery: search and filter the 115 avatars</sub></td>
@@ -40,9 +40,9 @@ The Microsoft Rocketbox avatars, converted to optimised glTF for three.js.
 </table>
 
 <p align="center">
-  <img src="docs/demo/gallery-phone.jpg" alt="The gallery on a phone" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone.jpg" alt="The viewer on a phone" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone-controls.jpg" alt="The animation picker on a phone" width="180">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-phone.jpg" alt="The gallery on a phone" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone.jpg" alt="The viewer on a phone" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone-controls.jpg" alt="The animation picker on a phone" width="180"></a>
   <br><sub>On a phone</sub>
 </p>
 

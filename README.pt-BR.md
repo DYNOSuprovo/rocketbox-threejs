@@ -7,10 +7,10 @@ Os avatares do Microsoft Rocketbox, convertidos para glTF otimizado para three.j
 [![CI](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml/badge.svg)](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/rocketbox-threejs.svg)](https://www.npmjs.com/package/rocketbox-threejs)
 
 <p align="center">
-  <img src="docs/images/hero.webp" alt="Onze avatares do Rocketbox no mesmo chão, em poses dos clipes compartilhados: ao telefone, caminhando, acenando, conversando e bebendo" width="100%">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/images/hero.webp" alt="Onze avatares do Rocketbox no mesmo chão, em poses dos clipes compartilhados: ao telefone, caminhando, acenando, conversando e bebendo" width="100%"></a>
 </p>
 
-O [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) é uma biblioteca de 115 avatares humanos com rig, blendshapes faciais e licença MIT, criada para pesquisa e VR. As fontes são arquivos FBX e texturas TGA sem compressão, cerca de 10 GB no total. Este projeto os transforma em arquivos `.glb` pequenos que o three.js carrega diretamente e adiciona um loader enxuto para formas faciais, animação e níveis de detalhe.
+O [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) é uma biblioteca de 115 avatares humanos com rig, blendshapes faciais e licença MIT, criada para pesquisa e VR. As fontes são arquivos FBX e texturas TGA sem compressão, cerca de 10 GB no total. Este projeto os transforma em arquivos `.glb` pequenos que o three.js carrega diretamente e adiciona um loader enxuto para formas faciais, animação e níveis de detalhe. [Demo ao vivo](https://ch-bas.github.io/rocketbox-threejs/).
 
 > **Status:** as fases 1, 2 e 3 estão concluídas. Os 115 avatares são
 > convertidos sem nenhuma falha, em quatro níveis:
@@ -30,8 +30,8 @@ O [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) é uma
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/demo/gallery-desktop.jpg" alt="A galeria da demo: cards de avatares com busca e filtros de idade, gênero e profissão" width="100%"></td>
-    <td width="50%"><img src="docs/demo/viewer-desktop.jpg" alt="O visualizador da demo: Business_Female_01 acenando, com o seletor de nível, o seletor de animações e as estatísticas do arquivo" width="100%"></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-desktop.jpg" alt="A galeria da demo: cards de avatares com busca e filtros de idade, gênero e profissão" width="100%"></a></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-desktop.jpg" alt="O visualizador da demo: Business_Female_01 acenando, com o seletor de nível, o seletor de animações e as estatísticas do arquivo" width="100%"></a></td>
   </tr>
   <tr>
     <td align="center"><sub>Galeria: busque e filtre os 115 avatares</sub></td>
@@ -40,9 +40,9 @@ O [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) é uma
 </table>
 
 <p align="center">
-  <img src="docs/demo/gallery-phone.jpg" alt="A galeria em um celular" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone.jpg" alt="O visualizador em um celular" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone-controls.jpg" alt="O seletor de animações em um celular" width="180">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-phone.jpg" alt="A galeria em um celular" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone.jpg" alt="O visualizador em um celular" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone-controls.jpg" alt="O seletor de animações em um celular" width="180"></a>
   <br><sub>Em um celular</sub>
 </p>
 

@@ -7,10 +7,10 @@
 [![CI](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml/badge.svg)](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/rocketbox-threejs.svg)](https://www.npmjs.com/package/rocketbox-threejs)
 
 <p align="center">
-  <img src="docs/images/hero.webp" alt="十一个 Rocketbox 虚拟形象站在同一块地面上，摆出共享动画片段中的姿势：打电话、走路、挥手、说话和喝水" width="100%">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/images/hero.webp" alt="十一个 Rocketbox 虚拟形象站在同一块地面上，摆出共享动画片段中的姿势：打电话、走路、挥手、说话和喝水" width="100%"></a>
 </p>
 
-[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) 是一个包含 115 个已绑定骨骼、采用 MIT 许可的人物虚拟形象库，带有面部混合形状，面向科研和 VR 场景。它的源文件是 FBX 文件和未压缩的 TGA 纹理，总计约 10 GB。本项目把它们转换成 three.js 可以直接加载的小体积 `.glb` 文件，并提供一个轻量的加载器，用于处理面部形态键、动画和细节层级。
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) 是一个包含 115 个已绑定骨骼、采用 MIT 许可的人物虚拟形象库，带有面部混合形状，面向科研和 VR 场景。它的源文件是 FBX 文件和未压缩的 TGA 纹理，总计约 10 GB。本项目把它们转换成 three.js 可以直接加载的小体积 `.glb` 文件，并提供一个轻量的加载器，用于处理面部形态键、动画和细节层级。[在线演示](https://ch-bas.github.io/rocketbox-threejs/)。
 
 > **状态：** 第 1、2、3 阶段均已完成。全部 115 个虚拟形象转换成功，
 > 无一失败，共四个级别：
@@ -30,8 +30,8 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/demo/gallery-desktop.jpg" alt="演示的图库页：虚拟形象卡片，可搜索，并按年龄、性别和职业筛选" width="100%"></td>
-    <td width="50%"><img src="docs/demo/viewer-desktop.jpg" alt="演示的查看器：正在挥手的 Business_Female_01，带级别切换、动画选择和文件统计" width="100%"></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-desktop.jpg" alt="演示的图库页：虚拟形象卡片，可搜索，并按年龄、性别和职业筛选" width="100%"></a></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-desktop.jpg" alt="演示的查看器：正在挥手的 Business_Female_01，带级别切换、动画选择和文件统计" width="100%"></a></td>
   </tr>
   <tr>
     <td align="center"><sub>图库：搜索和筛选 115 个虚拟形象</sub></td>
@@ -40,9 +40,9 @@
 </table>
 
 <p align="center">
-  <img src="docs/demo/gallery-phone.jpg" alt="手机上的图库" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone.jpg" alt="手机上的查看器" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone-controls.jpg" alt="手机上的动画选择" width="180">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-phone.jpg" alt="手机上的图库" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone.jpg" alt="手机上的查看器" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone-controls.jpg" alt="手机上的动画选择" width="180"></a>
   <br><sub>在手机上</sub>
 </p>
 

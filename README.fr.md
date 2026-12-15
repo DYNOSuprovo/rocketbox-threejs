@@ -7,10 +7,10 @@ Les avatars Microsoft Rocketbox, convertis en glTF optimisé pour three.js.
 [![CI](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml/badge.svg)](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/rocketbox-threejs.svg)](https://www.npmjs.com/package/rocketbox-threejs)
 
 <p align="center">
-  <img src="docs/images/hero.webp" alt="Onze avatars Rocketbox sur un même sol, posés avec les clips partagés : au téléphone, en marche, saluant, parlant et buvant" width="100%">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/images/hero.webp" alt="Onze avatars Rocketbox sur un même sol, posés avec les clips partagés : au téléphone, en marche, saluant, parlant et buvant" width="100%"></a>
 </p>
 
-[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) est une bibliothèque de 115 avatars humains riggés, sous licence MIT, dotés de blendshapes faciales, conçue pour la recherche et la VR. Ses sources sont des fichiers FBX et des textures TGA non compressées, environ 10 GB au total. Ce projet les transforme en petits fichiers `.glb` que three.js charge directement, et y ajoute un chargeur léger pour les blendshapes, les animations et les niveaux de détail.
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) est une bibliothèque de 115 avatars humains riggés, sous licence MIT, dotés de blendshapes faciales, conçue pour la recherche et la VR. Ses sources sont des fichiers FBX et des textures TGA non compressées, environ 10 GB au total. Ce projet les transforme en petits fichiers `.glb` que three.js charge directement, et y ajoute un chargeur léger pour les blendshapes, les animations et les niveaux de détail. [Démo en direct](https://ch-bas.github.io/rocketbox-threejs/).
 
 > **État :** les phases 1, 2 et 3 sont terminées. Les 115 avatars sont
 > convertis, sans aucun échec, en quatre niveaux :
@@ -30,8 +30,8 @@ Les avatars Microsoft Rocketbox, convertis en glTF optimisé pour three.js.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/demo/gallery-desktop.jpg" alt="La galerie de la démo : des cartes d’avatars avec une recherche et des filtres par âge, genre et profession" width="100%"></td>
-    <td width="50%"><img src="docs/demo/viewer-desktop.jpg" alt="La visionneuse de la démo : Business_Female_01 salue, avec le choix du niveau, le choix de l’animation et les statistiques du fichier" width="100%"></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-desktop.jpg" alt="La galerie de la démo : des cartes d’avatars avec une recherche et des filtres par âge, genre et profession" width="100%"></a></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-desktop.jpg" alt="La visionneuse de la démo : Business_Female_01 salue, avec le choix du niveau, le choix de l’animation et les statistiques du fichier" width="100%"></a></td>
   </tr>
   <tr>
     <td align="center"><sub>Galerie : chercher et filtrer les 115 avatars</sub></td>
@@ -40,9 +40,9 @@ Les avatars Microsoft Rocketbox, convertis en glTF optimisé pour three.js.
 </table>
 
 <p align="center">
-  <img src="docs/demo/gallery-phone.jpg" alt="La galerie sur un téléphone" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone.jpg" alt="La visionneuse sur un téléphone" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone-controls.jpg" alt="Le choix de l’animation sur un téléphone" width="180">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-phone.jpg" alt="La galerie sur un téléphone" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone.jpg" alt="La visionneuse sur un téléphone" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone-controls.jpg" alt="Le choix de l’animation sur un téléphone" width="180"></a>
   <br><sub>Sur un téléphone</sub>
 </p>
 
