@@ -11,6 +11,7 @@ on:
     paths:
       - 'demo/**'
       - 'examples/**'
+      - 'scripts/stage-plain-examples.mjs'
       - 'src/lib/**'
       - 'pipeline/avatars.json'
       - 'pipeline/clips.json'
@@ -183,8 +184,8 @@ jobs:
 
       # The examples, live under examples/<name>/. They load the site's own
       # files: the .glb files, thumbs/ and animations/ at the site root. The
-      # two plain HTML examples take it from ?base=../../ (the home page's
-      # links carry it); the Vite ones are built with VITE_AVATAR_BASE.
+      # two plain HTML examples get a site-root default only in the Pages
+      # copies; the Vite ones are built with VITE_AVATAR_BASE.
       # Their package.json names the published rocketbox-threejs; --mode source
       # (their vite.config.js) builds them on this commit's src/lib/ instead.
       - name: Build the examples
@@ -195,6 +196,7 @@ jobs:
             mkdir -p "dist/examples/$name"
             cp -R "examples/$name/." "dist/examples/$name/"
           done
+          node scripts/stage-plain-examples.mjs dist
           for name in vite-library react-three-fiber react-avatar-table; do
             (
               cd "examples/$name"

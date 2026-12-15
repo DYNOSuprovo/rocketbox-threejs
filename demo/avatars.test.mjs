@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { animParams, faceWeights, filterAvatars, groupMorphs, lodNote, lodSummary, mergeAvatars, morphLabel, paramOff, resolveRequest, snippet, viewFor } from './avatars.js';
+import { animParams, faceWeights, filterAvatars, groupMorphs, loadingFraction, lodNote, lodSummary, mergeAvatars, morphLabel, paramOff, resolveRequest, snippet, viewFor } from './avatars.js';
 
 const catalog = [
   { id: 'Female_Adult_01', category: 'adults', gender: 'female', age: 'adult', profession: null },
@@ -189,4 +189,24 @@ test('lodSummary and lodNote describe each level from the report alone', () => {
     lodNote(oneMore, 'full'),
     'full is mid plus 1 face shape, with the same 1024 px textures and the same 8,732 triangles, not higher texture or mesh detail.',
   );
+});
+
+test('loadingFraction divides decoded bytes by the decoded size, not the compressed total', () => {
+  // The numbers from #174: GitHub Pages sent Female_Adult_01.mid.glb
+  // gzip-encoded, Content-Length 1,027,782 for a 1,284,072-byte file, and the
+  // bar read 100 % at 1,049,696 decoded bytes (82 % of the file).
+  const size = 1284072;
+  const compressed = { loaded: 1049696, total: 1027782, lengthComputable: true };
+  assert.ok(Math.abs(loadingFraction(compressed, size) - 1049696 / size) < 1e-12);
+  assert.ok(loadingFraction(compressed, size) < 0.82);
+  // No Content-Length: the report size still moves the bar.
+  assert.equal(loadingFraction({ loaded: size / 2, total: 0, lengthComputable: false }, size), 0.5);
+  // The fraction never passes 1, and never goes below 0.
+  assert.equal(loadingFraction({ loaded: size, total: 1027782, lengthComputable: true }, size), 1);
+  assert.equal(loadingFraction({ loaded: size * 2, total: 1027782, lengthComputable: true }, size), 1);
+  assert.equal(loadingFraction({ loaded: -1, total: 1027782, lengthComputable: true }, size), 0);
+  // A report without a size falls back to the event total; with neither, 0.
+  assert.equal(loadingFraction({ loaded: 25, total: 100, lengthComputable: true }, 0), 0.25);
+  assert.equal(loadingFraction({ loaded: 25, total: 100, lengthComputable: true }, undefined), 0.25);
+  assert.equal(loadingFraction({ loaded: 25, total: 0, lengthComputable: false }, 0), 0);
 });

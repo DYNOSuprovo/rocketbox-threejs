@@ -5,7 +5,7 @@ import { AvatarAnimator, clipSetUrl, clipSkeletonFor, loadAvatar, loadClipSet } 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { TALK_SEQUENCE, animParams, faceWeights, fmtCount, groupMorphs, lodNote, lodSummary, morphLabel, snippet } from './avatars.js';
+import { TALK_SEQUENCE, animParams, faceWeights, fmtCount, groupMorphs, loadingFraction, lodNote, lodSummary, morphLabel, snippet } from './avatars.js';
 
 const $ = (id) => document.getElementById(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -478,7 +478,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
           castShadow: true,
           receiveShadow: true,
           onProgress: (e) => {
-            if (token === loadToken) setLoading(e.loaded / (e.lengthComputable ? e.total : size));
+            if (token === loadToken) setLoading(loadingFraction(e, size));
           },
         },
       );

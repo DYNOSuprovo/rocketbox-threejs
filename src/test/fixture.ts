@@ -27,10 +27,24 @@ interface Accessor {
  *
  * With `clipExtras`, the file carries two clips as the animation build
  * writes them: `walk` and `wave`, each with its info in the glTF extras.
+ *
+ * With `meshoptCompressed`, the file declares `EXT_meshopt_compression`
+ * as required and marks the first buffer view as compressed, so a
+ * GLTFLoader without a meshopt decoder refuses it. The bytes are the
+ * plain fixture's; nothing ever decodes them.
  */
-export function buildFixtureGlb({ bip01AsArmature = false, clipExtras = false } = {}): ArrayBuffer {
+export function buildFixtureGlb({
+  bip01AsArmature = false,
+  clipExtras = false,
+  meshoptCompressed = false,
+} = {}): ArrayBuffer {
   const chunks: Uint8Array[] = [];
-  const bufferViews: { buffer: 0; byteOffset: number; byteLength: number }[] = [];
+  const bufferViews: {
+    buffer: 0;
+    byteOffset: number;
+    byteLength: number;
+    extensions?: Record<string, unknown>;
+  }[] = [];
   const accessors: Accessor[] = [];
   let offset = 0;
 
@@ -91,12 +105,31 @@ export function buildFixtureGlb({ bip01AsArmature = false, clipExtras = false } 
     channels: [{ sampler: 0, target: { node: 2, path: 'translation' } }],
   });
 
+  if (meshoptCompressed) {
+    const first = bufferViews[0];
+    if (first) {
+      first.extensions = {
+        EXT_meshopt_compression: {
+          buffer: 0,
+          byteOffset: 0,
+          byteLength: first.byteLength,
+          byteStride: 4,
+          count: 3,
+          mode: 'ATTRIBUTES',
+        },
+      };
+    }
+  }
+
   const s = Math.SQRT1_2;
   const names = bip01AsArmature
     ? ['Bip01', 'Bip01 Pelvis', 'Bip01 Spine', 'Bip01 Neck']
     : ['Armature', 'Bip01', 'Bip01 Pelvis', 'Bip01 Spine'];
   const json = {
     asset: { version: '2.0', generator: 'rocketbox-threejs test fixture' },
+    ...(meshoptCompressed
+      ? { extensionsUsed: ['EXT_meshopt_compression'], extensionsRequired: ['EXT_meshopt_compression'] }
+      : {}),
     scene: 0,
     scenes: [{ nodes: [0] }],
     nodes: [

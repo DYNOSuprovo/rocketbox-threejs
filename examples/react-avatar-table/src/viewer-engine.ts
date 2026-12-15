@@ -352,7 +352,14 @@ export class ViewerEngine {
     try {
       // loadAvatar in two steps, to read the file's own JSON for the stats.
       const gltf = await defaultAvatarLoader().loadAsync(avatarUrl({ id: row.id, lod, baseUrl: AVATAR_BASE }), (e) => {
-        if (token === this.token) this.onProgress(e.loaded / (e.lengthComputable ? e.total : size || e.loaded));
+        // Divide by the decoded size from the report, not e.total: on a host
+        // that gzip-encodes .glb files e.total is the compressed
+        // Content-Length while e.loaded counts decoded bytes, so the bar
+        // read 100 % early. e.total is only the fallback for no known size.
+        if (token === this.token) {
+          const total = size > 0 ? size : e.total;
+          this.onProgress(total > 0 ? Math.min(1, Math.max(0, e.loaded / total)) : 0);
+        }
       });
       json = gltf.parser.json as GltfJson;
       avatar = avatarFromGltf(gltf, { castShadow: true, receiveShadow: true });

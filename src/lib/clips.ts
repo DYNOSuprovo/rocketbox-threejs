@@ -11,7 +11,7 @@ import {
 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Avatar } from './avatar.js';
+import { Avatar, loadFailure } from './avatar.js';
 import { boneKey } from './names.js';
 import { joinAssetUrl } from './asset-url.js';
 
@@ -310,6 +310,18 @@ let sharedLoader: GLTFLoader | undefined;
 
 /** Loads a clip set: `loadClipSet(clipSetUrl('female', './animations/'))`. */
 export async function loadClipSet(url: string, options: LoadClipSetOptions = {}): Promise<ClipSet> {
+  if (!url) throw new Error('rocketbox-threejs: clip set URL must not be empty');
   const loader = options.loader ?? (sharedLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
-  return clipSetFromGltf(await loader.loadAsync(url));
+  let gltf: GLTF;
+  try {
+    gltf = await loader.loadAsync(url);
+  } catch (cause) {
+    throw loadFailure(url, cause);
+  }
+  if (!gltf.animations?.length) {
+    throw new Error(
+      `rocketbox-threejs: ${url} contains no clips, so it is not a clip set. Check the path: it may be an avatar file.`,
+    );
+  }
+  return clipSetFromGltf(gltf);
 }
