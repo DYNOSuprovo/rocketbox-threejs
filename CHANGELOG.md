@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
 
+### Fixed
+
+- `loadClipSet` names the URL and keeps the loader's error as `cause` when a load fails, as `loadAvatar` already did, and both pick their hint from the cause: a 404 or an HTML answer points at the path, a loader without the meshopt decoder is told to set one instead of being sent to check a path that was right. An empty URL is refused, as is the wrong kind of file (a clip set given to `loadAvatar`, an avatar given to `loadClipSet`) ([#167](https://github.com/ch-bas/rocketbox-threejs/issues/167)).
+
 ## [0.1.3] - 2026-12-13
 
 Fixes to the animator, the clips, the build pipeline, the demo and the examples, checks in CI for the npm package, the demo, the docs and a release, and more fixes from outside contributors. A few defaults and checks are stricter than in 0.1.2: read **Changed** before you update.
