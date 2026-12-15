@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The demo downloads a smaller gallery report without build diagnostics. The gallery and viewer still show the same stats, and the full report remains in the release assets ([#88](https://github.com/ch-bas/rocketbox-threejs/issues/88)).
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
 
 ### Fixed
