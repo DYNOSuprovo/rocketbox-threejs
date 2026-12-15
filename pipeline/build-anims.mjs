@@ -6,7 +6,11 @@
 //   node pipeline/build-anims.mjs [--jobs 4] [--force] [--only walk] [--pack-only]
 //
 // --pack-only skips Blender and packs the raw exports already in
-// out/animations/raw (after a change to the packing only).
+// out/animations/raw (after a change to the packing only). A raw export
+// counts as fresh only when its .json names the source clips.json asks for,
+// and Blender writes to <clip>.new.glb/.new.json, renamed into place only
+// on success (as in build.mjs): a changed source or a conversion cut short
+// is converted again, never packed as it stands.
 //
 // Needs the FBX files (node pipeline/download-anims.mjs) and the two reference
 // avatars' FBX (Female_Adult_01, Male_Adult_01; node pipeline/download.mjs
@@ -17,7 +21,7 @@
 //   out/animations/raw/<skeleton>/<clip>.glb|json   Blender's export and facts
 //   out/animations/rocketbox-anims-female.glb       every female clip, no mesh
 //   out/animations/rocketbox-anims-male.glb         every male clip
-//   out/animations/index.json                       clip list, sizes, speeds
+//   out/animations/index.json                       clip list, sizes, speeds, licence
 //
 // What the packing does to each clip:
 //   - keeps a rotation track for every body bone (sampled, one key per frame
@@ -38,17 +42,18 @@
 // extras (`rocketbox`), next to the reference rig's rest pelvis height.
 
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { findBlender, probeBlender } from './blender.mjs';
+import { COPYRIGHT, LICENSE } from './copyright.mjs';
 import { animationFiles } from './download-anims.mjs';
 import { closeRotationLoop, closeVectorLoop, rotationSeamDeg, vectorSeam } from './loop-seam.mjs';
-import { checkId, inside } from './paths.mjs';
+import { checkId, inside, isMain } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'out', 'animations');
@@ -91,10 +96,9 @@ const children = new Set();
 
 function killChildren() {
   for (const child of children) child.kill('SIGTERM');
-  children.clear();
 }
 
-function run(cmd, args) {
+function run(cmd, args, label) {
   return new Promise((ok, fail) => {
     const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     children.add(child);
@@ -103,33 +107,46 @@ function run(cmd, args) {
     child.stderr.on('data', (d) => (log += d));
     child.on('error', (err) => {
       children.delete(child);
-      fail(err);
+      fail(new Error(`${label}: could not start Blender: ${err.message}`));
     });
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
       children.delete(child);
       // Blender exits 0 after a Python error: the traceback is the tell.
-      if (code !== 0 || /Traceback \(most recent call last\)/.test(log)) fail(new Error(log.slice(-3000)));
+      // A signal (killed mid-write) leaves no log at all, so the clip and
+      // how Blender ended are named either way.
+      const tail = log.trim() ? `:\n${log.slice(-3000)}` : ' with no output';
+      if (code !== 0) fail(new Error(`${label}: Blender exited with ${signal ?? code}${tail}`));
+      else if (/Traceback \(most recent call last\)/.test(log)) fail(new Error(`${label}: Blender reported an error${tail}`));
       else ok(log);
     });
   });
 }
 
-/** Runs `fn` over `items`, `limit` at a time; after the first failure no new item starts. */
-async function mapLimit(items, limit, fn) {
+/**
+ * Runs `fn` over `items`, `limit` at a time; after the first failure no new
+ * item starts, `onFailure` runs (to stop the work still running), and the
+ * workers still running are waited for, so their cleanup happens before the
+ * first failure is thrown.
+ */
+async function mapLimit(items, limit, fn, onFailure) {
   let next = 0;
-  let failed = false;
+  let firstError = null;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (!failed && next < items.length) {
+    while (!firstError && next < items.length) {
       const i = next++;
       try {
         await fn(items[i], i);
       } catch (err) {
-        failed = true;
+        if (!firstError) {
+          firstError = err;
+          onFailure?.();
+        }
         throw err;
       }
     }
   });
-  await Promise.all(workers);
+  await Promise.allSettled(workers);
+  if (firstError) throw firstError;
 }
 
 const newer = (a, b) => statSync(a).mtimeMs >= statSync(b).mtimeMs;
@@ -139,33 +156,100 @@ function rawBase(file) {
   return inside(OUT, 'raw', checkId(file.skeleton, 'skeleton'), checkId(file.clip.name, 'clip name'));
 }
 
+/** The FBX file name a clip's report must name: convert-anim.py writes it as `source`. */
+const expectedSource = (file) => basename(file.local);
+
+/** The `source` a raw export's .json names, or null when it cannot be read. */
+function reportSource(json) {
+  try {
+    return JSON.parse(readFileSync(json, 'utf8')).source ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A run killed between the two renames of a finished conversion leaves
+ * <clip>.new.json alone beside the new <clip>.glb: the report follows it,
+ * so the pair is one conversion again (as in build.mjs). Any other
+ * temporary export is unfinished and is removed before converting.
+ */
+function finishInterruptedExport(base) {
+  const newJson = `${base}.new.json`;
+  if (existsSync(newJson) && !existsSync(`${base}.new.glb`) && existsSync(`${base}.glb`)) {
+    renameSync(newJson, `${base}.json`);
+  }
+}
+
+function discardTemps(base) {
+  // The .new.json first: a kill between the two then leaves a lone .new.glb,
+  // never a lone .new.json for finishInterruptedExport to move beside the
+  // old .glb.
+  for (const f of [`${base}.new.json`, `${base}.new.glb`]) rmSync(f, { force: true });
+}
+
 async function convertAll(files, args) {
   const blender = findBlender();
   await probeBlender(blender);
   let done = 0;
   try {
+    // On the first failure the other Blenders are stopped and waited for
+    // (mapLimit), so each removes its own temporary export before exiting.
     await mapLimit(files, args.jobs, async (file) => {
       const base = rawBase(file);
       const glb = `${base}.glb`;
       const json = `${base}.json`;
+      const label = `${file.skeleton} ${file.clip.name}`;
       if (!existsSync(file.local)) throw new Error(`missing ${file.local}: node pipeline/download-anims.mjs`);
       const rig = rigFbx(file.skeleton);
+      finishInterruptedExport(base);
+      // The export is named after the clip, not its source, and a changed
+      // source was usually downloaded long ago: timestamps alone would call
+      // the old motion fresh, so the report must name the asked-for source.
       const fresh =
         !args.force &&
         existsSync(glb) &&
         existsSync(json) &&
+        reportSource(json) === expectedSource(file) &&
         newer(glb, file.local) &&
         newer(glb, SCRIPT) &&
         newer(glb, rig);
       if (!fresh) {
         mkdirSync(dirname(glb), { recursive: true });
+        discardTemps(base);
+        const newGlb = `${base}.new.glb`;
+        const newJson = `${base}.new.json`;
         const t0 = Date.now();
-        await run(blender, ['-b', '--factory-startup', '-P', SCRIPT, '--', '--input', file.local,
-          '--rig', rig, '--name', file.clip.name, '--output', glb, '--report', json]);
-        console.log(`  ${file.skeleton} ${file.clip.name}: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+        try {
+          await run(blender, ['-b', '--factory-startup', '-P', SCRIPT, '--', '--input', file.local,
+            '--rig', rig, '--name', file.clip.name, '--output', newGlb, '--report', newJson], label);
+          if (!existsSync(newGlb) || !existsSync(newJson)) {
+            throw new Error(`${label}: Blender exited without writing ${!existsSync(newGlb) ? newGlb : newJson}`);
+          }
+          const source = reportSource(newJson);
+          if (source !== expectedSource(file)) {
+            throw new Error(`${label}: Blender's report names ${JSON.stringify(source)}, expected ${expectedSource(file)}`);
+          }
+        } catch (err) {
+          // A cut-short export never replaces the earlier pair, and no
+          // temporary file is left for a later run to mistake for one.
+          discardTemps(base);
+          throw err;
+        }
+        // The .glb first: a run killed between the two renames leaves
+        // <clip>.new.json alone, which finishInterruptedExport moves into
+        // place on the next run.
+        try {
+          renameSync(newGlb, glb);
+        } catch (err) {
+          discardTemps(base);
+          throw err;
+        }
+        renameSync(newJson, json);
+        console.log(`  ${label}: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
       }
       done++;
-    });
+    }, killChildren);
   } catch (err) {
     killChildren();
     throw err;
@@ -278,8 +362,9 @@ function addClip(doc, buffer, nodes, raw, meta) {
   return kept;
 }
 
-function emptyDoc(rawFirst) {
+export function emptyDoc(rawFirst) {
   const doc = new Document();
+  doc.getRoot().getAsset().copyright = COPYRIGHT;
   const buffer = doc.createBuffer();
   const { scene, byName } = copyRig(rawFirst, doc);
   return { doc, buffer, scene, nodes: byName };
@@ -403,8 +488,18 @@ async function main() {
 
   const t0 = Date.now();
   if (args.packOnly) {
+    for (const f of files) finishInterruptedExport(rawBase(f));
     const missing = files.filter((f) => !existsSync(`${rawBase(f)}.glb`) || !existsSync(`${rawBase(f)}.json`));
     if (missing.length) throw new Error(`--pack-only: no raw export for ${missing.map((f) => `${f.skeleton} ${f.clip.name}`).join(', ')}`);
+    // Packing as they are must not pack the old motion under a clip whose
+    // source changed in clips.json since the export was converted.
+    const wrong = files.filter((f) => reportSource(`${rawBase(f)}.json`) !== expectedSource(f));
+    if (wrong.length) {
+      const named = wrong.map(
+        (f) => `${f.skeleton} ${f.clip.name} (report names ${JSON.stringify(reportSource(`${rawBase(f)}.json`))}, clips.json asks for ${expectedSource(f)})`,
+      );
+      throw new Error(`--pack-only: raw export is from another source: ${named.join(', ')}; rerun without --pack-only to convert it again`);
+    }
     console.log('--pack-only: packing the raw exports as they are');
   } else {
     console.log(`converting ${files.length} clips with up to ${args.jobs} Blender processes`);
@@ -428,6 +523,8 @@ async function main() {
   const sourceBytes = files.reduce((n, f) => n + f.size, 0);
   const index = {
     note: 'Rocketbox animation clips converted for the rocketbox-threejs avatars; see docs/phase3.md',
+    copyright: COPYRIGHT,
+    license: LICENSE,
     fps: shortlist.fps,
     sourceBytes,
     skeletons: Object.fromEntries(
@@ -475,7 +572,7 @@ async function main() {
   console.log(`wrote ${join(OUT, 'index.json')}`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   main().catch((err) => {
     console.error(err);
     process.exit(1);

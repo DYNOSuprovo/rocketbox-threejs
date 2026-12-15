@@ -9,8 +9,9 @@
 // 2. `npm pack`, then publint and @arethetypeswrong/cli on the tarball.
 // 3. The tarball is installed into an empty project, with `three` (a peer
 //    dependency) beside it. There `import { loadAvatar } from 'rocketbox-threejs'`
-//    must run in Node, bundle with esbuild, and typecheck under the
-//    `nodenext` and the `bundler` module resolution.
+//    and `require('rocketbox-threejs')` must run in Node, the import must
+//    bundle with esbuild, and the types must check under the `nodenext` and
+//    the `bundler` module resolution.
 //
 // The tools (publint, attw, esbuild, TypeScript) and the project's three and
 // @types/three come from scripts/package-check/: a package.json with exact
@@ -93,6 +94,15 @@ export function consumerFiles() {
   return {
     'run.mjs': [
       "import { loadAvatar } from 'rocketbox-threejs';",
+      "if (typeof loadAvatar !== 'function') throw new Error('loadAvatar is ' + typeof loadAvatar);",
+      "console.log('loadAvatar is a function');",
+      '',
+    ].join('\n'),
+    // The package is ESM only, but its exports map resolves through
+    // `default`, so Node versions that can require() an ES module (and
+    // resolvers that set no `import` condition) find the entry too.
+    'require.cjs': [
+      "const { loadAvatar } = require('rocketbox-threejs');",
       "if (typeof loadAvatar !== 'function') throw new Error('loadAvatar is ' + typeof loadAvatar);",
       "console.log('loadAvatar is a function');",
       '',
@@ -185,6 +195,10 @@ function main(argv) {
 
     step('Node ESM: import and run');
     run(process.execPath, ['run.mjs'], project);
+
+    // Relies on the Node from `engines` (>= 22.12), which can require() an ES module.
+    step('Node CommonJS: require and run');
+    run(process.execPath, ['require.cjs'], project);
 
     step('Bundler: esbuild');
     run(tool('esbuild'), ['run.mjs', '--bundle', '--format=esm', '--external:three', '--outfile=bundle.mjs', '--log-level=warning'], project);

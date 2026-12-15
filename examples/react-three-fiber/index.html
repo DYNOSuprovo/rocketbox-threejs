@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Rocketbox avatars in React Three Fiber: load once, clone per instance, face shapes driven by React state." />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
     <title>Rocketbox avatars: React Three Fiber</title>
     <style>
       html,
@@ -22,7 +24,21 @@
         padding: 10px 12px;
         background: rgb(0 0 0 / 0.55);
         border-radius: 8px;
+        max-width: min(420px, calc(100vw - 48px));
       }
+      .panel .error {
+        margin: 8px 0 0;
+        color: #ffb4a2;
+        overflow-wrap: anywhere;
+      }
+      .panel .error code {
+        white-space: nowrap;
+        /* Small enough that the whole ?base= hint fits a phone panel. */
+        font-size: min(0.92em, 2.9vw);
+      }
+      .panel h1 { margin: 0 0 6px; font-size: 15px; }
+      .panel .back { margin: 8px 0 0; font-size: 12px; }
+      .panel a { color: #f3b04a; }
       .panel label {
         display: block;
         margin-top: 6px;

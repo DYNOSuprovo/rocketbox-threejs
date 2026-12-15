@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="A Rocketbox avatar in one plain HTML file: three.js from a CDN, face shapes on sliders, no build step." />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
     <title>Rocketbox avatar: plain HTML</title>
     <style>
       html,
@@ -24,6 +26,9 @@
         background: rgb(0 0 0 / 0.55);
         border-radius: 8px;
       }
+      #panel h1 { margin: 0 0 6px; font-size: 15px; }
+      #panel .back { margin: 8px 0 0; font-size: 12px; }
+      #panel a { color: #f3b04a; }
       #panel label {
         display: block;
         margin-top: 6px;
@@ -40,11 +45,13 @@
     </script>
   </head>
   <body>
-    <div id="panel">
+    <main id="panel">
+      <h1>Rocketbox avatar: plain HTML</h1>
       <div id="status">Loading…</div>
       <label>Jaw open <input id="jaw" type="range" min="0" max="1" step="0.01" value="0.3" /></label>
       <label>Smile <input id="smile" type="range" min="0" max="1" step="0.01" value="0.8" /></label>
-    </div>
+      <p class="back"><a href="https://ch-bas.github.io/rocketbox-threejs/">rocketbox-threejs demo</a> · <a href="https://github.com/ch-bas/rocketbox-threejs/tree/main/examples/plain-html">Source</a></p>
+    </main>
     <script type="module">
       import * as THREE from 'three';
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -131,6 +138,9 @@
 
       // A blink every few seconds, so something moves on its own.
       renderer.setAnimationLoop((time) => {
+        // The display density can change without a resize event.
+        const pixelRatio = Math.min(devicePixelRatio, 2);
+        if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
         const phase = (time / 1000) % 4;
         const blink = phase < 0.15 ? Math.sin((phase / 0.15) * Math.PI) : 0;
         setMorph('AK_09_EyeBlinkLeft', blink);

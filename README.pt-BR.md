@@ -7,10 +7,10 @@ Os avatares do Microsoft Rocketbox, convertidos para glTF otimizado para three.j
 [![CI](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml/badge.svg)](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/rocketbox-threejs.svg)](https://www.npmjs.com/package/rocketbox-threejs)
 
 <p align="center">
-  <img src="docs/images/hero.webp" alt="Onze avatares do Rocketbox no mesmo chão, em poses dos clipes compartilhados: ao telefone, caminhando, acenando, conversando e bebendo" width="100%">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/images/hero.webp" alt="Onze avatares do Rocketbox no mesmo chão, em poses dos clipes compartilhados: ao telefone, caminhando, acenando, conversando e bebendo" width="100%"></a>
 </p>
 
-O [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) é uma biblioteca de 115 avatares humanos com rig, blendshapes faciais e licença MIT, criada para pesquisa e VR. As fontes são arquivos FBX e texturas TGA sem compressão, cerca de 10 GB no total. Este projeto os transforma em arquivos `.glb` pequenos que o three.js carrega diretamente e adiciona um loader enxuto para formas faciais, animação e níveis de detalhe.
+O [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) é uma biblioteca de 115 avatares humanos com rig, blendshapes faciais e licença MIT, criada para pesquisa e VR. As fontes são arquivos FBX e texturas TGA sem compressão, cerca de 10 GB no total. Este projeto os transforma em arquivos `.glb` pequenos que o three.js carrega diretamente e adiciona um loader enxuto para formas faciais, animação e níveis de detalhe. [Demo ao vivo](https://ch-bas.github.io/rocketbox-threejs/).
 
 > **Status:** as fases 1, 2 e 3 estão concluídas. Os 115 avatares são
 > convertidos sem nenhuma falha, em quatro níveis:
@@ -30,8 +30,8 @@ O [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) é uma
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/demo/gallery-desktop.jpg" alt="A galeria da demo: cards de avatares com busca e filtros de idade, gênero e profissão" width="100%"></td>
-    <td width="50%"><img src="docs/demo/viewer-desktop.jpg" alt="O visualizador da demo: Business_Female_01 acenando, com o seletor de nível, o seletor de animações e as estatísticas do arquivo" width="100%"></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-desktop.jpg" alt="A galeria da demo: cards de avatares com busca e filtros de idade, gênero e profissão" width="100%"></a></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-desktop.jpg" alt="O visualizador da demo: Business_Female_01 acenando, com o seletor de nível, o seletor de animações e as estatísticas do arquivo" width="100%"></a></td>
   </tr>
   <tr>
     <td align="center"><sub>Galeria: busque e filtre os 115 avatares</sub></td>
@@ -40,9 +40,9 @@ O [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) é uma
 </table>
 
 <p align="center">
-  <img src="docs/demo/gallery-phone.jpg" alt="A galeria em um celular" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone.jpg" alt="O visualizador em um celular" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone-controls.jpg" alt="O seletor de animações em um celular" width="180">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-phone.jpg" alt="A galeria em um celular" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone.jpg" alt="O visualizador em um celular" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone-controls.jpg" alt="O seletor de animações em um celular" width="180"></a>
   <br><sub>Em um celular</sub>
 </p>
 
@@ -157,7 +157,7 @@ O `index.json` lista cada clipe com sua categoria, flag de loop, root motion, du
 
 Exemplos executáveis para você copiar estão em [`examples/`](examples/): um único arquivo HTML sem etapa de build, o loader com Vite (uma multidão com dois níveis de detalhe), React Three Fiber, face tracking com MediaPipe e uma tabela de avatares feita com FrontFamily ao lado de um visualizador three.js ([`examples/react-avatar-table/`](examples/react-avatar-table/)). Você também pode [testá-los ao vivo no site de demonstração](https://ch-bas.github.io/rocketbox-threejs/#examples).
 
-Instale o loader pelo npm; o three.js é uma peer dependency:
+Instale o loader pelo npm; o three.js é uma peer dependency. O pacote é somente ESM (não há build CommonJS): carregue-o com `import`, ou com `require()` no Node 22.12+ e 20.19+; em versões mais antigas use `await import('rocketbox-threejs')`:
 
 ```bash
 npm install rocketbox-threejs three
@@ -188,7 +188,7 @@ const avatar = await loadAvatar({ id: 'Female_Adult_01', lod: 'mid', baseUrl: '/
 scene.add(avatar.scene);
 ```
 
-`lod` pode ser `'high'`, `'mid'` (o padrão), `'low'` ou `'full'`. `loadAvatar` também aceita uma URL simples (`'/avatars/Female_Adult_01.full.glb'`) e, opcionalmente, um `GLTFLoader` seu, que precisa estar com o decoder meshopt configurado.
+`lod` pode ser `'high'`, `'mid'` (o padrão), `'low'` ou `'full'`. Use um `id` não vazio. Uma query em `baseUrl` permanece no final da URL do arquivo. `loadAvatar` também aceita uma URL simples (`'/avatars/Female_Adult_01.full.glb'`) e, opcionalmente, um `GLTFLoader` seu, que precisa estar com o decoder meshopt configurado.
 
 ### Definir uma forma facial
 
@@ -208,7 +208,7 @@ avatar.resetMorphs();
 Sirva os arquivos de clipes a partir do seu app, por exemplo em `/animations/`, e carregue o conjunto adequado ao avatar. `clipFor` retorna um clipe ajustado ao corpo daquele avatar; `AvatarAnimator` o reproduz com crossfades.
 
 ```ts
-import { Timer } from 'three';
+import { Timer } from 'three'; // r179 ou posterior, veja abaixo
 import { AvatarAnimator, clipInfo, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // O conjunto de clipes feito no esqueleto deste avatar. As crianças não
@@ -243,7 +243,7 @@ if (walk) {
 
 `direction` é um `Vector3` unitário no plano do chão; os avatares ficam voltados para +Z. `clipSkeletonFor` retorna `'female'`, `'male'` ou `null`. Quatro mulheres foram construídas sobre o esqueleto masculino, e a função encontra o conjunto certo para elas. Os arquivos de clipes precisam do decoder meshopt: `loadClipSet` cria um `GLTFLoader` com ele ou aceita o seu como `{ loader }`.
 
-`AvatarAnimator` também reproduz qualquer outro `AnimationClip` cujas trilhas usem os nomes de ossos do Biped (`Bip01 Pelvis` ou `Bip01_Pelvis`, …). `Timer` substitui o `Clock`, que o three.js r187 marca como obsoleto (ele emite um aviso).
+`AvatarAnimator` também reproduz qualquer outro `AnimationClip` cujas trilhas usem os nomes de ossos do Biped (`Bip01 Pelvis` ou `Bip01_Pelvis`, …). `Timer` substitui o `Clock`, que o three.js r183 marca como obsoleto (ele emite um aviso). O `Timer` faz parte do `three` desde o r179: do r160 ao r178, importe-o de `three/addons/misc/Timer.js`, e antes do r174 remova também `timer.connect(document)`, que essa versão faz sozinha.
 
 O animador também mantém a esfera envolvente de cada malha em torno do corpo enquanto um clipe o move, de modo que um avatar que se afasta de onde começou continua sendo desenhado e selecionável ali; `bounds: false` desativa isso ([como](docs/api.md#bounds-and-culling)).
 
@@ -338,7 +338,7 @@ O build tem duas etapas:
 1. `pipeline/convert.py` (Blender): de FBX para glTF. Reconstrói os materiais a partir das texturas no disco, aplica a escala e a rotação da armature para que a pose de repouso fique em metros sobre o chão, limita os pesos de skin a 4 por vértice e exporta as shape keys como morph targets.
 2. `pipeline/build.mjs` (glTF-Transform, meshoptimizer, sharp): para cada nível, move o corpo para uma malha sem morph targets, mantém as formas faciais escolhidas, simplifica a malha `low`, redimensiona as texturas e as codifica em WebP, depois quantiza e comprime a geometria com meshopt.
 
-O build processa vários avatares ao mesmo tempo; um que falhe faz a execução sair com código 1, sem interromper os outros. Um build nunca apaga uma saída que não consegue substituir: um avatar cujas fontes estão faltando é pulado, e um cuja reconstrução falha mantém seus arquivos anteriores. O relatório lista os avatares sem saída em `failed` e os avatares cujos arquivos são de um build anterior em `stale`; `npm run package` recusa ambos. A biblioteca inteira leva cerca de 4 minutos com `--jobs 4` em um Apple M3 Pro. Opções:
+O build processa vários avatares ao mesmo tempo; um que falhe faz a execução sair com código 1, sem interromper os outros. Um build nunca apaga uma saída que não consegue substituir: um avatar cujas fontes estão faltando é pulado, e um cuja reconstrução falha mantém seus arquivos anteriores. O relatório lista os avatares sem saída em `failed` e os avatares cujos arquivos são de um build anterior em `stale`; `npm run package` recusa ambos, assim como qualquer `.glb` de avatar sem o aviso da Rocketbox em `asset.copyright`. A biblioteca inteira leva cerca de 4 minutos com `--jobs 4` em um Apple M3 Pro. Opções:
 
 ```bash
 npm run build -- --only Male_Adult_01          # um avatar, qualquer um dos 115
@@ -358,9 +358,9 @@ out/raw/                  a exportação do Blender, o que o convert.py encontro
 out/report.json           tamanhos, triângulos, ossos, formas faciais, texturas, falhas
 ```
 
-As miniaturas da release são posadas: `node scripts/readme-images.mjs thumbs` renderiza cada avatar sem janela no clipe `idle_breathe` (Playwright e uma GPU, cerca de 20 s para os 115) em `out/thumbs-posed/<Name>.webp`, em 256 x 144 como as prévias que substituem. O `npm run package` as empacota quando existem e recusa se faltar um avatar; a demo também as mostra.
+As miniaturas da release são posadas: `node scripts/readme-images.mjs thumbs` renderiza cada avatar sem janela no clipe `idle_breathe` (Playwright e uma GPU, cerca de 20 s para os 115) em `out/thumbs-posed/<Name>.webp`, em 256 x 144 como as prévias que substituem. A demo as mostra quando existem.
 
-Em seguida, `npm run package` (`pipeline/package.mjs`) gera `out/release/`: um zip por nível, o zip de miniaturas, o zip de animações e o `index.json` (veja [Download](#download)). Ele se recusa a empacotar um conjunto incompleto: um relatório com falhas, um número de avatares diferente do de `pipeline/avatars.json`, avatares gerados com conjuntos de `--morphs` diferentes, ou arquivos de clipes ausentes ou que não batem com `out/animations/index.json` (veja as etapas de animação abaixo). `--allow-partial` empacota mesmo assim.
+Em seguida, `npm run package` (`pipeline/package.mjs`) gera `out/release/` (ou `--out <dir>`): um zip por nível, o zip de miniaturas, o zip de animações e o `index.json` (veja [Download](#download)). Ele se recusa a empacotar um conjunto incompleto: um relatório com falhas, um número de avatares diferente do de `pipeline/avatars.json`, avatares gerados com conjuntos de `--morphs` diferentes, arquivos de clipes ausentes ou que não batem com `out/animations/index.json` (veja as etapas de animação abaixo), um `.glb` sem o aviso da Rocketbox em `asset.copyright`, ou um `out/thumbs-posed/` em que falta um avatar ou que contém uma miniatura posada mais antiga que o arquivo `mid` do seu avatar ou que o seu conjunto de clipes (`out/animations/rocketbox-anims-<skeleton>.glb`); a mensagem informa qual arquivo de entrada é mais recente que a miniatura e o comando que renderiza as miniaturas de novo. Sem `out/thumbs-posed/`, ele empacota as prévias do upstream e mostra um aviso. `--allow-partial` empacota mesmo assim, exceto quando falta esse aviso em um `.glb` de avatar. A pasta de destino só é esvaziada antes quando é uma release anterior: `out/`, a raiz do repositório, uma pasta acima de qualquer uma das duas e uma pasta não vazia com qualquer coisa que o empacotador não grava (inclusive arquivos zip já extraídos) são recusadas e ficam intactas, enquanto `.DS_Store`, `Thumbs.db` e `desktop.ini` são deixados como estão.
 
 Um avatar manualmente no Blender, para as opções que só o `convert.py` tem (`--alpha clip` para cabelo com alpha clip, `--no-roughness` para uma rugosidade uniforme); depois otimize-o com `--skip-blender`:
 
@@ -380,7 +380,7 @@ node pipeline/download-anims.mjs   # os 50 clipes FBX (133.8 MB) em cache/Animat
 node pipeline/build-anims.mjs      # Blender, depois empacotamento: out/animations/
 ```
 
-`download-anims.mjs` confere o tamanho de cada arquivo e pula os que já existem, então pode ser interrompido e executado de novo. `build-anims.mjs` roda 4 processos do Blender ao mesmo tempo (`--jobs <n>`) e pula os clipes cuja saída é mais nova que a fonte; `--force` converte todos de novo e `--only <clip>` converte apenas um. Ele grava os dois arquivos de clipes e o `index.json` em `out/animations/`. `npm run package` os adiciona à release como `rocketbox-threejs-animations.zip` e se recusa a empacotar quando um arquivo de clipe está ausente ou não bate com o `index.json`.
+`download-anims.mjs` confere o tamanho de cada arquivo e pula os que já existem, então pode ser interrompido e executado de novo. `build-anims.mjs` roda 4 processos do Blender ao mesmo tempo (`--jobs <n>`) e pula os clipes cuja exportação bruta é mais nova que a fonte e cujo relatório cita a fonte pedida em `clips.json`, então mudar o `source` de um clipe faz com que ele seja convertido de novo (e `--pack-only`, que empacota sem o Blender, recusa uma exportação de outra fonte); `--force` converte todos de novo e `--only <clip>` converte apenas um. Ele grava os dois arquivos de clipes e o `index.json` em `out/animations/`. `npm run package` os adiciona à release como `rocketbox-threejs-animations.zip` e se recusa a empacotar quando um arquivo de clipe está ausente, não bate com o `index.json` ou não tem o aviso da Rocketbox em `asset.copyright`.
 
 A página de demo permite navegar pelo que o build gerou:
 

@@ -1,6 +1,6 @@
 {
   "name": "rocketbox-threejs",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Load the Microsoft Rocketbox avatars in three.js: skeleton, face shapes, shared animations and detail levels",
   "keywords": [
     "threejs",
@@ -10,7 +10,15 @@
     "rocketbox",
     "humanoid",
     "arkit",
-    "blendshapes"
+    "blendshapes",
+    "three.js",
+    "avatar",
+    "glb",
+    "morph-targets",
+    "animation",
+    "lip-sync",
+    "visemes",
+    "react-three-fiber"
   ],
   "homepage": "https://ch-bas.github.io/rocketbox-threejs/",
   "bugs": {
@@ -30,7 +38,7 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "default": "./dist/index.js"
     },
     "./package.json": "./package.json"
   },

@@ -1,0 +1,58 @@
+cff-version: 1.2.0
+message: "If you use the avatars in research, please cite the Rocketbox paper."
+title: rocketbox-threejs
+type: software
+abstract: "The Microsoft Rocketbox avatars (115 rigged humans, MIT) as optimised glTF for three.js, with a small loader"
+authors:
+  - given-names: bassem
+    family-names: chagra
+repository-code: "https://github.com/ch-bas/rocketbox-threejs"
+url: "https://ch-bas.github.io/rocketbox-threejs/"
+license: MIT
+keywords:
+  - three.js
+  - avatar
+  - gltf
+  - rocketbox
+preferred-citation:
+  type: article
+  authors:
+    - given-names: Mar
+      family-names: Gonzalez-Franco
+    - given-names: Eyal
+      family-names: Ofek
+    - given-names: Ye
+      family-names: Pan
+    - given-names: Angus
+      family-names: Antley
+    - given-names: Anthony
+      family-names: Steed
+    - given-names: Bernhard
+      family-names: Spanlang
+    - given-names: Antonella
+      family-names: Maselli
+    - given-names: Domna
+      family-names: Banakou
+    - given-names: Nuria
+      family-names: Pelechano
+    - given-names: Sergio
+      family-names: Orts-Escolano
+    - given-names: Veronica
+      family-names: Orvalho
+    - given-names: Laura
+      family-names: Trutoiu
+    - given-names: Markus
+      family-names: Wojcik
+    - given-names: Maria V.
+      family-names: Sanchez-Vives
+    - given-names: Jeremy
+      family-names: Bailenson
+    - given-names: Mel
+      family-names: Slater
+    - given-names: Jaron
+      family-names: Lanier
+  title: "The Rocketbox Library and the Utility of Freely Available Rigged Avatars"
+  journal: "Frontiers in Virtual Reality"
+  volume: 1
+  year: 2020
+  doi: "10.3389/frvir.2020.561558"

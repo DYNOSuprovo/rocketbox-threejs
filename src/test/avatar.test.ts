@@ -36,12 +36,64 @@ describe('boneKey', () => {
 
 describe('loadAvatar', () => {
   it('names the file and preserves the parse error when the host returns HTML', async () => {
-    const cause = new SyntaxError("Unexpected token '<'");
+    const cause = new SyntaxError('Unexpected token \'<\', "<!doctype "... is not valid JSON');
     const loader = { loadAsync: vi.fn().mockRejectedValue(cause) } as unknown as GLTFLoader;
     await expect(loadAvatar('/missing.glb', { loader })).rejects.toMatchObject({
-      message: expect.stringMatching(/\/missing\.glb.*not a glTF/),
+      message: expect.stringMatching(/\/missing\.glb.*Check the path.*HTML, not a glTF/),
       cause,
     });
+  });
+
+  it('names the file and points at the path on a 404', async () => {
+    const cause = new Error('fetch for "http://x.test/missing.glb" responded with 404: Not Found');
+    const loader = { loadAsync: vi.fn().mockRejectedValue(cause) } as unknown as GLTFLoader;
+    await expect(loadAvatar('http://x.test/missing.glb', { loader })).rejects.toMatchObject({
+      message: expect.stringMatching(
+        /http:\/\/x\.test\/missing\.glb.*Check the path: the server answered with an error/,
+      ),
+      cause,
+    });
+  });
+
+  it('blames the loader, not the path, when it has no meshopt decoder', async () => {
+    const cause = new Error('THREE.GLTFLoader: setMeshoptDecoder must be called before loading compressed files');
+    const loader = { loadAsync: vi.fn().mockRejectedValue(cause) } as unknown as GLTFLoader;
+    const error = await loadAvatar('/avatars/Female_Adult_01.low.glb', { loader }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ cause });
+    expect((error as Error).message).toContain('/avatars/Female_Adult_01.low.glb');
+    expect((error as Error).message).toMatch(/no meshopt decoder.*setMeshoptDecoder/);
+    expect((error as Error).message).not.toMatch(/Check the path/);
+  });
+
+  it('blames the loader when a real GLTFLoader without a decoder meets a compressed file', async () => {
+    const { GLTFLoader: Loader } = await import('three/addons/loaders/GLTFLoader.js');
+    const real = new Loader(); // no meshopt decoder set
+    const glb = buildFixtureGlb({ meshoptCompressed: true });
+    const loader = { loadAsync: vi.fn(() => real.parseAsync(glb, '')) } as unknown as GLTFLoader;
+    const error = await loadAvatar('/avatars/Female_Adult_01.low.glb', { loader }).catch((e: unknown) => e);
+    expect((error as Error).message).toContain('/avatars/Female_Adult_01.low.glb');
+    expect((error as Error).message).toMatch(/no meshopt decoder.*setMeshoptDecoder/);
+    expect((error as Error).message).not.toMatch(/Check the path/);
+    expect(((error as Error).cause as Error).message).toMatch(/setMeshoptDecoder/);
+  });
+
+  it('refuses an empty URL and a file with no meshes', async () => {
+    const loadAsync = vi.fn().mockResolvedValue({ scene: new Scene(), animations: [] });
+    const loader = { loadAsync } as unknown as GLTFLoader;
+    await expect(loadAvatar('', { loader })).rejects.toThrow(/URL must not be empty/);
+    expect(loadAsync).not.toHaveBeenCalled();
+    await expect(loadAvatar('/animations/rocketbox-anims-female.glb', { loader })).rejects.toThrow(
+      /rocketbox-anims-female\.glb contains no meshes/,
+    );
+  });
+
+  it('refuses a valid glTF with no scene as containing no meshes', async () => {
+    const loader = {
+      loadAsync: vi.fn().mockResolvedValue({ animations: [] }),
+    } as unknown as GLTFLoader;
+    await expect(loadAvatar('/animations/clips-only.glb', { loader })).rejects.toThrow(
+      /clips-only\.glb contains no meshes/,
+    );
   });
 
   it('resolves an id to a URL and passes it to the loader', async () => {
@@ -199,11 +251,36 @@ describe('Avatar', () => {
     avatar.skinnedMeshes[0]?.geometry.addEventListener('dispose', () => freed.push('geometry'));
     const second = avatarFromGltf({ scene: avatar.scene });
     const copy = second.clone();
+    const parent = new Scene();
+    parent.add(avatar.scene);
+    const skeletonDispose = vi.spyOn(avatar.skeleton as NonNullable<typeof avatar.skeleton>, 'dispose');
     avatar.dispose();
+    // the second handle still uses this scene: it stays attached, skeletons intact
+    expect(second.disposed).toBe(false);
+    expect(avatar.scene.parent).toBe(parent);
+    expect(skeletonDispose).not.toHaveBeenCalled();
     second.dispose();
+    expect(avatar.scene.parent).toBeNull();
+    expect(skeletonDispose).toHaveBeenCalledOnce();
     expect(freed).toEqual([]); // the clone still renders them
     copy.dispose();
     expect(freed).toEqual(['geometry']);
+  });
+
+  it('two handles on one scene: disposing the second first keeps the scene too', async () => {
+    const avatar = await loadFixture();
+    const second = avatarFromGltf({ scene: avatar.scene });
+    const parent = new Scene();
+    parent.add(avatar.scene);
+    const skeletonDispose = vi.spyOn(avatar.skeleton as NonNullable<typeof avatar.skeleton>, 'dispose');
+    second.dispose();
+    second.dispose(); // repeated dispose must not count twice
+    expect(avatar.disposed).toBe(false);
+    expect(avatar.scene.parent).toBe(parent);
+    expect(skeletonDispose).not.toHaveBeenCalled();
+    avatar.dispose();
+    expect(avatar.scene.parent).toBeNull();
+    expect(skeletonDispose).toHaveBeenCalledOnce();
   });
 });
 

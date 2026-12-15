@@ -7,10 +7,10 @@ Microsoft Rocketbox のアバターを、three.js 向けに最適化した glTF 
 [![CI](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml/badge.svg)](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/rocketbox-threejs.svg)](https://www.npmjs.com/package/rocketbox-threejs)
 
 <p align="center">
-  <img src="docs/images/hero.webp" alt="同じ床に並んだ 11 体の Rocketbox アバター。共通クリップのポーズ：電話、歩く、手を振る、話す、飲む" width="100%">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/images/hero.webp" alt="同じ床に並んだ 11 体の Rocketbox アバター。共通クリップのポーズ：電話、歩く、手を振る、話す、飲む" width="100%"></a>
 </p>
 
-[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) は、研究や VR 向けに作られた、リギング済みで MIT ライセンスの人物アバター 115 体を収録したライブラリで、顔のブレンドシェイプも備えています。ソースは FBX ファイルと非圧縮の TGA テクスチャで、合計約 10 GB あります。このプロジェクトはそれらを three.js がそのまま読み込める小さな `.glb` ファイルに変換し、フェイスシェイプ、アニメーション、詳細レベル (LOD) を扱う小さなローダーを提供します。
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) は、研究や VR 向けに作られた、リギング済みで MIT ライセンスの人物アバター 115 体を収録したライブラリで、顔のブレンドシェイプも備えています。ソースは FBX ファイルと非圧縮の TGA テクスチャで、合計約 10 GB あります。このプロジェクトはそれらを three.js がそのまま読み込める小さな `.glb` ファイルに変換し、フェイスシェイプ、アニメーション、詳細レベル (LOD) を扱う小さなローダーを提供します。[ライブデモ](https://ch-bas.github.io/rocketbox-threejs/)。
 
 > **ステータス：** フェーズ 1、2、3 は完了しています。115 体すべてのアバターが
 > 1 体の失敗もなく、4 つのレベルで変換されます：
@@ -30,8 +30,8 @@ Microsoft Rocketbox のアバターを、three.js 向けに最適化した glTF 
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/demo/gallery-desktop.jpg" alt="デモのギャラリー：検索と、年齢・性別・職業で絞り込めるアバターカード" width="100%"></td>
-    <td width="50%"><img src="docs/demo/viewer-desktop.jpg" alt="デモのビューア：手を振る Business_Female_01。レベル切り替え、アニメーション選択、ファイル情報を表示" width="100%"></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-desktop.jpg" alt="デモのギャラリー：検索と、年齢・性別・職業で絞り込めるアバターカード" width="100%"></a></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-desktop.jpg" alt="デモのビューア：手を振る Business_Female_01。レベル切り替え、アニメーション選択、ファイル情報を表示" width="100%"></a></td>
   </tr>
   <tr>
     <td align="center"><sub>ギャラリー：115 体のアバターを検索・絞り込み</sub></td>
@@ -40,9 +40,9 @@ Microsoft Rocketbox のアバターを、three.js 向けに最適化した glTF 
 </table>
 
 <p align="center">
-  <img src="docs/demo/gallery-phone.jpg" alt="スマートフォンで表示したギャラリー" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone.jpg" alt="スマートフォンで表示したビューア" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone-controls.jpg" alt="スマートフォンで表示したアニメーション選択" width="180">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-phone.jpg" alt="スマートフォンで表示したギャラリー" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone.jpg" alt="スマートフォンで表示したビューア" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone-controls.jpg" alt="スマートフォンで表示したアニメーション選択" width="180"></a>
   <br><sub>スマートフォンでの表示</sub>
 </p>
 
@@ -157,7 +157,7 @@ Rocketbox のアニメーションは、女性用と男性用の 2 つのスケ�
 
 そのまま動かせるサンプルが [`examples/`](examples/) にあります：ビルド不要の単一 HTML ファイル、Vite を使ったローダー（2 段階の詳細レベルを持つ群衆）、React Three Fiber、MediaPipe によるフェイストラッキング、そして FrontFamily で作ったアバター一覧表と three.js ビューア（[`examples/react-avatar-table/`](examples/react-avatar-table/)）です。[デモサイトでそのまま試すこともできます](https://ch-bas.github.io/rocketbox-threejs/#examples)。
 
-ローダーは npm からインストールします。three.js は peer dependency です：
+ローダーは npm からインストールします。three.js は peer dependency です。このパッケージは ESM 専用です（CommonJS ビルドはありません）。`import` で読み込んでください。Node 22.12 以降または 20.19 以降では `require()` も使えます。それより古いバージョンでは `await import('rocketbox-threejs')` を使ってください：
 
 ```bash
 npm install rocketbox-threejs three
@@ -188,7 +188,7 @@ const avatar = await loadAvatar({ id: 'Female_Adult_01', lod: 'mid', baseUrl: '/
 scene.add(avatar.scene);
 ```
 
-`lod` には `'high'`、`'mid'`（デフォルト）、`'low'`、`'full'` を指定します。`loadAvatar` は通常の URL（`'/avatars/Female_Adult_01.full.glb'`）も受け付け、独自の `GLTFLoader` を任意で渡すこともできます。その場合は meshopt デコーダーを設定しておく必要があります。
+`lod` には `'high'`、`'mid'`（デフォルト）、`'low'`、`'full'` を指定します。`id` には空でない値を指定してください。`baseUrl` に付けたクエリは、ファイル URL の末尾に残ります。`loadAvatar` は通常の URL（`'/avatars/Female_Adult_01.full.glb'`）も受け付け、独自の `GLTFLoader` を任意で渡すこともできます。その場合は meshopt デコーダーを設定しておく必要があります。
 
 ### フェイスシェイプを設定する
 
@@ -208,7 +208,7 @@ avatar.resetMorphs();
 クリップファイルをアプリから（たとえば `/animations/` で）配信し、アバターに合ったセットを読み込みます。`clipFor` はそのアバターの体格に合わせたクリップを返し、`AvatarAnimator` がクロスフェードで再生します。
 
 ```ts
-import { Timer } from 'three';
+import { Timer } from 'three'; // r179 以降。下記を参照
 import { AvatarAnimator, clipInfo, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // このアバターのスケルトンで作られたクリップセット。子どもはどちらの
@@ -243,7 +243,7 @@ if (walk) {
 
 `direction` は地面上の単位 `Vector3` で、アバターは +Z を向いています。`clipSkeletonFor` は `'female'`、`'male'`、`null` のいずれかを返します。4 人の女性は男性用スケルトンで作られていますが、この関数は彼女たちにも正しいセットを見つけます。クリップファイルには meshopt デコーダーが必要です。`loadClipSet` はデコーダー付きの `GLTFLoader` を自動で作成しますが、`{ loader }` で独自のものを渡すこともできます。
 
-`AvatarAnimator` は、トラックが Biped のボーン名（`Bip01 Pelvis` や `Bip01_Pelvis` など）を使っていれば、ほかの `AnimationClip` も再生できます。`Timer` は `Clock` の代わりです。`Clock` は three.js r187 で非推奨になりました（警告が出力されます）。
+`AvatarAnimator` は、トラックが Biped のボーン名（`Bip01 Pelvis` や `Bip01_Pelvis` など）を使っていれば、ほかの `AnimationClip` も再生できます。`Timer` は `Clock` の代わりです。`Clock` は three.js r183 で非推奨になりました（警告が出力されます）。`Timer` は r179 から `three` に含まれています。r160 から r178 では `three/addons/misc/Timer.js` からインポートしてください。r174 より前では `timer.connect(document)` も省きます（そのバージョンでは自動的に行われます）。
 
 アニメーターは、クリップが体を動かしている間、各メッシュのバウンディングスフィアを体の周りに保ちます。そのため、開始位置から歩いて離れたアバターも、その場所で描画され、ピックできます。`bounds: false` でこの動作を無効にできます（[仕組み](docs/api.md#bounds-and-culling)）。
 
@@ -338,7 +338,7 @@ npm run package                    # リリース zip と index.json を out/rel
 1. `pipeline/convert.py`（Blender）：FBX から glTF へ。ディスク上のテクスチャからマテリアルを再構築し、アーマチュアのスケールと回転を適用してレストポーズがメートル単位で地面に立つようにし、スキンウェイトを 1 頂点あたり 4 つに制限し、シェイプキーをモーフターゲットとしてエクスポートします。
 2. `pipeline/build.mjs`（glTF-Transform、meshoptimizer、sharp）：レベルごとに、体をモーフターゲットのないメッシュへ移し、選択したフェイスシェイプを残し、`low` のメッシュを簡略化し、テクスチャをリサイズして WebP にエンコードし、最後にジオメトリを量子化して meshopt で圧縮します。
 
-ビルドは複数のアバターを並列に処理します。失敗したアバターがあると実行は終了コード 1 で終わりますが、ほかのアバターの処理は止まりません。ビルドは、置き換えられない出力を削除しません。ソースがないアバターはスキップされ、再ビルドに失敗したアバターは以前のファイルを保持します。レポートには、出力のないアバターが `failed` に、ファイルが以前のビルドのものであるアバターが `stale` に記録されます。`npm run package` はどちらも拒否します。Apple M3 Pro で `--jobs 4` を指定すると、ライブラリ全体で約 4 分かかります。オプション：
+ビルドは複数のアバターを並列に処理します。失敗したアバターがあると実行は終了コード 1 で終わりますが、ほかのアバターの処理は止まりません。ビルドは、置き換えられない出力を削除しません。ソースがないアバターはスキップされ、再ビルドに失敗したアバターは以前のファイルを保持します。レポートには、出力のないアバターが `failed` に、ファイルが以前のビルドのものであるアバターが `stale` に記録されます。`npm run package` はどちらも拒否し、`asset.copyright` に Rocketbox の著作権表示がないアバターの `.glb` も拒否します。Apple M3 Pro で `--jobs 4` を指定すると、ライブラリ全体で約 4 分かかります。オプション：
 
 ```bash
 npm run build -- --only Male_Adult_01          # 115 体のうち任意の 1 体
@@ -358,9 +358,9 @@ out/raw/                  Blender のエクスポート、convert.py の検出�
 out/report.json           サイズ、トライアングル、ボーン、フェイスシェイプ、テクスチャ、失敗
 ```
 
-リリースのサムネイルはポーズ付きです。`node scripts/readme-images.mjs thumbs` が各アバターを `idle_breathe` クリップでヘッドレスにレンダリングし（Playwright と GPU、115 体で約 20 秒）、置き換え前のプレビューと同じ 256 x 144 で `out/thumbs-posed/<Name>.webp` に書き出します。`npm run package` はこれがあればこちらを梱包し、欠けているアバターがあれば中止します。デモもこちらを表示します。
+リリースのサムネイルはポーズ付きです。`node scripts/readme-images.mjs thumbs` が各アバターを `idle_breathe` クリップでヘッドレスにレンダリングし（Playwright と GPU、115 体で約 20 秒）、置き換え前のプレビューと同じ 256 x 144 で `out/thumbs-posed/<Name>.webp` に書き出します。デモは、これがあればこちらを表示します。
 
-続いて `npm run package`（`pipeline/package.mjs`）が `out/release/` を出力します。レベルごとの zip、サムネイルの zip、アニメーションの zip、そして `index.json` です（[ダウンロード](#ダウンロード)を参照）。不完全なセットは拒否します。具体的には、失敗を含むレポート、`pipeline/avatars.json` とアバター数が異なる場合、異なる `--morphs` セットでビルドされたアバターが混在する場合、クリップファイルが欠けている、または `out/animations/index.json` と一致しない場合です（後述のアニメーションの手順を参照）。`--allow-partial` を付けると、それでもパッケージ化します。
+続いて `npm run package`（`pipeline/package.mjs`）が `out/release/`（または `--out <dir>`）を出力します。レベルごとの zip、サムネイルの zip、アニメーションの zip、そして `index.json` です（[ダウンロード](#ダウンロード)を参照）。不完全なセットは拒否します。具体的には、失敗を含むレポート、`pipeline/avatars.json` とアバター数が異なる場合、異なる `--morphs` セットでビルドされたアバターが混在する場合、クリップファイルが欠けている、または `out/animations/index.json` と一致しない場合（後述のアニメーションの手順を参照）、`.glb` の `asset.copyright` に Rocketbox の著作権表示がない場合、`out/thumbs-posed/` に欠けているアバターがある、またはポーズ付きサムネイルがそのアバターの `mid` ファイルまたはクリップセット（`out/animations/rocketbox-anims-<skeleton>.glb`）より古い場合です。メッセージには、新しいほうの入力ファイルと、サムネイルを再レンダリングするコマンドが示されます。`out/thumbs-posed/` がない場合は、上流のプレビューを梱包して警告を出します。`--allow-partial` を付けると、それでもパッケージ化します。ただし、アバターの `.glb` にこの著作権表示がない場合は除きます。出力先フォルダを最初に空にするのは、それが以前のリリースである場合だけです。`out/`、リポジトリのルート、そのいずれかの親フォルダ、そしてこのスクリプトが書き出さないもの（展開済みのアーカイブを含む）が入った空でないフォルダは拒否され、変更されません。`.DS_Store`、`Thumbs.db`、`desktop.ini` はそのまま残します。
 
 `convert.py` にしかないオプション（髪をアルファクリップにする `--alpha clip`、ラフネスを一定にする `--no-roughness`）を使う場合は、Blender で 1 体を手動で変換し、その後 `--skip-blender` で最適化します：
 
@@ -380,7 +380,7 @@ node pipeline/download-anims.mjs   # 50 個の FBX クリップ（133.8 MB）を
 node pipeline/build-anims.mjs      # Blender の後にパッキング：out/animations/
 ```
 
-`download-anims.mjs` は各ファイルのサイズを確認し、すでにあるファイルはスキップするので、途中で止めて再実行できます。`build-anims.mjs` は Blender プロセスを同時に 4 つ実行し（`--jobs <n>`）、出力がソースより新しいクリップはスキップします。`--force` ですべてを再変換し、`--only <clip>` で 1 つだけを変換します。2 つのクリップファイルと `index.json` は `out/animations/` に出力されます。`npm run package` はそれらを `rocketbox-threejs-animations.zip` としてリリースに加え、クリップファイルが欠けている場合や `index.json` と一致しない場合はパッケージ化を拒否します。
+`download-anims.mjs` は各ファイルのサイズを確認し、すでにあるファイルはスキップするので、途中で止めて再実行できます。`build-anims.mjs` は Blender プロセスを同時に 4 つ実行し（`--jobs <n>`）、生のエクスポートがソースより新しく、かつレポートに記録されたソースが `clips.json` の指定と一致するクリップはスキップします。そのため、クリップの `source` を変更すると再変換されます（Blender を使わずにパックする `--pack-only` は、別のソースからのエクスポートを拒否します）。`--force` ですべてを再変換し、`--only <clip>` で 1 つだけを変換します。2 つのクリップファイルと `index.json` は `out/animations/` に出力されます。`npm run package` はそれらを `rocketbox-threejs-animations.zip` としてリリースに加え、クリップファイルが欠けている場合、`index.json` と一致しない場合、`asset.copyright` に Rocketbox の著作権表示がない場合はパッケージ化を拒否します。
 
 デモページでビルドの出力を閲覧できます：
 

@@ -114,7 +114,7 @@ For walking around a scene you usually want the clip to animate the legs while y
 ```ts
 animator.play(walkClip, { inPlace: true });
 
-const timer = new Timer(); // from 'three'; Clock is deprecated since r187
+const timer = new Timer(); // from 'three' since r179; older: see Getting started, step 5
 renderer.setAnimationLoop((time) => {
   timer.update(time);
   const delta = timer.getDelta();

@@ -51,7 +51,7 @@ The build rebuilds each skeleton's GLB from scratch: the reference rig's node tr
 - **face bones only when they move**, more than 0.5° from their first key: 0 to 8 per clip (eyes, jaw, eyelids in the yawn, the talk and the seated idles), 97 in all for the female set;
 - **compression:** `EXT_meshopt_compression` with its filters. Rotations are 16-bit quaternions (error well under 0.01°), the pelvis translation uses a 12-bit exponential filter (under 0.4 mm on a 1.5 m walk), and key times stay float. This is safe for rotations: the strips below are rendered from the compressed files.
 
-Each animation's `extras` (which GLTFLoader copies to `clip.userData`) hold `category`, `loop`, `rootMotion` and `speed`, plus the upstream `source`. The scene's extras hold `rocketbox: { skeleton, rig, restPelvisHeight, legLength, fps }`. `index.json` repeats it all per clip and skeleton, with the duration, the size each clip adds to its file, the track counts and the pelvis path.
+Each animation's `extras` (which GLTFLoader copies to `clip.userData`) hold `category`, `loop`, `rootMotion` and `speed`, plus the upstream `source`. The scene's extras hold `rocketbox: { skeleton, rig, restPelvisHeight, legLength, fps }`. `index.json` repeats it all per clip and skeleton, with the duration, the size each clip adds to its file, the track counts and the pelvis path, and names the copyright and licence (`copyright`, `license`) at the top.
 
 `rootMotion` comes from the upstream variant:
 
@@ -197,7 +197,7 @@ export async function walkAcross(scene: Scene, renderer: WebGLRenderer, camera: 
 }
 ```
 
-This sample is type-checked against `src/` (with the import pointed at `src/lib/index.ts`). The clip files need the meshopt decoder: `loadClipSet` makes a GLTFLoader with it, or pass your own as `{ loader }`.
+This sample is type-checked against `src/` (with the import pointed at `src/lib/index.ts`). `Timer` is part of `three` since r179; for older versions see [`update`](api.md#updatedelta). The clip files need the meshopt decoder: `loadClipSet` makes a GLTFLoader with it, or pass your own as `{ loader }`.
 
 ## Demo
 
@@ -222,7 +222,7 @@ Picks count as GoatCounter events: `anim:<clip>`, `anim-fade:<s>`, `anim-loop`, 
 | `pipeline/clips.json` | the shortlist: upstream id, clip name, category, loop |
 | `pipeline/download-anims.mjs` | downloads the 50 FBX files, resumable, sizes and git blob sha1 checked against `animations.json`; `--check` verifies the cache |
 | `pipeline/convert-anim.py` | Blender: one FBX clip onto the reference rig, baked, exported |
-| `pipeline/build-anims.mjs` | converts (4 Blender processes at most, skips outputs newer than the clip, the rig and the script; `--force`, `--only <clip>`) and packs; `--pack-only` packs the raw exports as they are |
+| `pipeline/build-anims.mjs` | converts (4 Blender processes at most, skips outputs newer than the clip, the rig and the script whose report names the asked-for source; `--force`, `--only <clip>`) and packs; `--pack-only` packs the raw exports without Blender, refusing one whose report names another source |
 | `pipeline/loop-seam.mjs` | measures and closes the loop seams (tests: `node --test 'pipeline/*.test.mjs'`) |
 | `src/lib/clips.ts` | `ClipSet`, `loadClipSet`, `clipSkeletonFor`, `restMeasures`, `scaleRootMotion` |
 | `src/test/clips.test.ts` | unit tests, including a quantized skin, and `clipFor` with `AvatarAnimator` on a child-sized rig |

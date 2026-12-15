@@ -14,6 +14,7 @@ body:
         - Loader (rocketbox-threejs)
         - Pipeline (download, convert, build)
         - Demo
+        - Examples
         - Documentation
     validations:
       required: true

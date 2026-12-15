@@ -5,16 +5,16 @@
   "skeletons": {
     "female": {
       "file": "rocketbox-anims-female.glb",
-      "bytes": 70896,
-      "gzipBytes": 24979,
+      "bytes": 70972,
+      "gzipBytes": 25047,
       "rig": "Female_Adult_01",
       "restPelvisHeight": 0.9233,
       "legLength": 0.8344
     },
     "male": {
       "file": "rocketbox-anims-male.glb",
-      "bytes": 66432,
-      "gzipBytes": 22394,
+      "bytes": 66508,
+      "gzipBytes": 22444,
       "rig": "Male_Adult_01",
       "restPelvisHeight": 0.8952,
       "legLength": 0.8023
@@ -39,7 +39,7 @@
       },
       "speed": null,
       "bytes": {
-        "female": 23624,
+        "female": 23620,
         "male": 21208
       },
       "tracks": {
@@ -120,8 +120,8 @@
         "male": 1.012
       },
       "bytes": {
-        "female": 13552,
-        "male": 13048
+        "female": 13548,
+        "male": 13052
       },
       "tracks": {
         "female": {
@@ -198,7 +198,7 @@
       },
       "speed": null,
       "bytes": {
-        "female": 17640,
+        "female": 17636,
         "male": 16012
       },
       "tracks": {

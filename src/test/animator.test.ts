@@ -63,6 +63,45 @@ describe('AvatarAnimator.bind', () => {
   });
 });
 
+describe('AvatarAnimator given something that is not a clip', () => {
+  it('names the problem and points to ClipSet.names, in play and bind', async () => {
+    const animator = new AvatarAnimator(await loadFixture());
+    // as plain JavaScript calls it, without the types
+    const { play, bind } = animator as unknown as Record<'play' | 'bind', (clip?: unknown) => unknown>;
+    for (const call of [play, bind]) {
+      for (const [clip, got] of [
+        [undefined, 'got undefined'],
+        [null, 'got null'],
+        ['walk', 'got the string "walk"'],
+        [{ name: 'walk' }, 'got an object without tracks'],
+        [3, 'got number'],
+      ] as const) {
+        const error = (() => {
+          try {
+            call.call(animator, clip);
+          } catch (thrown) {
+            return thrown as Error;
+          }
+          return null;
+        })();
+        expect(error?.message).toMatch(/^rocketbox-threejs: expected an AnimationClip/);
+        expect(error?.message).toContain(got);
+        expect(error?.message).toContain('ClipSet.names');
+      }
+    }
+  });
+
+  it('leaves what plays now alone, and still takes a clip of another copy of three', async () => {
+    const animator = new AvatarAnimator(await loadFixture());
+    const idle = animator.play(idleClip());
+    expect(() => animator.play(undefined as unknown as AnimationClip)).toThrow(/ClipSet\.names/);
+    expect(animator.current).toBe(idle);
+    const { name, duration, tracks, blendMode, userData } = walkClip();
+    const foreign = { name, duration, tracks, blendMode, userData } as unknown as AnimationClip; // not `instanceof` ours
+    expect(animator.play(foreign).getClip().name).toBe('walk');
+  });
+});
+
 describe('AvatarAnimator with Bip01 as the armature', () => {
   it('treats the Bip01 node and the top bone as roots', async () => {
     const avatar = await loadFixture({ bip01AsArmature: true });
