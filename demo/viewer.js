@@ -5,7 +5,7 @@ import { AvatarAnimator, clipSetUrl, clipSkeletonFor, loadAvatar, loadClipSet } 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { TALK_SEQUENCE, animParams, groupMorphs, lodNote, lodSummary, morphLabel, snippet } from './avatars.js';
+import { TALK_SEQUENCE, animParams, faceWeights, fmtCount, groupMorphs, lodNote, lodSummary, morphLabel, snippet } from './avatars.js';
 
 const $ = (id) => document.getElementById(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -21,7 +21,6 @@ const LIGHTING = {
 const CATEGORIES = ['idle', 'walk', 'sit', 'gesture', 'action'];
 
 const fmtMB = (n) => `${(n / 1024 / 1024).toFixed(2)} MB`;
-const fmtInt = (n) => Math.round(n).toLocaleString('en-GB');
 
 /**
  * Creates the viewer. `avatars` are the gallery's records, `navigate(href)`
@@ -103,8 +102,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   let shown = null; // { record, lod } last asked for
   let loadToken = 0;
   let morphNames = [];
-  const weights = new Map(); // face slider values, kept across avatars
-  for (const [k, v] of firstParams) if (/^(AK|AA_VI|AU|SR|HB)_/.test(k)) weights.set(k, Number(v) || 0);
+  const weights = faceWeights(firstParams); // face slider values, kept across avatars
   let talking = false;
   let talkStart = 0;
   const seconds = () => performance.now() / 1000;
@@ -354,10 +352,10 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       ['Download', `${fmtMB(s.bytes)} (${fmtMB(s.gzipBytes)} gzipped)`],
       ['Textures', tex ? `${s.textures.length} × ${tex.width} px ${tex.mimeType.split('/')[1]}, ${fmtMB(s.textureBytes)}` : fmtMB(s.textureBytes)],
       ['Geometry', fmtMB(s.otherBytes)],
-      ['Triangles', fmtInt(tris)],
-      ['Bones', fmtInt(s.bones)],
-      ['Face shapes', fmtInt(s.morphTargets)],
-      ['Load time', `${fmtInt(ms)} ms`],
+      ['Triangles', fmtCount(tris)],
+      ['Bones', fmtCount(s.bones)],
+      ['Face shapes', fmtCount(s.morphTargets)],
+      ['Load time', `${fmtCount(ms)} ms`],
     ];
     $('stats').replaceChildren(
       ...rows.flatMap(([k, v]) => {
@@ -396,18 +394,17 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       size.className = 'seg-size';
       size.textContent = fmtMB(s.bytes);
       // What the level is, from the report, readable before it is loaded:
-      // the compact line in the picker, the full words as its title.
+      // the compact line in the picker, the full words in the radio's name
+      // and title, and the chosen level's sentence as its description.
       const detail = document.createElement('span');
       detail.className = 'seg-detail';
-      const width = s.textures?.[0]?.width;
-      detail.textContent = [
-        Number.isFinite(width) ? `${fmtInt(width)}px` : null,
-        Number.isFinite(s.triangles) ? `${fmtInt(s.triangles)} tris` : null,
-        Number.isFinite(s.morphTargets) ? `${fmtInt(s.morphTargets)} shapes` : null,
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      label.title = `${l}: ${lodSummary(s)}`;
+      detail.textContent = lodSummary(s, { compact: true });
+      const summary = lodSummary(s);
+      if (summary) {
+        label.title = `${l}: ${summary}`;
+        input.setAttribute('aria-label', `${l}, ${fmtMB(s.bytes)}, ${summary}`);
+      }
+      input.setAttribute('aria-describedby', 'lod-note');
       if (l === 'full') label.classList.add('seg-variant');
       label.append(name, size, detail);
       input.addEventListener('change', () => {

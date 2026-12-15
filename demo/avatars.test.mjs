@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { animParams, filterAvatars, groupMorphs, lodNote, lodSummary, mergeAvatars, morphLabel, paramOff, resolveRequest, snippet, viewFor } from './avatars.js';
+import { animParams, faceWeights, filterAvatars, groupMorphs, lodNote, lodSummary, mergeAvatars, morphLabel, paramOff, resolveRequest, snippet, viewFor } from './avatars.js';
 
 const catalog = [
   { id: 'Female_Adult_01', category: 'adults', gender: 'female', age: 'adult', profession: null },
@@ -109,6 +109,19 @@ test('animParams reads the animation switches of one URL', () => {
   assert.equal(q('animTime=').animTime, 0); // Number('') is 0: a bare animTime freezes the first frame
 });
 
+test('faceWeights clamps URL weights to 0–1 and ignores non-numbers', () => {
+  const q = (s) => faceWeights(new URLSearchParams(s));
+  assert.deepEqual([...q('AK_25_JawOpen=5')], [['AK_25_JawOpen', 1]]);
+  assert.deepEqual([...q('AK_25_JawOpen=-1')], [['AK_25_JawOpen', 0]]);
+  assert.deepEqual([...q('AK_25_JawOpen=0.5&AA_VI_13_O=2')], [
+    ['AK_25_JawOpen', 0.5],
+    ['AA_VI_13_O', 1],
+  ]);
+  assert.deepEqual([...q('AK_25_JawOpen=abc&AU_01_X=&avatar=Chef_Female_09')], []);
+  assert.deepEqual([...q('AK_25_JawOpen=Infinity&AA_VI_13_O=-Infinity')], []);
+  assert.deepEqual([...q('AK_25_JawOpen=5&AK_25_JawOpen=0.25')], [['AK_25_JawOpen', 0.25]]);
+});
+
 test('viewFor picks the view of a URL: viewer, examples or gallery', () => {
   assert.equal(viewFor('', ''), 'gallery');
   assert.equal(viewFor('', '#examples'), 'examples');
@@ -144,19 +157,36 @@ test('lodSummary and lodNote describe each level from the report alone', () => {
     low: level(512, 5160, 67, ['AK_25_JawOpen']),
     full: level(1024, 8732, 175, ['AK_25_JawOpen', 'AU_01_InnerBrowRaiser', 'SR_01_Cheek_Puff_Left', 'HB_01_TongueOut']),
   };
-  assert.equal(lodSummary(lods.high), '2,048 px · 8,732 triangles · 67 face shapes');
+  assert.equal(lodSummary(lods.high), '2048 px · 8,732 triangles · 67 face shapes');
   assert.equal(lodSummary({ triangles: 5160 }), '5,160 triangles');
   assert.equal(lodSummary(null), '');
   // full adds face shapes only: the note must not read as a quality step.
   assert.equal(
     lodNote(lods, 'full'),
-    'full is mid plus 108 face shapes (FACS, SRanipal, Extras), with the same 1,024 px textures and the same 8,732 triangles — not higher texture or mesh detail.',
+    'full is mid plus 108 face shapes (FACS, SRanipal, Extras), with the same 1024 px textures and the same 8,732 triangles, not higher texture or mesh detail.',
   );
-  assert.equal(lodNote(lods, 'mid'), 'mid: 1,024 px · 8,732 triangles · 67 face shapes.');
+  assert.equal(lodNote(lods, 'mid'), 'mid: 1024 px · 8,732 triangles · 67 face shapes.');
   assert.equal(
     lodNote(lods, 'low'),
-    'low: 512 px textures (mid: 1,024 px), 5,160 triangles (mid: 8,732), the same face shapes as mid.',
+    'low: 512 px textures (mid: 1024 px), 5,160 triangles (mid: 8,732), the same face shapes as mid.',
   );
   assert.equal(lodNote(lods, 'nope'), '');
-  assert.equal(lodNote({ full: lods.full }, 'full'), 'full: 1,024 px · 8,732 triangles · 175 face shapes.');
+  assert.equal(lodNote({ full: lods.full }, 'full'), 'full: 1024 px · 8,732 triangles · 175 face shapes.');
+  assert.equal(lodSummary(lods.high, { compact: true }), '2048px · 8,732 tris · 67 shapes');
+  // A `full` whose report shows higher texture or mesh detail must not be
+  // described as "not higher": it gets the plain comparison instead.
+  const richer = { ...lods, full: level(2048, 12000, 175) };
+  assert.equal(
+    lodNote(richer, 'full'),
+    'full: 2048 px textures (mid: 1024 px), 12,000 triangles (mid: 8,732), 175 face shapes (mid: 67).',
+  );
+  // Unknown figures cannot support the claim either.
+  const unknown = { mid: lods.mid, full: { morphTargets: 68 } };
+  assert.equal(lodNote(unknown, 'full'), 'full: 68 face shapes (mid: 67).');
+  // One extra shape is singular.
+  const oneMore = { mid: lods.mid, full: level(1024, 8732, 68) };
+  assert.equal(
+    lodNote(oneMore, 'full'),
+    'full is mid plus 1 face shape, with the same 1024 px textures and the same 8,732 triangles, not higher texture or mesh detail.',
+  );
 });

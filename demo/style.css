@@ -283,6 +283,22 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
 .chips label:hover { background: var(--surface-3); }
 .chips input:checked + label { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .chips input:focus-visible + label { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+@media (forced-colors: active) {
+  .seg input:checked + label,
+  .chips input:checked + label,
+  .btn-toggle[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+    outline-color: CanvasText;
+  }
+  .seg input:checked + label .seg-size, .seg input:checked + label .seg-detail { color: inherit; }
+  /* The checked level gets a solid outline, so the dashed variant outline
+     on `full` is never the only frame in the picker. */
+  .seg input:checked + label { outline: 2px solid Highlight; outline-offset: -2px; }
+}
 .chips-clips label { font-family: var(--mono); font-size: 12px; }
 .anim-controls { margin-top: 12px !important; }
 .anim-controls .inline-select { flex: 1 1 100%; }

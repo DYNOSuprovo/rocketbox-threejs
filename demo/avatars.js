@@ -114,6 +114,21 @@ export function animParams(params) {
   };
 }
 
+/**
+ * Face weights from one URL's query (`AK_25_JawOpen=0.5`): clamped to the
+ * sliders' 0–1 range, so the face, the slider and its read-out agree.
+ * Values that are not numbers are ignored.
+ */
+export function faceWeights(params) {
+  const weights = new Map();
+  for (const [name, value] of params) {
+    if (!/^(AK|AA_VI|AU|SR|HB)_/.test(name) || value.trim() === '') continue;
+    const weight = Number(value);
+    if (Number.isFinite(weight)) weights.set(name, Math.min(1, Math.max(0, weight)));
+  }
+  return weights;
+}
+
 // Face shape sets by name prefix, in the order the panel shows them.
 export const MORPH_GROUPS = [
   { key: 'visemes', label: 'Visemes', test: (n) => n.startsWith('AA_VI_') },
@@ -123,19 +138,31 @@ export const MORPH_GROUPS = [
   { key: 'extras', label: 'Extras', test: (n) => n.startsWith('HB_') },
 ];
 
-const fmtCount = (n) => Math.round(n).toLocaleString('en-GB');
+export const fmtCount = (n) => Math.round(n).toLocaleString('en-GB');
+// Texture sizes stay ungrouped ("1024 px"), as in the Stats card.
+const fmtPx = (n) => `${Math.round(n)}`;
+const faceShapes = (n) => `${fmtCount(n)} face shape${Math.round(n) === 1 ? '' : 's'}`;
 
 /**
  * What one level is, from its report.json entry: "2048 px · 8,732 triangles
- * · 67 face shapes". Fields the report does not carry are left out.
+ * · 67 face shapes", or compactly "2048px · 8,732 tris · 67 shapes" for the
+ * picker label. Fields the report does not carry are left out.
  */
-export function lodSummary(stats) {
+export function lodSummary(stats, { compact = false } = {}) {
   if (!stats) return '';
   const parts = [];
   const width = stats.textures?.[0]?.width;
-  if (Number.isFinite(width)) parts.push(`${fmtCount(width)} px`);
-  if (Number.isFinite(stats.triangles)) parts.push(`${fmtCount(stats.triangles)} triangles`);
-  if (Number.isFinite(stats.morphTargets)) parts.push(`${fmtCount(stats.morphTargets)} face shapes`);
+  if (Number.isFinite(width)) parts.push(compact ? `${fmtPx(width)}px` : `${fmtPx(width)} px`);
+  if (Number.isFinite(stats.triangles)) {
+    parts.push(`${fmtCount(stats.triangles)} ${compact ? 'tris' : 'triangles'}`);
+  }
+  if (Number.isFinite(stats.morphTargets)) {
+    parts.push(
+      compact
+        ? `${fmtCount(stats.morphTargets)} shape${Math.round(stats.morphTargets) === 1 ? '' : 's'}`
+        : faceShapes(stats.morphTargets),
+    );
+  }
   return parts.join(' · ');
 }
 
@@ -143,6 +170,8 @@ export function lodSummary(stats) {
  * One sentence on how a level differs from `mid`, from the report alone.
  * `full` is a variant of `mid` with more face shapes, not a step up in
  * texture or mesh detail, and the sentence says so in the report's numbers.
+ * That claim is made only when the report shows both figures equal to
+ * `mid`'s; otherwise the plain comparison below is used.
  */
 export function lodNote(lods, lod) {
   const stats = lods?.[lod];
@@ -153,26 +182,26 @@ export function lodNote(lods, lod) {
   const width = stats.textures?.[0]?.width;
   const midWidth = mid.textures?.[0]?.width;
   const extraShapes = (stats.morphTargets ?? NaN) - (mid.morphTargets ?? NaN);
-  if (lod === 'full' && extraShapes > 0) {
+  const sameTextures = Number.isFinite(width) && Number.isFinite(midWidth) && width === midWidth;
+  const sameTriangles =
+    Number.isFinite(stats.triangles) && Number.isFinite(mid.triangles) && stats.triangles === mid.triangles;
+  if (lod === 'full' && extraShapes > 0 && sameTextures && sameTriangles) {
     const known = new Set(mid.morphTargetNames ?? []);
     const added = (stats.morphTargetNames ?? []).filter((n) => !known.has(n));
     const groups = groupMorphs(added).map((g) => g.label);
     const sets = groups.length ? ` (${groups.join(', ')})` : '';
-    const same = [];
-    if (Number.isFinite(width) && width === midWidth) same.push(`the same ${fmtCount(width)} px textures`);
-    if (Number.isFinite(stats.triangles) && stats.triangles === mid.triangles) {
-      same.push(`the same ${fmtCount(stats.triangles)} triangles`);
-    }
-    const tail = same.length ? `, with ${same.join(' and ')}` : '';
-    return `full is mid plus ${fmtCount(extraShapes)} face shapes${sets}${tail} — not higher texture or mesh detail.`;
+    return (
+      `full is mid plus ${faceShapes(extraShapes)}${sets}, with the same ${fmtPx(width)} px textures ` +
+      `and the same ${fmtCount(stats.triangles)} triangles, not higher texture or mesh detail.`
+    );
   }
   const diffs = [];
   if (Number.isFinite(width) && Number.isFinite(midWidth)) {
-    diffs.push(width === midWidth ? 'the same textures as mid' : `${fmtCount(width)} px textures (mid: ${fmtCount(midWidth)} px)`);
+    diffs.push(sameTextures ? 'the same textures as mid' : `${fmtPx(width)} px textures (mid: ${fmtPx(midWidth)} px)`);
   }
   if (Number.isFinite(stats.triangles) && Number.isFinite(mid.triangles)) {
     diffs.push(
-      stats.triangles === mid.triangles
+      sameTriangles
         ? 'the same triangles as mid'
         : `${fmtCount(stats.triangles)} triangles (mid: ${fmtCount(mid.triangles)})`,
     );
@@ -181,7 +210,7 @@ export function lodNote(lods, lod) {
     diffs.push(
       extraShapes === 0
         ? 'the same face shapes as mid'
-        : `${fmtCount(stats.morphTargets)} face shapes (mid: ${fmtCount(mid.morphTargets)})`,
+        : `${faceShapes(stats.morphTargets)} (mid: ${fmtCount(mid.morphTargets)})`,
     );
   }
   return diffs.length ? `${lod}: ${diffs.join(', ')}.` : summary ? `${lod}: ${summary}.` : '';
