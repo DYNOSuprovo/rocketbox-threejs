@@ -2,7 +2,12 @@
 
 ## Supported versions
 
-The project is before its first release. Security fixes go to the `main` branch and, once releases exist, to the latest release only.
+Security fixes go to the `main` branch and to the latest release only. Older releases do not receive security fixes; update to the latest release.
+
+| Version | Supported |
+| --- | --- |
+| Latest release (currently 0.1.3) | Yes |
+| Older releases (0.1.0–0.1.2) | No |
 
 ## Reporting a vulnerability
 

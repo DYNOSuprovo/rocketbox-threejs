@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
+- `SECURITY.md` names the supported versions: security fixes go to `main` and to the latest release (0.1.3) only, not to older releases ([#27](https://github.com/ch-bas/rocketbox-threejs/issues/27)).
 
 ## [0.1.3] - 2026-12-13
 
