@@ -36,10 +36,10 @@ Loads an avatar file and wraps it in an [`Avatar`](#avatar).
 
 - `source`: a URL, or an [`AvatarRef`](#avatarref) (`{ id, lod?, baseUrl? }`) that resolves through [`avatarUrl`](#avatarurlref).
 - `options.loader`: a `GLTFLoader` of your own, for example one with a `LoadingManager`. It must have the meshopt decoder set (`loader.setMeshoptDecoder(MeshoptDecoder)`), because every converted file uses `EXT_meshopt_compression`. When left out, [`defaultAvatarLoader()`](#defaultavatarloader) is used.
-- `options.onProgress`: passed to `GLTFLoader.loadAsync`.
+- `options.onProgress`: passed to `GLTFLoader.loadAsync`. On a compressed response (a host that gzip-encodes `.glb` files, as GitHub Pages does) the event's `total` is the compressed `Content-Length` while `loaded` counts decoded bytes, so `loaded / total` reaches 1 before the file has arrived; divide `loaded` by the file's decoded size when you know it.
 - `options.castShadow`, `options.receiveShadow`, `options.hair`: see [`AvatarOptions`](#avataroptions).
 
-If loading fails, the error names the URL and keeps the loader's error as `cause`. Check that your host serves a glTF file at that path. Some hosts serve their HTML page for missing files.
+If loading fails, the error names the URL and keeps the loader's error as `cause`. Its hint follows the cause: a 404 or an HTML page served for a missing file points at the path, while a loader without the meshopt decoder is told to set one. An empty URL is refused before loading, and a file with no meshes (a clip set, say) is refused instead of giving an avatar with nothing in it.
 
 ```ts
 const avatar = await loadAvatar({ id: 'Female_Adult_01', lod: 'mid', baseUrl: '/avatars' });
@@ -61,7 +61,7 @@ function avatarFromGltf(
 ): Avatar;
 ```
 
-Wraps a glTF you loaded yourself (or anything with a `scene`). It takes ownership: from then on the returned `Avatar` owns the scene's geometries, materials and textures and frees them in `dispose()`. A second handle on the same scene shares them with the first: they are freed when the last handle or clone is disposed.
+Wraps a glTF you loaded yourself (or anything with a `scene`). It takes ownership: from then on the returned `Avatar` owns the scene's geometries, materials and textures and frees them in `dispose()`. A second handle on the same scene shares them with the first: they are freed when the last handle or clone is disposed, and the scene stays in place until the last handle on it is disposed.
 
 Wrap only a glTF that nothing else holds on to. A loader cache such as drei's `useGLTF` hands the same scene to every caller, and the avatar's `dispose()` would free textures and geometry that the cache, and everything else that took the scene from it, still use. Load with `loadAvatar` (or a `GLTFLoader` of your own) instead, and share copies with `clone()`.
 
@@ -151,7 +151,7 @@ A second copy with its own bones and face weights (three's `SkeletonUtils.clone`
 dispose(): void;
 ```
 
-Removes `scene` from its parent and disposes the skeletons' bone textures. The geometries, materials and textures are disposed too, unless a clone still uses them. Calling it twice does nothing.
+Removes `scene` from its parent and disposes the skeletons' bone textures. The geometries, materials and textures are disposed too, unless a clone still uses them. When another handle shares this scene, the scene stays in place with its skeletons until that handle is disposed too. Calling it twice does nothing.
 
 ## `AvatarAnimator`
 
@@ -426,7 +426,7 @@ new AvatarAnimator(avatar).play(clips.clipFor('idle', avatar)!);
 
 ### `loadClipSet(url, options?)`
 
-Loads a clip file and returns a `ClipSet`. `options.loader` is your own GLTFLoader (it needs the meshopt decoder); one with it is made when left out. `clipSetFromGltf(gltf)` does the same for a file you loaded yourself: pass the whole object GLTFLoader returns (on three before r180 the clips' info is read from its `parser.json`; see `clipInfo`).
+Loads a clip file and returns a `ClipSet`. `options.loader` is your own GLTFLoader (it needs the meshopt decoder); one with it is made when left out. A failed load throws as `loadAvatar` does: the error names the URL, keeps the loader's error as `cause`, and hints at the path or at the missing decoder, as the cause says. An empty URL is refused before loading, and a file with no clips (an avatar, say) is refused instead of giving an empty set. `clipSetFromGltf(gltf)` does the same for a file you loaded yourself: pass the whole object GLTFLoader returns (on three before r180 the clips' info is read from its `parser.json`; see `clipInfo`).
 
 ### `clipSetUrl(skeleton, baseUrl?)`
 

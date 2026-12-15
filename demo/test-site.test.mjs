@@ -97,12 +97,15 @@ test('serveFixtureSite serves a built site with the fixture in front, and says w
   closers.push(site.close);
   assert.ok(site.url.endsWith(SITE_PATH));
   assert.ok(site.report.avatars.length >= 1);
+  const served = await (await fetch(new URL('report.json', site.url))).json();
+  assert.deepEqual(served, site.report);
+  assert.deepEqual(Object.keys(served).sort(), ['avatars', 'copyright', 'upstream']);
   const first = site.report.avatars[0];
   const level = Object.values(first.lods)[0];
   const glb = await fetch(new URL(level.file, site.url));
   assert.equal(glb.status, 200);
   assert.equal((await glb.arrayBuffer()).byteLength, level.bytes);
-  assert.equal((await fetch(new URL(first.thumbnail, site.url))).headers.get('content-type'), 'image/webp');
+  assert.equal((await fetch(new URL(`thumbs/${first.name}.webp`, site.url))).headers.get('content-type'), 'image/webp');
   assert.equal((await fetch(new URL('animations/index.json', site.url))).status, 200);
   assert.equal(await (await fetch(site.url)).text(), '<p>demo</p>');
 
@@ -176,6 +179,7 @@ test('serveFixtureSite with `avatars` serves a long gallery from the same few fi
   assert.equal(site.report.avatars.length, catalogue.length);
   const served = await (await fetch(new URL('report.json', site.url))).json();
   assert.deepEqual(served, site.report);
+  assert.deepEqual(Object.keys(served).sort(), ['avatars', 'copyright', 'upstream']);
   assert.ok(served.avatars.some((a) => a.name === 'Sports_Male_01'));
   const last = served.avatars.at(-1);
   for (const level of Object.values(last.lods)) {
@@ -183,7 +187,7 @@ test('serveFixtureSite with `avatars` serves a long gallery from the same few fi
     assert.equal(glb.status, 200, level.file);
     assert.equal((await glb.arrayBuffer()).byteLength, level.bytes, level.file);
   }
-  const thumb = await fetch(new URL(last.thumbnail, site.url));
+  const thumb = await fetch(new URL(`thumbs/${last.name}.webp`, site.url));
   assert.equal(thumb.headers.get('content-type'), 'image/webp');
   await thumb.arrayBuffer();
   assert.equal((await fetch(new URL('Nobody_01.mid.glb', site.url))).status, 404);

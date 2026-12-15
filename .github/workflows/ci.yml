@@ -48,7 +48,7 @@ jobs:
       # The avatar table example's dev server: which avatar list it serves, and its 404s.
       - name: Avatar table example tests
         run: node --test examples/react-avatar-table/avatar-manifest.test.mjs
-      # Reads files only: the examples' dependency, lockfiles, source mode and workflows.
+      # Checks dependencies and workflows and stages temporary copies of the plain examples.
       - name: Examples tests
         run: node --test examples/examples.test.mjs
 
