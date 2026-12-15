@@ -137,7 +137,7 @@ export async function loadAvatar(source: string | AvatarRef, options: LoadAvatar
     throw loadFailure(url, cause);
   }
   let hasMesh = false;
-  gltf.scene.traverse((object) => {
+  gltf.scene?.traverse((object) => {
     if ((object as Mesh).isMesh) hasMesh = true;
   });
   if (!hasMesh) {
