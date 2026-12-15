@@ -8,6 +8,9 @@
 // that framing would put the face under the panel or off the right edge (a
 // phone in portrait), the face is centred below the panel instead, further
 // back when that is what it takes to fit the head and shoulders under it.
+// That only works when the screen is tall enough for the face under the
+// panel at all: a small phone on its side is not, so there the face stays
+// beside the panel, as it did before.
 
 const FACE_Y = 1.62;
 const CAMERA_Y = 1.66;
@@ -34,11 +37,21 @@ export function faceFraming(width, height, panel) {
   const pxPerMetre = height / (2 * TAN_HALF_FOV * DESKTOP_DISTANCE);
   const desktopCentreX = width / 2 + -DESKTOP_X * pxPerMetre;
   const faceHalfPx = FACE_HALF * pxPerMetre;
+  const besidePanel = {
+    position: [DESKTOP_X, CAMERA_Y, DESKTOP_DISTANCE],
+    target: [DESKTOP_X, FACE_Y, 0],
+  };
   if (desktopCentreX - faceHalfPx > panel.right + 8 && desktopCentreX + faceHalfPx < width - 8) {
-    return {
-      position: [DESKTOP_X, CAMERA_Y, DESKTOP_DISTANCE],
-      target: [DESKTOP_X, FACE_Y, 0],
-    };
+    return besidePanel;
+  }
+
+  // Below the panel needs room for the face itself, hair to chin, even at
+  // the furthest distance. Without it (568 by 320, where the space kept
+  // clear for the panel is taller than the screen) centring below would
+  // leave half the face under the panel, so stay beside it instead.
+  const minPxPerMetre = height / (2 * TAN_HALF_FOV * MAX_DISTANCE);
+  if (height - panel.bottom < (HEAD_TOP + CHIN) * minPxPerMetre) {
+    return besidePanel;
   }
 
   // Below the panel: fit the head and shoulders in the height left under it
@@ -50,7 +63,6 @@ export function faceFraming(width, height, panel) {
     belowPanel / (HEAD_TOP + CHIN + SHOULDERS),
     (width / 2 - 8) / HAIR_HALF,
   );
-  const minPxPerMetre = height / (2 * TAN_HALF_FOV * MAX_DISTANCE);
   const narrowPxPerMetre = Math.max(fitPxPerMetre, minPxPerMetre);
   const distance = height / (2 * TAN_HALF_FOV * narrowPxPerMetre);
 

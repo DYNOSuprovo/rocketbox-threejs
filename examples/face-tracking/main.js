@@ -45,8 +45,16 @@ scene.add(sun);
 const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 20);
 const controls = new OrbitControls(camera, renderer.domElement);
 let userMovedCamera = false;
-controls.addEventListener('start', () => {
-  userMovedCamera = true;
+// OrbitControls sends 'start' on a plain tap too, so watch for the camera
+// actually leaving the last framing instead: a tap then keeps reframing
+// on resize, a drag or a zoom does not.
+let framed = null;
+controls.addEventListener('change', () => {
+  if (!framed) return;
+  const moved = (now, then) => Math.hypot(now.x - then[0], now.y - then[1], now.z - then[2]);
+  if (moved(camera.position, framed.position) > 0.001 || moved(controls.target, framed.target) > 0.001) {
+    userMovedCamera = true;
+  }
 });
 
 function applyFraming() {
@@ -58,6 +66,7 @@ function applyFraming() {
   const shapeLines = shapesText.textContent ? shapesText.textContent.split('\n').length : 0;
   const clearBottom = rect.bottom + Math.max(0, 6 - shapeLines) * 13 + 20;
   const framing = faceFraming(innerWidth, innerHeight, { right: rect.right, bottom: clearBottom });
+  framed = framing;
   camera.position.set(...framing.position);
   controls.target.set(...framing.target);
   controls.update();

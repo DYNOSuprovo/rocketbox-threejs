@@ -56,3 +56,10 @@ test('a short narrow screen keeps the chin and ears on screen', () => {
   assert.ok(face.earLeft > 0 && face.earRight < 320, `ears at ${face.earLeft} and ${face.earRight}`);
   assert.ok(face.chin <= 568 - 8, `chin at ${face.chin}`);
 });
+
+test('a small phone on its side keeps the face beside the panel', () => {
+  // 568 by 320: the face just misses fitting beside the panel, and the
+  // space kept clear for the panel is taller than the screen, so there is
+  // no room below it either. Beside the panel is where it was visible.
+  assert.deepEqual(faceFraming(568, 320, PANEL), DESKTOP);
+});
