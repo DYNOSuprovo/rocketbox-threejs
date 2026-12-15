@@ -36,7 +36,7 @@
 
 import { appendFileSync } from 'node:fs';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+import { isMain } from '../pipeline/paths.mjs';
 
 export const DEFAULTS = {
   site: 'https://ch-bas.github.io/rocketbox-threejs/',
@@ -282,6 +282,6 @@ export async function main(argv, { stdout = process.stdout, stderr = process.std
   return 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   process.exitCode = await main(process.argv.slice(2));
 }

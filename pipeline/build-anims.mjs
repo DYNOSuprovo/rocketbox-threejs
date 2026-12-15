@@ -49,7 +49,7 @@ import { findBlender, probeBlender } from './blender.mjs';
 import { COPYRIGHT, LICENSE } from './copyright.mjs';
 import { animationFiles } from './download-anims.mjs';
 import { closeRotationLoop, closeVectorLoop, rotationSeamDeg, vectorSeam } from './loop-seam.mjs';
-import { checkId, inside } from './paths.mjs';
+import { checkId, inside, isMain } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'out', 'animations');
@@ -479,7 +479,7 @@ async function main() {
   console.log(`wrote ${join(OUT, 'index.json')}`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   main().catch((err) => {
     console.error(err);
     process.exit(1);
