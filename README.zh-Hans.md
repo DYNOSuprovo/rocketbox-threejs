@@ -188,7 +188,7 @@ const avatar = await loadAvatar({ id: 'Female_Adult_01', lod: 'mid', baseUrl: '/
 scene.add(avatar.scene);
 ```
 
-`lod` 可取 `'high'`、`'mid'`（默认）、`'low'` 或 `'full'`。`loadAvatar` 也接受普通 URL（`'/avatars/Female_Adult_01.full.glb'`），以及一个可选的、你自己的 `GLTFLoader`，它必须已设置 meshopt 解码器。
+`lod` 可取 `'high'`、`'mid'`（默认）、`'low'` 或 `'full'`。请使用非空的 `id`。`baseUrl` 上的查询参数会保留在文件 URL 的末尾。`loadAvatar` 也接受普通 URL（`'/avatars/Female_Adult_01.full.glb'`），以及一个可选的、你自己的 `GLTFLoader`，它必须已设置 meshopt 解码器。
 
 ### 设置面部形态键
 
@@ -338,7 +338,7 @@ npm run package                    # Release 压缩包和 index.json，输出到
 1. `pipeline/convert.py`（Blender）：FBX 转 glTF。根据磁盘上的纹理重建材质，应用骨架的缩放和旋转，使静止姿势以米为单位站在地面上，将每个顶点的蒙皮权重限制为 4 个，并把形态键导出为变形目标。
 2. `pipeline/build.mjs`（glTF-Transform、meshoptimizer、sharp）：针对每个级别，把身体移到不带变形目标的网格中，保留所选的面部形态键，简化 `low` 网格，缩放纹理并编码为 WebP，然后用 meshopt 对几何体进行量化和压缩。
 
-构建会同时处理多个虚拟形象；失败的虚拟形象会使本次运行以 1 退出，但不会中断其他虚拟形象。构建绝不会删除它无法替换的输出：缺少源文件的虚拟形象会被跳过，重新构建失败的虚拟形象会保留之前的文件。报告会把没有输出的虚拟形象列在 `failed` 中，把文件来自之前构建的虚拟形象列在 `stale` 中；`npm run package` 对这两种情况都会拒绝。在 Apple M3 Pro 上使用 `--jobs 4` 构建整个库约需 4 分钟。选项：
+构建会同时处理多个虚拟形象；失败的虚拟形象会使本次运行以 1 退出，但不会中断其他虚拟形象。构建绝不会删除它无法替换的输出：缺少源文件的虚拟形象会被跳过，重新构建失败的虚拟形象会保留之前的文件。报告会把没有输出的虚拟形象列在 `failed` 中，把文件来自之前构建的虚拟形象列在 `stale` 中；`npm run package` 对这两种情况都会拒绝，也会拒绝 `asset.copyright` 中没有 Rocketbox 版权声明的虚拟形象 `.glb`。在 Apple M3 Pro 上使用 `--jobs 4` 构建整个库约需 4 分钟。选项：
 
 ```bash
 npm run build -- --only Male_Adult_01          # 单个虚拟形象，115 个中任意一个
@@ -358,9 +358,9 @@ out/raw/                  Blender 的导出、convert.py 的发现、日志
 out/report.json           大小、三角形、骨骼、面部形态键、纹理、失败项
 ```
 
-发布版的缩略图是摆好姿势的：`node scripts/readme-images.mjs thumbs` 以无界面方式把每个虚拟形象渲染为 `idle_breathe` 动画中的姿势（需要 Playwright 和 GPU，全部 115 个约 20 秒），写入 `out/thumbs-posed/<Name>.webp`，尺寸与被替换的预览图相同，为 256 x 144。存在这些文件时，`npm run package` 会打包它们，缺少任何一个虚拟形象时则拒绝打包；演示页面也会显示它们。
+发布版的缩略图是摆好姿势的：`node scripts/readme-images.mjs thumbs` 以无界面方式把每个虚拟形象渲染为 `idle_breathe` 动画中的姿势（需要 Playwright 和 GPU，全部 115 个约 20 秒），写入 `out/thumbs-posed/<Name>.webp`，尺寸与被替换的预览图相同，为 256 x 144。存在这些文件时，演示页面会显示它们。
 
-随后 `npm run package`（`pipeline/package.mjs`）会写入 `out/release/`：每个级别一个 zip、缩略图 zip、动画 zip 以及 `index.json`（见 [下载](#下载)）。它会拒绝不完整的集合：报告中有失败项、虚拟形象数量与 `pipeline/avatars.json` 不一致、虚拟形象使用了不同的 `--morphs` 集合构建，或者片段文件缺失、与 `out/animations/index.json` 不匹配（见下文的动画构建步骤）。使用 `--allow-partial` 可以强制打包。
+随后 `npm run package`（`pipeline/package.mjs`）会写入 `out/release/`（或 `--out <dir>`）：每个级别一个 zip、缩略图 zip、动画 zip 以及 `index.json`（见 [下载](#下载)）。它会拒绝不完整的集合：报告中有失败项、虚拟形象数量与 `pipeline/avatars.json` 不一致、虚拟形象使用了不同的 `--morphs` 集合构建、片段文件缺失或与 `out/animations/index.json` 不匹配（见下文的动画构建步骤）、某个 `.glb` 的 `asset.copyright` 中没有 Rocketbox 版权声明，或者 `out/thumbs-posed/` 缺少某个虚拟形象，或其中某张摆好姿势的缩略图比对应虚拟形象的 `mid` 文件或其片段集（`out/animations/rocketbox-anims-<skeleton>.glb`）更旧；提示信息会指出较新的输入文件，以及重新渲染缩略图的命令。如果没有 `out/thumbs-posed/`，它会打包上游预览图并发出警告。使用 `--allow-partial` 可以强制打包，但虚拟形象的 `.glb` 缺少该声明时除外。只有当目标文件夹是之前的发布版时，才会先将其清空：`out/`、仓库根目录、二者的任一上级文件夹，以及包含任何非本脚本写入内容（包括已解压的压缩包）的非空文件夹都会被拒绝，并保持原样；`.DS_Store`、`Thumbs.db` 和 `desktop.ini` 则不会被改动。
 
 如需使用只有 `convert.py` 才有的选项（`--alpha clip` 用于 Alpha 裁剪的头发，`--no-roughness` 用于统一的粗糙度），可以在 Blender 中手动转换单个虚拟形象；然后用 `--skip-blender` 对其进行优化：
 
@@ -380,7 +380,7 @@ node pipeline/download-anims.mjs   # 50 个 FBX 片段（133.8 MB），下载到
 node pipeline/build-anims.mjs      # 先 Blender，再打包：out/animations/
 ```
 
-`download-anims.mjs` 会检查每个文件的大小并跳过已有的文件，因此可以中途停止后再次运行。`build-anims.mjs` 同时运行 4 个 Blender 进程（`--jobs <n>`），并跳过输出比源文件更新的片段；`--force` 重新转换全部片段，`--only <clip>` 只转换一个。它把两个片段文件和 `index.json` 写入 `out/animations/`。`npm run package` 会把它们作为 `rocketbox-threejs-animations.zip` 加入 Release；如果片段文件缺失或与 `index.json` 不匹配，则拒绝打包。
+`download-anims.mjs` 会检查每个文件的大小并跳过已有的文件，因此可以中途停止后再次运行。`build-anims.mjs` 同时运行 4 个 Blender 进程（`--jobs <n>`），并跳过原始导出比源文件更新、且报告中记录的源与 `clips.json` 所要求的一致的片段，因此更改某个片段的 `source` 会使其重新转换（`--pack-only` 不使用 Blender、只进行打包，它会拒绝来自其他源的导出）；`--force` 重新转换全部片段，`--only <clip>` 只转换一个。它把两个片段文件和 `index.json` 写入 `out/animations/`。`npm run package` 会把它们作为 `rocketbox-threejs-animations.zip` 加入 Release；如果片段文件缺失、与 `index.json` 不匹配，或 `asset.copyright` 中没有 Rocketbox 版权声明，则拒绝打包。
 
 演示页面用于浏览构建输出：
 
