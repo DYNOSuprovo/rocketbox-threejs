@@ -74,6 +74,12 @@ function applyHair(scene: Object3D, hair: HairOptions): void {
 export interface LoadAvatarOptions extends AvatarOptions {
   /** A loader of your own (say, with a LoadingManager or KTX2 support). The default has the meshopt decoder set. */
   loader?: GLTFLoader;
+  /**
+   * Passed to `GLTFLoader.loadAsync`. On a compressed response `event.total`
+   * is the compressed Content-Length while `event.loaded` counts decoded
+   * bytes, so `loaded / total` can reach 1 early; divide by the decoded
+   * size when you know it.
+   */
   onProgress?: (event: ProgressEvent) => void;
 }
 

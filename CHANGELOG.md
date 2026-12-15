@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Demo: the loading bar no longer reads 100 % while a fifth of the avatar file is still to come. It divided the decoded bytes received by the response's `Content-Length`, which on GitHub Pages is the gzip-compressed size; it now divides by the decoded size from the report, which also keeps it moving on a host that sends no `Content-Length`. The react-avatar-table example had the same division and is fixed the same way, and the `onProgress` documentation says why `loaded / total` misleads on compressed responses ([#174](https://github.com/ch-bas/rocketbox-threejs/issues/174)).
+
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
