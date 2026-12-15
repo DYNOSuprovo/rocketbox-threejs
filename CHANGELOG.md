@@ -14,7 +14,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- `pipeline/build-anims.mjs`, `pipeline/download.mjs`, `pipeline/download-anims.mjs`, `scripts/check-live.mjs` and `scripts/check-docs.mjs` run when started through a symlinked path instead of silently exiting 0; all use the shared `isMain` helper in `pipeline/paths.mjs`.
 - `node scripts/readme-images.mjs` with a mistyped target (such as `thumb` for `thumbs`) exits with an error listing the valid targets instead of rendering nothing and succeeding, and it picks the graphics backend per platform (the GPU on macOS, SwiftShader elsewhere, `DEMO_GL` to override) instead of always passing the macOS-only `--use-angle=metal`. `npm run package` refuses a posed thumbnail older than its avatar's `mid` file, so a rebuilt avatar cannot ship with the previous picture ([#26](https://github.com/ch-bas/rocketbox-threejs/issues/26)).
 - The clip sets (`rocketbox-anims-female.glb`, `rocketbox-anims-male.glb`) carry the Rocketbox copyright notice in `asset.copyright`, like the avatar files, and their `index.json` names the copyright and licence. `npm run package` refuses any `.glb` without the notice; existing clip sets need repacking with `node pipeline/build-anims.mjs --pack-only` before it accepts them ([#77](https://github.com/ch-bas/rocketbox-threejs/issues/77)).
 - The React Three Fiber example says so in its panel when an avatar file fails to load, naming the URL it tried and the `?base=` shortcut, instead of showing an empty canvas with the error only in the console; and it pulls the camera back by aspect ratio, so on a portrait phone all three people are in view head to toe ([#98](https://github.com/ch-bas/rocketbox-threejs/issues/98)).
@@ -26,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - CI: pull requests get their area labels again. GitHub refuses the `pull_request_target` trigger on a public repository by default, so the Labeler workflow never started; it now starts from a pull request's CI run, and can be run by hand ([#157](https://github.com/ch-bas/rocketbox-threejs/pull/157)).
 - CI: the Pages deploy asks a second time when Pages refuses a deployment because the one before is still in progress ([#157](https://github.com/ch-bas/rocketbox-threejs/pull/157)).
 - The pipeline downloaders no longer stop with a stack trace when the free space cannot be read (`statfs` failing, as on some network mounts, containers and FUSE filesystems): they print one warning that the free space could not be checked and carry on. Too little free space is still refused up front, naming `--no-space-check` ([#158](https://github.com/ch-bas/rocketbox-threejs/issues/158)).
+- `pipeline/build-anims.mjs`, `pipeline/download.mjs`, `pipeline/download-anims.mjs`, `scripts/check-live.mjs` and `scripts/check-docs.mjs` run when started through a symlinked path instead of silently exiting 0; all use the shared `isMain` helper in `pipeline/paths.mjs` ([#159](https://github.com/ch-bas/rocketbox-threejs/issues/159)).
 
 ## [0.1.3] - 2026-12-13
 
