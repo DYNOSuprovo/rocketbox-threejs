@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- An `AvatarAnimator` made while the avatar, or a parent of it, is at scale 0 no longer leaves the bounding spheres at radius 0 once the scale is back: the reach is measured on the first `update` after the scale returns, and a reach of 0 is never cached for a geometry with vertices, so clones made meanwhile are not poisoned either ([#166](https://github.com/ch-bas/rocketbox-threejs/issues/166)).
+
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
