@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The demo site has an SVG favicon from the brand mark and a `404.html` in the site's look, linking to the gallery and the examples. Each live example links back to the demo and to its source and carries a description; the four small ones have a heading and a main landmark. An avatar address now names itself in `canonical`, `og:url` and `og:title` instead of the home page ([#43](https://github.com/ch-bas/rocketbox-threejs/issues/43)).
+
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.

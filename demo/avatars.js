@@ -86,6 +86,19 @@ export function resolveRequest(avatars, avatarParam, lodParam) {
   return { avatar, lod };
 }
 
+// The site's own address, as the canonical and Open Graph tags name it.
+export const SITE_URL = 'https://ch-bas.github.io/rocketbox-threejs/';
+const HOME_TITLE = 'rocketbox-threejs: Rocketbox avatars for three.js';
+
+/**
+ * The canonical address and social title for a view: an avatar's own address
+ * (without the level, so the levels share one), else the home page's.
+ */
+export function pageMeta(avatar) {
+  if (!avatar) return { canonical: SITE_URL, ogTitle: HOME_TITLE };
+  return { canonical: `${SITE_URL}?avatar=${encodeURIComponent(avatar.id)}`, ogTitle: `${avatar.name} · rocketbox-threejs` };
+}
+
 // The page's views: the gallery, the examples (#examples) and the viewer
 // (?avatar=…). An avatar in the query wins over the hash.
 export const EXAMPLES_HASH = '#examples';

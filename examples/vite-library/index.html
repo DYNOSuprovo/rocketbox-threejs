@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="The rocketbox-threejs loader with Vite: two levels of detail, a crowd of 20 clones, clean disposal." />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
     <title>Rocketbox avatars: the loader library with Vite</title>
     <style>
       html,
@@ -24,16 +26,21 @@
         background: rgb(0 0 0 / 0.55);
         border-radius: 8px;
       }
+      #panel h1 { margin: 0 0 6px; font-size: 15px; }
+      #panel .back { margin: 8px 0 0; font-size: 12px; }
+      #panel a { color: #f3b04a; }
       #panel button {
         margin-top: 8px;
       }
     </style>
   </head>
   <body>
-    <div id="panel">
+    <main id="panel">
+      <h1>Rocketbox avatars: the loader library with Vite</h1>
       <div id="status">Loading…</div>
       <button id="unmount" type="button">Dispose everything</button>
-    </div>
+      <p class="back"><a href="../../">rocketbox-threejs demo</a> · <a href="https://github.com/ch-bas/rocketbox-threejs/tree/main/examples/vite-library">Source</a></p>
+    </main>
     <script type="module" src="./main.js"></script>
   </body>
 </html>

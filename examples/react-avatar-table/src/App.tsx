@@ -233,7 +233,8 @@ export function App() {
         <div className="header-tools">
           <AvatarPalette data={rows} recent={recent} onPick={select} />
           <p className="credit">
-            UI built with{' '}
+            <a href="../../">rocketbox-threejs demo</a> ·{' '}
+            <a href="https://github.com/ch-bas/rocketbox-threejs/tree/main/examples/react-avatar-table">Source</a> · UI built with{' '}
             <a href="https://frontfamily.com" target="_blank" rel="noreferrer">
               FrontFamily
             </a>
