@@ -122,6 +122,9 @@ function fixture(t) {
   writeFileSync(join(root, 'pipeline', 'avatars.json'), JSON.stringify({ avatars: [] }));
   writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '9.9.9' }));
   for (const name of ['LICENSE-ROCKETBOX.md', 'CREDITS.md']) writeFileSync(join(root, name), `${name}\n`);
+  // A release-named manifest in out/ itself (the case from the issue): the
+  // location check, not the content check, has to refuse `--out out`.
+  writeFileSync(join(root, 'out', 'index.json'), JSON.stringify({ name: 'rocketbox-threejs' }));
   writeFileSync(join(root, 'out', 'report.json'), JSON.stringify({
     avatars: [],
     lods: {},
@@ -160,16 +163,54 @@ test('a folder with a foreign index.json is refused and loses nothing', (t) => {
   assert.ok(existsSync(join(site, 'notes.md')));
 });
 
-test('--out out and --out . are refused and lose nothing', (t) => {
+test('--out out, --out . and --out .. are refused and lose nothing', (t) => {
   const { root, run } = fixture(t);
-  for (const out of ['out', '.']) {
+  // The fixture's out/ holds a release-named index.json, so only the
+  // location check can refuse these, and the messages say which folder
+  // each target was recognised as.
+  const cases = [
+    ['out', /is out\/ or a parent of it/],
+    ['.', /is the repository root or a parent of it/],
+    ['..', /is the repository root or a parent of it/],
+  ];
+  for (const [out, message] of cases) {
     const res = run('--out', out);
     assert.equal(res.status, 1, `${out}: ${res.stdout}`);
-    assert.match(res.stderr, /not emptying it/);
+    assert.match(res.stderr, message, out);
   }
+  // A symlink to out/ is out/, whatever its own name says.
+  symlinkSync(join(root, 'out'), join(root, 'link'), 'dir');
+  const linked = run('--out', 'link');
+  assert.equal(linked.status, 1, linked.stdout);
+  assert.match(linked.stderr, /is out\/ or a parent of it/);
   assert.ok(existsSync(join(root, 'out', 'report.json')));
+  assert.ok(existsSync(join(root, 'out', 'index.json')));
   assert.ok(existsSync(join(root, 'pipeline', 'package.mjs')));
   assert.ok(existsSync(join(root, 'package.json')));
+});
+
+test('--out OUT is refused as out/ on a case-insensitive disk', (t) => {
+  const { root, run } = fixture(t);
+  if (!existsSync(join(root, 'OUT'))) {
+    t.skip('case-sensitive disk: OUT would be a different folder');
+    return;
+  }
+  const res = run('--out', 'OUT');
+  assert.equal(res.status, 1, res.stdout);
+  assert.match(res.stderr, /is out\/ or a parent of it/);
+  assert.ok(existsSync(join(root, 'out', 'report.json')));
+});
+
+test('a folder with only a foreign index.json is refused by the name check', (t) => {
+  const { root, run } = fixture(t);
+  const site = join(root, 'site');
+  mkdirSync(site);
+  writeFileSync(join(site, 'index.json'), JSON.stringify({ name: 'someone-elses-release' }));
+
+  const res = run('--out', 'site');
+  assert.equal(res.status, 1, res.stdout);
+  assert.match(res.stderr, /its index\.json is not a rocketbox-threejs release manifest/);
+  assert.deepEqual(JSON.parse(readFileSync(join(site, 'index.json'), 'utf8')), { name: 'someone-elses-release' });
 });
 
 test('a second run into an earlier release folder still works', (t) => {
@@ -187,4 +228,31 @@ test('a second run into an earlier release folder still works', (t) => {
   assert.ok(!existsSync(join(root, 'release', 'rocketbox-threejs-old.zip')));
   assert.ok(existsSync(join(root, 'release', 'rocketbox-threejs-thumbs.zip')));
   assert.ok(existsSync(join(root, 'release', 'CREDITS.md')));
+});
+
+test('file-manager files in an earlier release are skipped and left alone', (t) => {
+  const { root, run } = fixture(t);
+  const first = run('--out', 'release');
+  assert.equal(first.status, 0, first.stderr);
+  // Finder and Explorer drop these in a folder they open; opening the
+  // release must not make every later run refuse it.
+  for (const name of ['.DS_Store', 'Thumbs.db', 'desktop.ini']) {
+    writeFileSync(join(root, 'release', name), `${name}\n`);
+  }
+
+  const second = run('--out', 'release');
+  assert.equal(second.status, 0, second.stderr);
+  for (const name of ['.DS_Store', 'Thumbs.db', 'desktop.ini']) {
+    assert.equal(readFileSync(join(root, 'release', name), 'utf8'), `${name}\n`);
+  }
+  assert.ok(existsSync(join(root, 'release', 'rocketbox-threejs-thumbs.zip')));
+
+  // A folder holding nothing but such a file is an empty target, not a
+  // refusal, and the file stays.
+  mkdirSync(join(root, 'fresh'));
+  writeFileSync(join(root, 'fresh', '.DS_Store'), 'finder\n');
+  const fresh = run('--out', 'fresh');
+  assert.equal(fresh.status, 0, fresh.stderr);
+  assert.equal(readFileSync(join(root, 'fresh', '.DS_Store'), 'utf8'), 'finder\n');
+  assert.ok(existsSync(join(root, 'fresh', 'index.json')));
 });

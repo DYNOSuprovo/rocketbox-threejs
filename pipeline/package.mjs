@@ -253,9 +253,11 @@ function animations() {
 }
 
 // `path` with symlinks resolved as far as it exists, so a link to out/ or to
-// the repository root is recognised as one.
+// the repository root is recognised as one. The native realpath also gives
+// the folder's real casing, so `--out OUT` is recognised as out/ on a
+// case-insensitive disk instead of falling through to the content check.
 function canonical(path) {
-  if (existsSync(path)) return realpathSync(path);
+  if (existsSync(path)) return realpathSync.native(path);
   const parent = dirname(path);
   return parent === path ? path : join(canonical(parent), basename(path));
 }
@@ -272,17 +274,24 @@ function within(ancestor, path) {
 // manifest (its `name`) and every entry is a file the packager writes (the
 // manifest, the notices, a `rocketbox-threejs-<level>.zip`). Anything else
 // is refused before a file is touched, so a mistyped `--out` cannot empty an
-// unrelated folder that happens to hold an index.json.
+// unrelated folder that happens to hold an index.json. The files a file
+// manager drops in a folder it opens (.DS_Store and friends) are the one
+// exception: they are skipped in the scan and left alone, so opening an
+// earlier release in Finder does not make every later run refuse it.
+const FILE_MANAGER_FILES = new Set(['.DS_Store', 'Thumbs.db', 'desktop.ini']);
+
 function checkReleaseDir(release) {
   const target = canonical(release);
-  for (const [path, what] of [[OUT, 'out/'], [ROOT, 'the repository root']]) {
+  // The root first: it is also a parent of out/, and the message should
+  // name the folder the target actually is.
+  for (const [path, what] of [[ROOT, 'the repository root'], [OUT, 'out/']]) {
     if (within(target, canonical(path))) {
       throw new Error(`${release} is ${what} or a parent of it: not emptying it`);
     }
   }
   if (!existsSync(release)) return [];
   if (!statSync(release).isDirectory()) throw new Error(`${release} is not a folder: not emptying it`);
-  const entries = readdirSync(release);
+  const entries = readdirSync(release).filter((entry) => !FILE_MANAGER_FILES.has(entry));
   if (!entries.length) return entries;
   const refuse = (why) => {
     throw new Error(`${release} is not empty and ${why}: not emptying it`);
