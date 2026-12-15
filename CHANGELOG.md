@@ -6,8 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The bug report template offers Examples as a part, the issue template chooser links questions to Discussions, and `CITATION.cff` lets GitHub offer "Cite this repository" for the Rocketbox paper ([#106](https://github.com/ch-bas/rocketbox-threejs/issues/106)).
+
 ### Changed
 
+- The npm package lists more keywords, and its README says the package is ESM-only and that TypeScript users need `@types/three` ([#106](https://github.com/ch-bas/rocketbox-threejs/issues/106)).
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
 
 ## [0.1.3] - 2026-12-13
