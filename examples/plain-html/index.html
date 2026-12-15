@@ -138,6 +138,9 @@
 
       // A blink every few seconds, so something moves on its own.
       renderer.setAnimationLoop((time) => {
+        // The display density can change without a resize event.
+        const pixelRatio = Math.min(devicePixelRatio, 2);
+        if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
         const phase = (time / 1000) % 4;
         const blink = phase < 0.15 ? Math.sin((phase / 0.15) * Math.PI) : 0;
         setMorph('AK_09_EyeBlinkLeft', blink);

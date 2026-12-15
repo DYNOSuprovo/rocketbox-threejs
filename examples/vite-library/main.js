@@ -124,6 +124,9 @@ async function mount() {
 const timer = new THREE.Timer();
 timer.connect(document); // no jump in time after the tab was hidden
 function frame(time) {
+  // The display density can change without a resize event.
+  const pixelRatio = Math.min(devicePixelRatio, 2);
+  if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
   timer.update(time);
   const delta = timer.getDelta();
   const shown = { mid: 0, low: 0 };

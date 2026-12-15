@@ -539,6 +539,9 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   // ---------- loop ----------
 
   function tick() {
+    // The display density can change without a resize event.
+    const pixelRatio = Math.min(devicePixelRatio, 2);
+    if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
     const now = seconds();
     current?.animator?.update(Math.min(0.1, now - lastTick));
     lastTick = now;

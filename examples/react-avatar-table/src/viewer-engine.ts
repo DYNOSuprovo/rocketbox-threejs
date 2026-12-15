@@ -220,6 +220,9 @@ export class ViewerEngine {
   }
 
   private tick(time: number) {
+    // The display density can change without a resize event.
+    const pixelRatio = Math.min(devicePixelRatio, 2);
+    if (this.renderer.getPixelRatio() !== pixelRatio) this.renderer.setPixelRatio(pixelRatio);
     this.timer.update(time);
     this.shown?.animator?.update(Math.min(0.1, this.timer.getDelta()));
     if (this.talking) this.talkFrame(this.timer.getElapsed());
