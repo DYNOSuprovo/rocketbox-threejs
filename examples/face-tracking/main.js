@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MEDIAPIPE_TO_AVATAR, otherSide } from './blendshapes.js';
+import { faceFraming } from './framing.js';
 
 // Where the .glb files are served from. Override with ?base=<url>.
 const AVATAR_BASE = new URLSearchParams(location.search).get('base') ?? './avatars/';
@@ -15,6 +16,7 @@ const MEDIAPIPE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAP
 const FACE_MODEL =
   'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 
+const panel = document.getElementById('panel');
 const status = document.getElementById('status');
 const cameraButton = document.getElementById('camera');
 const fakeButton = document.getElementById('fake');
@@ -38,17 +40,35 @@ const sun = new THREE.DirectionalLight(0xffffff, 2);
 sun.position.set(1, 2, 2);
 scene.add(sun);
 
-// The avatar is in metres, feet on y = 0, facing +Z: frame the face.
+// The avatar is in metres, feet on y = 0, facing +Z: frame the face, right
+// of the panel where it fits there and below it where it does not (a phone).
 const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 20);
-camera.position.set(-0.12, 1.66, 1.15);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(-0.12, 1.62, 0); // the face sits right of the panel
-controls.update();
+let userMovedCamera = false;
+controls.addEventListener('start', () => {
+  userMovedCamera = true;
+});
+
+function applyFraming() {
+  if (userMovedCamera) return;
+  const rect = panel.getBoundingClientRect();
+  // Keep room under the panel for the shape list (up to six 13 px lines)
+  // and for a status that wraps to a second line, so the face does not
+  // slide under the panel when tracking starts.
+  const shapeLines = shapesText.textContent ? shapesText.textContent.split('\n').length : 0;
+  const clearBottom = rect.bottom + Math.max(0, 6 - shapeLines) * 13 + 20;
+  const framing = faceFraming(innerWidth, innerHeight, { right: rect.right, bottom: clearBottom });
+  camera.position.set(...framing.position);
+  controls.target.set(...framing.target);
+  controls.update();
+}
+applyFraming();
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  applyFraming();
 });
 
 // --- avatar -------------------------------------------------------------------
@@ -272,6 +292,8 @@ cameraButton.disabled = false;
 fakeButton.disabled = false;
 status.textContent = `${AVATAR} is ready.`;
 if (new URLSearchParams(location.search).has('fake')) startFake();
+// The status text has its final height now: frame again for it.
+applyFraming();
 
 const timer = new THREE.Timer();
 timer.connect(document);

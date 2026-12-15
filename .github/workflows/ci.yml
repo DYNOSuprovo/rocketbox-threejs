@@ -51,6 +51,10 @@ jobs:
       # Reads files only: the examples' dependency, lockfiles, source mode and workflows.
       - name: Examples tests
         run: node --test examples/examples.test.mjs
+      # The face tracking example's camera framing: beside the panel on a
+      # wide screen, below it on a phone.
+      - name: Face tracking example tests
+        run: node --test examples/face-tracking/framing.test.mjs
 
       - name: Build
         run: npm run build --workspace rocketbox-threejs
