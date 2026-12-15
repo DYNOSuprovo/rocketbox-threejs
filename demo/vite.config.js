@@ -47,9 +47,10 @@ function catalog() {
 }
 
 // The demo serves the pipeline's output folder (out/) as its static files:
-// The dev server serves the full report; builds write a slim report with the
-// fields the gallery and viewer read. Both serve .glb files, thumbs/ and
-// animations/, never out/raw or out/release.
+// /report.json, /<Name>.<lod>.glb, /thumbs/<Name>.webp and /animations/. The
+// dev server serves report.json whole; a build writes a slim copy with only the
+// fields the gallery and viewer read, and copies only those files, never
+// out/raw (Blender's unoptimised exports, ~40 MB per avatar) or out/release.
 function copyAvatars() {
   return {
     name: 'copy-avatars',
