@@ -380,7 +380,7 @@ node pipeline/download-anims.mjs   # the 50 FBX clips (133.8 MB) into cache/Anim
 node pipeline/build-anims.mjs      # Blender, then packing: out/animations/
 ```
 
-`download-anims.mjs` checks each file's size and skips the files it already has, so it can be stopped and run again. `build-anims.mjs` runs 4 Blender processes at a time (`--jobs <n>`) and skips the clips whose output is newer than the source; `--force` converts all of them again and `--only <clip>` converts one. It writes the two clip files and `index.json` to `out/animations/`. `npm run package` adds them to the release as `rocketbox-threejs-animations.zip` and refuses to package when a clip file is missing, does not match `index.json`, or lacks the Rocketbox `asset.copyright` notice.
+`download-anims.mjs` checks each file's size and skips the files it already has, so it can be stopped and run again. `build-anims.mjs` runs 4 Blender processes at a time (`--jobs <n>`) and skips the clips whose raw export is newer than the source and whose report names the source `clips.json` asks for, so changing a clip's `source` converts it again (and `--pack-only`, which packs without Blender, refuses an export from another source); `--force` converts all of them again and `--only <clip>` converts one. It writes the two clip files and `index.json` to `out/animations/`. `npm run package` adds them to the release as `rocketbox-threejs-animations.zip` and refuses to package when a clip file is missing, does not match `index.json`, or lacks the Rocketbox `asset.copyright` notice.
 
 The demo page browses what the build wrote:
 

@@ -113,7 +113,7 @@ node pipeline/download-anims.mjs     # 50 FBX clips, 133.8 MB, into cache/Animat
 node pipeline/build-anims.mjs        # Blender, 4 at a time, then packing: out/animations/
 ```
 
-`download-anims.mjs` checks each file's size against `pipeline/animations.json` and skips the files it already has (`--only <clip>`, `--jobs <n>`, `--no-space-check` to skip the free-space check). `build-anims.mjs` skips the clips whose output is newer than the source; `--force` converts all of them again, `--only <clip>` converts one, `--jobs <n>` sets the number of Blender processes (default 4). It writes:
+`download-anims.mjs` checks each file's size against `pipeline/animations.json` and skips the files it already has (`--only <clip>`, `--jobs <n>`, `--no-space-check` to skip the free-space check). `build-anims.mjs` skips the clips whose raw export is newer than the source and whose report names the source `clips.json` asks for, so changing a clip's `source` converts it again (and `--pack-only`, which packs without Blender, refuses an export from another source); `--force` converts all of them again, `--only <clip>` converts one, `--jobs <n>` sets the number of Blender processes (default 4). It writes:
 
 ```
 out/animations/rocketbox-anims-female.glb   the 25 female clips, 1.32 MB

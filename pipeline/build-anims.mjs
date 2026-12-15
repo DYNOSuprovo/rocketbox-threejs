@@ -42,7 +42,7 @@
 // extras (`rocketbox`), next to the reference rig's rest pelvis height.
 
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -96,7 +96,6 @@ const children = new Set();
 
 function killChildren() {
   for (const child of children) child.kill('SIGTERM');
-  children.clear();
 }
 
 function run(cmd, args, label) {
@@ -123,22 +122,31 @@ function run(cmd, args, label) {
   });
 }
 
-/** Runs `fn` over `items`, `limit` at a time; after the first failure no new item starts. */
-async function mapLimit(items, limit, fn) {
+/**
+ * Runs `fn` over `items`, `limit` at a time; after the first failure no new
+ * item starts, `onFailure` runs (to stop the work still running), and the
+ * workers still running are waited for, so their cleanup happens before the
+ * first failure is thrown.
+ */
+async function mapLimit(items, limit, fn, onFailure) {
   let next = 0;
-  let failed = false;
+  let firstError = null;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (!failed && next < items.length) {
+    while (!firstError && next < items.length) {
       const i = next++;
       try {
         await fn(items[i], i);
       } catch (err) {
-        failed = true;
+        if (!firstError) {
+          firstError = err;
+          onFailure?.();
+        }
         throw err;
       }
     }
   });
-  await Promise.all(workers);
+  await Promise.allSettled(workers);
+  if (firstError) throw firstError;
 }
 
 const newer = (a, b) => statSync(a).mtimeMs >= statSync(b).mtimeMs;
@@ -174,7 +182,10 @@ function finishInterruptedExport(base) {
 }
 
 function discardTemps(base) {
-  for (const f of [`${base}.new.glb`, `${base}.new.json`]) rmSync(f, { force: true });
+  // The .new.json first: a kill between the two then leaves a lone .new.glb,
+  // never a lone .new.json for finishInterruptedExport to move beside the
+  // old .glb.
+  for (const f of [`${base}.new.json`, `${base}.new.glb`]) rmSync(f, { force: true });
 }
 
 async function convertAll(files, args) {
@@ -182,6 +193,8 @@ async function convertAll(files, args) {
   await probeBlender(blender);
   let done = 0;
   try {
+    // On the first failure the other Blenders are stopped and waited for
+    // (mapLimit), so each removes its own temporary export before exiting.
     await mapLimit(files, args.jobs, async (file) => {
       const base = rawBase(file);
       const glb = `${base}.glb`;
@@ -236,7 +249,7 @@ async function convertAll(files, args) {
         console.log(`  ${label}: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
       }
       done++;
-    });
+    }, killChildren);
   } catch (err) {
     killChildren();
     throw err;
@@ -559,7 +572,21 @@ async function main() {
   console.log(`wrote ${join(OUT, 'index.json')}`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Run as a command, not imported. Both paths are resolved with realpathSync:
+// a checkout may sit behind a symlink (on macOS the temp folder does,
+// /var -> /private/var), and comparing a symlinked argv[1] with the module's
+// real path would silently do nothing and exit 0. argv[1] may also be
+// undefined or name no file (a REPL, an import from a test): then this module
+// was imported, and importing it must stay side-effect-free.
+function isMain() {
+  try {
+    return process.argv[1] !== undefined && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
   main().catch((err) => {
     console.error(err);
     process.exit(1);

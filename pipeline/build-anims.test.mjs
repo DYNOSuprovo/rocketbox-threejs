@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
-  utimesSync, writeFileSync,
+  chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync,
+  rmSync, symlinkSync, utimesSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -48,7 +48,9 @@ async function fakeGlb(root) {
 }
 
 async function sandbox(t) {
-  const root = mkdtempSync(join(tmpdir(), 'rocketbox-anims-'));
+  // realpath: on macOS tmpdir() is /var/folders/..., a symlink to
+  // /private/var/..., and the script's entry guard compares real paths.
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'rocketbox-anims-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   cpSync(join(REPO, 'pipeline'), join(root, 'pipeline'), { recursive: true });
   symlinkSync(join(REPO, 'node_modules'), join(root, 'node_modules'), 'junction');
@@ -68,7 +70,9 @@ async function sandbox(t) {
   // The stand-in answers --version, logs the FBX of each conversion to
   // $FAKE_LOG, copies $FAKE_GLB to --output and writes a --report naming
   // the input as its source, as convert-anim.py does. With
-  // $FAKE_BLENDER_KILLS it writes nine bytes and is killed, mid-write.
+  // $FAKE_BLENDER_KILLS it writes nine bytes and is killed, mid-write. With
+  // $FAKE_BLENDER_FAILS naming one FBX, every conversion writes nine bytes,
+  // that one then fails, and the others hang until they are stopped.
   const blender = join(root, 'fake-blender.mjs');
   writeFileSync(
     blender,
@@ -82,12 +86,20 @@ appendFileSync(process.env.FAKE_LOG, basename(arg('--input')) + '\\n');
 if (process.env.FAKE_BLENDER_KILLS) {
   writeFileSync(arg('--output'), 'half a gl');
   process.kill(process.pid, 'SIGKILL');
+} else if (process.env.FAKE_BLENDER_FAILS) {
+  writeFileSync(arg('--output'), 'half a gl');
+  if (basename(arg('--input')) === process.env.FAKE_BLENDER_FAILS) {
+    setTimeout(() => process.exit(1), 300);
+  } else {
+    setInterval(() => {}, 1000);
+  }
+} else {
+  copyFileSync(process.env.FAKE_GLB, arg('--output'));
+  writeFileSync(arg('--report'), JSON.stringify({
+    source: basename(arg('--input')), restPelvisHeight: 1, duration: 1, frames: 31, travel: 0,
+    pelvisStart: [0, 1, 0], pelvisEnd: [0, 1, 0], pelvisMinHeight: 1, pelvisMaxHeight: 1,
+  }));
 }
-copyFileSync(process.env.FAKE_GLB, arg('--output'));
-writeFileSync(arg('--report'), JSON.stringify({
-  source: basename(arg('--input')), restPelvisHeight: 1, duration: 1, frames: 31, travel: 0,
-  pelvisStart: [0, 1, 0], pelvisEnd: [0, 1, 0], pelvisMinHeight: 1, pelvisMaxHeight: 1,
-}));
 `,
   );
   chmodSync(blender, 0o755);
@@ -103,6 +115,7 @@ function build({ root, env }, argv = [], extra = {}) {
   writeFileSync(env.FAKE_LOG, '');
   const res = spawnSync(process.execPath, [join(root, 'pipeline', 'build-anims.mjs'), '--jobs', '1', ...argv], {
     encoding: 'utf8',
+    timeout: 30_000,
     env: { ...process.env, ...env, ...extra },
   });
   const converted = readFileSync(env.FAKE_LOG, 'utf8').split('\n').filter(Boolean);
@@ -157,4 +170,36 @@ test('a conversion killed mid-write is converted again on the next run', async (
   const finished = build(box);
   assert.equal(finished.res.status, 0, finished.res.stderr);
   assert.deepEqual(finished.converted, ['f_idle_neutral_02.max.fbx', 'm_idle_neutral_02.max.fbx']);
+});
+
+test('a run killed between the renames is finished, not converted again', async (t) => {
+  const box = await sandbox(t);
+  assert.equal(build(box).res.status, 0);
+
+  // The changed source converted and its .glb was renamed into place, then
+  // the run was killed before the .json followed: old .json, new .glb and a
+  // lone .new.json naming the new source, for both skeletons.
+  writeClips(box.root, [{ ...CLIPS[0], source: 'idle_neutral_02' }, CLIPS[1]]);
+  for (const [skeleton, prefix] of [['female', 'f'], ['male', 'm']]) {
+    const base = raw(box.root, skeleton, 'idle');
+    copyFileSync(box.env.FAKE_GLB, `${base}.glb`);
+    const finished = { ...report(box.root, skeleton, 'idle'), source: `${prefix}_idle_neutral_02.max.fbx` };
+    writeFileSync(`${base}.new.json`, JSON.stringify(finished));
+    assert.equal(report(box.root, skeleton, 'idle').source, `${prefix}_idle_neutral_01.max.fbx`);
+  }
+
+  const recovered = build(box);
+  assert.equal(recovered.res.status, 0, recovered.res.stderr);
+  assert.deepEqual(recovered.converted, [], 'the finished export counts as fresh');
+  assert.equal(report(box.root, 'female', 'idle').source, 'f_idle_neutral_02.max.fbx');
+  assert.equal(report(box.root, 'male', 'idle').source, 'm_idle_neutral_02.max.fbx');
+  assert.deepEqual(temps(box.root), [], 'no temporary export is left behind');
+});
+
+test('with several jobs, a failing clip leaves no temporary export behind', async (t) => {
+  const box = await sandbox(t);
+  const failed = build(box, ['--jobs', '4'], { FAKE_BLENDER_FAILS: 'f_idle_neutral_01.max.fbx' });
+  assert.equal(failed.res.status, 1, failed.res.stdout);
+  assert.match(failed.res.stderr, /female idle: Blender exited with 1 with no output/);
+  assert.deepEqual(temps(box.root), [], 'the stopped conversions removed their temporary exports');
 });
