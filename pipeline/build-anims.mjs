@@ -21,7 +21,7 @@
 //   out/animations/raw/<skeleton>/<clip>.glb|json   Blender's export and facts
 //   out/animations/rocketbox-anims-female.glb       every female clip, no mesh
 //   out/animations/rocketbox-anims-male.glb         every male clip
-//   out/animations/index.json                       clip list, sizes, speeds
+//   out/animations/index.json                       clip list, sizes, speeds, licence
 //
 // What the packing does to each clip:
 //   - keeps a rotation track for every body bone (sampled, one key per frame
@@ -50,6 +50,7 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { findBlender, probeBlender } from './blender.mjs';
+import { COPYRIGHT, LICENSE } from './copyright.mjs';
 import { animationFiles } from './download-anims.mjs';
 import { closeRotationLoop, closeVectorLoop, rotationSeamDeg, vectorSeam } from './loop-seam.mjs';
 import { checkId, inside } from './paths.mjs';
@@ -348,8 +349,9 @@ function addClip(doc, buffer, nodes, raw, meta) {
   return kept;
 }
 
-function emptyDoc(rawFirst) {
+export function emptyDoc(rawFirst) {
   const doc = new Document();
+  doc.getRoot().getAsset().copyright = COPYRIGHT;
   const buffer = doc.createBuffer();
   const { scene, byName } = copyRig(rawFirst, doc);
   return { doc, buffer, scene, nodes: byName };
@@ -508,6 +510,8 @@ async function main() {
   const sourceBytes = files.reduce((n, f) => n + f.size, 0);
   const index = {
     note: 'Rocketbox animation clips converted for the rocketbox-threejs avatars; see docs/phase3.md',
+    copyright: COPYRIGHT,
+    license: LICENSE,
     fps: shortlist.fps,
     sourceBytes,
     skeletons: Object.fromEntries(

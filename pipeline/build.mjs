@@ -66,6 +66,7 @@ import {
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import { findBlender, probeBlender } from './blender.mjs';
+import { COPYRIGHT } from './copyright.mjs';
 import { avatarFiles } from './download.mjs';
 import { checkId, inside } from './paths.mjs';
 
@@ -79,8 +80,6 @@ const CONVERT = join(ROOT, 'pipeline', 'convert.py');
 const CATALOGUE = JSON.parse(readFileSync(join(ROOT, 'pipeline', 'avatars.json'), 'utf8'));
 const UPSTREAM = JSON.parse(readFileSync(join(ROOT, 'pipeline', 'upstream.json'), 'utf8'));
 
-// Written into every .glb (asset.copyright) and shipped next to them.
-const COPYRIGHT = 'Copyright (c) 2020 Microsoft. Microsoft Rocketbox, MIT License';
 const NOTICES = ['LICENSE-ROCKETBOX.md', 'CREDITS.md'];
 
 // Levels of detail. Upstream ships one mesh level (hipoly) in these FBX files,
