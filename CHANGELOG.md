@@ -6,8 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The bug report template offers Examples as a part, the issue template chooser links questions to Discussions, and `CITATION.cff` lets GitHub offer "Cite this repository" for the Rocketbox paper. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#194](https://github.com/ch-bas/rocketbox-threejs/pull/194), [#106](https://github.com/ch-bas/rocketbox-threejs/issues/106)).
+
 ### Changed
 
+- The npm package lists more keywords, and its README says that TypeScript users need `@types/three`. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#194](https://github.com/ch-bas/rocketbox-threejs/pull/194), [#106](https://github.com/ch-bas/rocketbox-threejs/issues/106)).
 - The demo downloads a smaller gallery report without build diagnostics. The gallery and viewer still show the same stats, and the full report remains in the release assets. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#154](https://github.com/ch-bas/rocketbox-threejs/pull/154), [#88](https://github.com/ch-bas/rocketbox-threejs/issues/88)).
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
 - `SECURITY.md` names the supported versions: security fixes go to `main` and to the latest release only, not to older releases. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#192](https://github.com/ch-bas/rocketbox-threejs/pull/192), [#27](https://github.com/ch-bas/rocketbox-threejs/issues/27)).

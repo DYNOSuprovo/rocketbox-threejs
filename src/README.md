@@ -23,6 +23,8 @@ Load the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)
 npm install rocketbox-threejs three
 ```
 
+TypeScript users also need `@types/three` (`npm install --save-dev @types/three`): without it, `tsc` reports TS7016 in this package's own `.d.ts` files, or, with `skipLibCheck: true`, quietly treats the three.js types as `any` instead.
+
 The package holds the loader only. The `.glb` files (the avatars in each level, and the two clip sets) are zips on the [releases page](https://github.com/ch-bas/rocketbox-threejs/releases): download the ones you need and serve them from your own host, for example under `/avatars` and `/animations`.
 
 ## Use
