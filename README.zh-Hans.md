@@ -157,7 +157,7 @@ Rocketbox 的动画制作在两套骨骼上，一套女性，一套男性。[候
 
 可直接参考的可运行示例位于 [`examples/`](examples/)：一个无需构建步骤的 HTML 单文件、基于 Vite 的加载器示例（两个细节层级的人群）、React Three Fiber、MediaPipe 面部捕捉，以及用 FrontFamily 构建的头像表格和 three.js 查看器（[`examples/react-avatar-table/`](examples/react-avatar-table/)）。也可以[在演示网站上在线试用](https://ch-bas.github.io/rocketbox-threejs/#examples)。
 
-从 npm 安装加载器；three.js 是 peer dependency：
+从 npm 安装加载器；three.js 是 peer dependency。该包仅支持 ESM（没有 CommonJS 构建）：请用 `import` 加载，或在 Node 22.12+ 和 20.19+ 上用 `require()` 加载；更旧的版本请使用 `await import('rocketbox-threejs')`：
 
 ```bash
 npm install rocketbox-threejs three
@@ -208,7 +208,7 @@ avatar.resetMorphs();
 由你的应用提供片段文件，例如放在 `/animations/` 下，并加载与虚拟形象匹配的那一套。`clipFor` 返回适配该虚拟形象体型的片段；`AvatarAnimator` 以交叉淡入淡出的方式播放它。
 
 ```ts
-import { Timer } from 'three';
+import { Timer } from 'three'; // r179 或更高版本，见下文
 import { AvatarAnimator, clipInfo, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // 基于该虚拟形象骨骼制作的片段集。儿童与两套骨骼都不匹配：
@@ -243,7 +243,7 @@ if (walk) {
 
 `direction` 是地面上的单位 `Vector3`；虚拟形象面朝 +Z。`clipSkeletonFor` 返回 `'female'`、`'male'` 或 `null`。有四名女性是基于男性骨骼制作的，它也能为她们找到正确的片段集。片段文件需要 meshopt 解码器：`loadClipSet` 会创建一个带解码器的 `GLTFLoader`，也可以通过 `{ loader }` 传入你自己的加载器。
 
-`AvatarAnimator` 也能播放其他任何轨道使用 Biped 骨骼名称（`Bip01 Pelvis` 或 `Bip01_Pelvis` 等）的 `AnimationClip`。`Timer` 取代了 `Clock`，后者在 three.js r187 中已被弃用（会输出警告）。
+`AvatarAnimator` 也能播放其他任何轨道使用 Biped 骨骼名称（`Bip01 Pelvis` 或 `Bip01_Pelvis` 等）的 `AnimationClip`。`Timer` 取代了 `Clock`，后者在 three.js r183 中已被弃用（会输出警告）。`Timer` 从 r179 起属于 `three`：在 r160 到 r178 上，请改从 `three/addons/misc/Timer.js` 导入；在 r174 之前还要去掉 `timer.connect(document)`，那些版本会自动处理。
 
 动画器还会在片段移动身体时，让每个网格的包围球始终围绕身体，因此从起始位置走开的虚拟形象仍会在所在位置被绘制和拾取；`bounds: false` 可关闭此行为（[原理](docs/api.md#bounds-and-culling)）。
 

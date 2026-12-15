@@ -159,7 +159,7 @@ Los archivos FBX fuente de estos clips ocupan 133.8 MB, así que los archivos gl
 
 En [`examples/`](examples/) tienes ejemplos ejecutables para copiar: un único archivo HTML sin paso de build, el cargador con Vite (una multitud con dos niveles de detalle), React Three Fiber, seguimiento facial con MediaPipe y una tabla de avatares hecha con FrontFamily junto a un visor de three.js ([`examples/react-avatar-table/`](examples/react-avatar-table/)). También puedes [probarlos en vivo en el sitio de demostración](https://ch-bas.github.io/rocketbox-threejs/#examples).
 
-Instala el cargador desde npm; three.js es una dependencia peer:
+Instala el cargador desde npm; three.js es una dependencia peer. El paquete es solo ESM (no hay compilación CommonJS): cárgalo con `import`, o con `require()` en Node 22.12+ y 20.19+; en versiones anteriores usa `await import('rocketbox-threejs')`:
 
 ```bash
 npm install rocketbox-threejs three
@@ -210,7 +210,7 @@ avatar.resetMorphs();
 Sirve los archivos de clips desde tu aplicación, por ejemplo desde `/animations/`, y carga el conjunto que corresponde al avatar. `clipFor` devuelve un clip ajustado al cuerpo de ese avatar; `AvatarAnimator` lo reproduce con fundidos cruzados.
 
 ```ts
-import { Timer } from 'three';
+import { Timer } from 'three'; // r179 o posterior, ver más abajo
 import { AvatarAnimator, clipInfo, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // El conjunto de clips creado sobre el esqueleto de este avatar. Los niños no
@@ -245,7 +245,7 @@ if (walk) {
 
 `direction` es un `Vector3` unitario sobre el suelo; los avatares miran hacia +Z. `clipSkeletonFor` devuelve `'female'`, `'male'` o `null`. Cuatro mujeres están construidas sobre el esqueleto masculino, y la función encuentra el conjunto correcto para ellas. Los archivos de clips necesitan el decodificador meshopt: `loadClipSet` crea un `GLTFLoader` con él, o acepta el tuyo como `{ loader }`.
 
-`AvatarAnimator` también reproduce cualquier otro `AnimationClip` cuyas pistas usen los nombres de huesos de Biped (`Bip01 Pelvis` o `Bip01_Pelvis`, …). `Timer` sustituye a `Clock`, que three.js r187 marca como obsoleto (muestra una advertencia).
+`AvatarAnimator` también reproduce cualquier otro `AnimationClip` cuyas pistas usen los nombres de huesos de Biped (`Bip01 Pelvis` o `Bip01_Pelvis`, …). `Timer` sustituye a `Clock`, que three.js r183 marca como obsoleto (muestra una advertencia). `Timer` forma parte de `three` desde r179: de r160 a r178, impórtalo en su lugar desde `three/addons/misc/Timer.js`, y antes de r174 omite también `timer.connect(document)`, que esa versión hace por sí sola.
 
 El animador también mantiene la esfera envolvente de cada malla alrededor del cuerpo mientras un clip lo mueve, de modo que un avatar que se aleja de donde empezó se sigue dibujando y se puede seleccionar allí; `bounds: false` lo desactiva ([cómo](docs/api.md#bounds-and-culling)).
 

@@ -197,7 +197,7 @@ export async function walkAcross(scene: Scene, renderer: WebGLRenderer, camera: 
 }
 ```
 
-This sample is type-checked against `src/` (with the import pointed at `src/lib/index.ts`). The clip files need the meshopt decoder: `loadClipSet` makes a GLTFLoader with it, or pass your own as `{ loader }`.
+This sample is type-checked against `src/` (with the import pointed at `src/lib/index.ts`). `Timer` is part of `three` since r179; for older versions see [`update`](api.md#updatedelta). The clip files need the meshopt decoder: `loadClipSet` makes a GLTFLoader with it, or pass your own as `{ loader }`.
 
 ## Demo
 
