@@ -2,7 +2,9 @@
 // report.json) or the command line, so a bad entry can never read or write
 // outside cache/ or out/.
 
+import { realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const ID = /^[\w-]+$/;
 
@@ -20,4 +22,18 @@ export function inside(root, ...parts) {
     throw new Error(`path escapes ${root}: ${parts.join('/')}`);
   }
   return full;
+}
+
+/**
+ * True when the module at `moduleUrl` is the script Node was started with.
+ * Both paths are resolved, so a checkout or script reached through a symlink
+ * still runs instead of silently exiting 0.
+ */
+export function isMain(moduleUrl) {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(moduleUrl));
+  } catch {
+    return false;
+  }
 }

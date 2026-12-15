@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { animParams, filterAvatars, groupMorphs, mergeAvatars, morphLabel, paramOff, resolveRequest, snippet, viewFor } from './avatars.js';
+import { animParams, faceWeights, filterAvatars, groupMorphs, loadingFraction, mergeAvatars, morphLabel, paramOff, resolveRequest, snippet, viewFor } from './avatars.js';
 
 const catalog = [
   { id: 'Female_Adult_01', category: 'adults', gender: 'female', age: 'adult', profession: null },
@@ -109,6 +109,19 @@ test('animParams reads the animation switches of one URL', () => {
   assert.equal(q('animTime=').animTime, 0); // Number('') is 0: a bare animTime freezes the first frame
 });
 
+test('faceWeights clamps URL weights to 0–1 and ignores non-numbers', () => {
+  const q = (s) => faceWeights(new URLSearchParams(s));
+  assert.deepEqual([...q('AK_25_JawOpen=5')], [['AK_25_JawOpen', 1]]);
+  assert.deepEqual([...q('AK_25_JawOpen=-1')], [['AK_25_JawOpen', 0]]);
+  assert.deepEqual([...q('AK_25_JawOpen=0.5&AA_VI_13_O=2')], [
+    ['AK_25_JawOpen', 0.5],
+    ['AA_VI_13_O', 1],
+  ]);
+  assert.deepEqual([...q('AK_25_JawOpen=abc&AU_01_X=&avatar=Chef_Female_09')], []);
+  assert.deepEqual([...q('AK_25_JawOpen=Infinity&AA_VI_13_O=-Infinity')], []);
+  assert.deepEqual([...q('AK_25_JawOpen=5&AK_25_JawOpen=0.25')], [['AK_25_JawOpen', 0.25]]);
+});
+
 test('viewFor picks the view of a URL: viewer, examples or gallery', () => {
   assert.equal(viewFor('', ''), 'gallery');
   assert.equal(viewFor('', '#examples'), 'examples');
@@ -129,4 +142,24 @@ test('pasted IDs and display names select the exact avatar without bypassing fac
     assert.deepEqual(filterAvatars(avatars, { q }).map((avatar) => avatar.id), ['Male_Adult_01']);
     assert.deepEqual(filterAvatars(avatars, { q, profession: 'Business' }), []);
   }
+});
+
+test('loadingFraction divides decoded bytes by the decoded size, not the compressed total', () => {
+  // The numbers from #174: GitHub Pages sent Female_Adult_01.mid.glb
+  // gzip-encoded, Content-Length 1,027,782 for a 1,284,072-byte file, and the
+  // bar read 100 % at 1,049,696 decoded bytes (82 % of the file).
+  const size = 1284072;
+  const compressed = { loaded: 1049696, total: 1027782, lengthComputable: true };
+  assert.ok(Math.abs(loadingFraction(compressed, size) - 1049696 / size) < 1e-12);
+  assert.ok(loadingFraction(compressed, size) < 0.82);
+  // No Content-Length: the report size still moves the bar.
+  assert.equal(loadingFraction({ loaded: size / 2, total: 0, lengthComputable: false }, size), 0.5);
+  // The fraction never passes 1, and never goes below 0.
+  assert.equal(loadingFraction({ loaded: size, total: 1027782, lengthComputable: true }, size), 1);
+  assert.equal(loadingFraction({ loaded: size * 2, total: 1027782, lengthComputable: true }, size), 1);
+  assert.equal(loadingFraction({ loaded: -1, total: 1027782, lengthComputable: true }, size), 0);
+  // A report without a size falls back to the event total; with neither, 0.
+  assert.equal(loadingFraction({ loaded: 25, total: 100, lengthComputable: true }, 0), 0.25);
+  assert.equal(loadingFraction({ loaded: 25, total: 100, lengthComputable: true }, undefined), 0.25);
+  assert.equal(loadingFraction({ loaded: 25, total: 0, lengthComputable: false }, 0), 0);
 });

@@ -22,6 +22,17 @@
         padding: 10px 12px;
         background: rgb(0 0 0 / 0.55);
         border-radius: 8px;
+        max-width: min(420px, calc(100vw - 48px));
+      }
+      .panel .error {
+        margin: 8px 0 0;
+        color: #ffb4a2;
+        overflow-wrap: anywhere;
+      }
+      .panel .error code {
+        white-space: nowrap;
+        /* Small enough that the whole ?base= hint fits a phone panel. */
+        font-size: min(0.92em, 2.9vw);
       }
       .panel label {
         display: block;
