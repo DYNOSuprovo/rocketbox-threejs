@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The API reference (`docs/api.md`) now gives a signature for every export of `src/lib/index.ts`: the clip-set half (`loadClipSet`, `clipSetFromGltf`, `clipSetUrl`, `clipSkeletonFor`, `ClipSet` with its `clips` map and constructor, `clipInfo`, `restMeasures`, `scaleRootMotion`, `CLIP_RIG_LEG_LENGTHS`) and its types (`ClipSkeleton`, `RootMotion`, `ClipInfo`, `RestMeasures`, `LoadClipSetOptions`, `ClipSetSource`) were missing or one clause each, and the section sat after **Types**. The import block and contents list name the clip exports, the child fallback in `src/README.md` now agrees with the reference (by gender, not always `'female'`), and the import claim no longer says there are no side effects: the loaders import three's `MeshoptDecoder`, which starts instantiating its WebAssembly decoder on load. A test fails when an export is not mentioned in the reference ([#60](https://github.com/ch-bas/rocketbox-threejs/issues/60)).
+
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.3.
