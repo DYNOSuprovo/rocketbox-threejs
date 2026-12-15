@@ -20,14 +20,15 @@ npm run dev                # or: npm run build && npm run preview
 
 `npm install` takes `rocketbox-threejs` from npm, at the version pinned in `package.json`, as your own app would (`npm install rocketbox-threejs three`). Nothing has to be built at the repository root.
 
-The avatars are not in git. Either add `?base=https://ch-bas.github.io/rocketbox-threejs/` to the page URL, which loads them from the project's site, or copy the two files this example shows from a build's `out/` folder or an unzipped [release zip](https://github.com/ch-bas/rocketbox-threejs/releases):
+The avatars are not in git. Either add `?base=https://ch-bas.github.io/rocketbox-threejs/` to the page URL, which loads them from the project's site, or copy the two avatar files and the clip file this example uses from a build's `out/` folder or an unzipped [release zip](https://github.com/ch-bas/rocketbox-threejs/releases):
 
 ```bash
 mkdir -p public/avatars/animations
 cp ../../out/Male_Adult_01.mid.glb ../../out/Male_Adult_01.low.glb public/avatars/
 cp ../../out/animations/rocketbox-anims-male.glb public/avatars/animations/
 ```
-For animations, you can also unpack `rocketbox-threejs-animations.zip` from the [release zip](https://github.com/ch-bas/rocketbox-threejs/releases) into `public/avatars/animations/` (or build them into `out/animations/`).
+
+For animations, you can also unpack `rocketbox-threejs-animations.zip` from the [releases page](https://github.com/ch-bas/rocketbox-threejs/releases) into `public/avatars/animations/` (or build them into `out/animations/`).
 
 ### Against the loader in this repository
 
