@@ -5,7 +5,7 @@ import { AvatarAnimator, clipSetUrl, clipSkeletonFor, loadAvatar, loadClipSet } 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { TALK_SEQUENCE, animParams, groupMorphs, morphLabel, snippet } from './avatars.js';
+import { TALK_SEQUENCE, animParams, groupMorphs, lodNote, lodSummary, morphLabel, snippet } from './avatars.js';
 
 const $ = (id) => document.getElementById(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -376,6 +376,8 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     const seg = $('lods');
     const hadFocus = seg.contains(document.activeElement);
     seg.replaceChildren();
+    // One column per level the avatar has, so three levels use the full row.
+    seg.style.gridTemplateColumns = `repeat(${record.lods.length}, minmax(0, 1fr))`;
     for (const l of record.lods) {
       const s = record.report.lods[l];
       const id = `lod-${l}`;
@@ -393,12 +395,27 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       const size = document.createElement('span');
       size.className = 'seg-size';
       size.textContent = fmtMB(s.bytes);
-      label.append(name, size);
+      // What the level is, from the report, readable before it is loaded:
+      // the compact line in the picker, the full words as its title.
+      const detail = document.createElement('span');
+      detail.className = 'seg-detail';
+      const width = s.textures?.[0]?.width;
+      detail.textContent = [
+        Number.isFinite(width) ? `${fmtInt(width)}px` : null,
+        Number.isFinite(s.triangles) ? `${fmtInt(s.triangles)} tris` : null,
+        Number.isFinite(s.morphTargets) ? `${fmtInt(s.morphTargets)} shapes` : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      label.title = `${l}: ${lodSummary(s)}`;
+      if (l === 'full') label.classList.add('seg-variant');
+      label.append(name, size, detail);
       input.addEventListener('change', () => {
         if (input.checked) navigate(viewerHref(record.id, l), { replace: true });
       });
       seg.append(input, label);
     }
+    $('lod-note').textContent = lodNote(record.report.lods, lod);
     if (hadFocus) seg.querySelector('input:checked')?.focus();
     const i = avatars.indexOf(record);
     const prev = avatars[(i - 1 + avatars.length) % avatars.length];

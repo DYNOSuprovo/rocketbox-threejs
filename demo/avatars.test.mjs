@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { animParams, filterAvatars, groupMorphs, mergeAvatars, morphLabel, paramOff, resolveRequest, snippet, viewFor } from './avatars.js';
+import { animParams, filterAvatars, groupMorphs, lodNote, lodSummary, mergeAvatars, morphLabel, paramOff, resolveRequest, snippet, viewFor } from './avatars.js';
 
 const catalog = [
   { id: 'Female_Adult_01', category: 'adults', gender: 'female', age: 'adult', profession: null },
@@ -129,4 +129,34 @@ test('pasted IDs and display names select the exact avatar without bypassing fac
     assert.deepEqual(filterAvatars(avatars, { q }).map((avatar) => avatar.id), ['Male_Adult_01']);
     assert.deepEqual(filterAvatars(avatars, { q, profession: 'Business' }), []);
   }
+});
+
+test('lodSummary and lodNote describe each level from the report alone', () => {
+  const level = (width, triangles, morphTargets, morphTargetNames = []) => ({
+    textures: [{ width }],
+    triangles,
+    morphTargets,
+    morphTargetNames,
+  });
+  const lods = {
+    high: level(2048, 8732, 67, ['AK_25_JawOpen']),
+    mid: level(1024, 8732, 67, ['AK_25_JawOpen']),
+    low: level(512, 5160, 67, ['AK_25_JawOpen']),
+    full: level(1024, 8732, 175, ['AK_25_JawOpen', 'AU_01_InnerBrowRaiser', 'SR_01_Cheek_Puff_Left', 'HB_01_TongueOut']),
+  };
+  assert.equal(lodSummary(lods.high), '2,048 px · 8,732 triangles · 67 face shapes');
+  assert.equal(lodSummary({ triangles: 5160 }), '5,160 triangles');
+  assert.equal(lodSummary(null), '');
+  // full adds face shapes only: the note must not read as a quality step.
+  assert.equal(
+    lodNote(lods, 'full'),
+    'full is mid plus 108 face shapes (FACS, SRanipal, Extras), with the same 1,024 px textures and the same 8,732 triangles — not higher texture or mesh detail.',
+  );
+  assert.equal(lodNote(lods, 'mid'), 'mid: 1,024 px · 8,732 triangles · 67 face shapes.');
+  assert.equal(
+    lodNote(lods, 'low'),
+    'low: 512 px textures (mid: 1,024 px), 5,160 triangles (mid: 8,732), the same face shapes as mid.',
+  );
+  assert.equal(lodNote(lods, 'nope'), '');
+  assert.equal(lodNote({ full: lods.full }, 'full'), 'full: 1,024 px · 8,732 triangles · 175 face shapes.');
 });

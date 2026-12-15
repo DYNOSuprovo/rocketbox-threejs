@@ -123,6 +123,70 @@ export const MORPH_GROUPS = [
   { key: 'extras', label: 'Extras', test: (n) => n.startsWith('HB_') },
 ];
 
+const fmtCount = (n) => Math.round(n).toLocaleString('en-GB');
+
+/**
+ * What one level is, from its report.json entry: "2048 px · 8,732 triangles
+ * · 67 face shapes". Fields the report does not carry are left out.
+ */
+export function lodSummary(stats) {
+  if (!stats) return '';
+  const parts = [];
+  const width = stats.textures?.[0]?.width;
+  if (Number.isFinite(width)) parts.push(`${fmtCount(width)} px`);
+  if (Number.isFinite(stats.triangles)) parts.push(`${fmtCount(stats.triangles)} triangles`);
+  if (Number.isFinite(stats.morphTargets)) parts.push(`${fmtCount(stats.morphTargets)} face shapes`);
+  return parts.join(' · ');
+}
+
+/**
+ * One sentence on how a level differs from `mid`, from the report alone.
+ * `full` is a variant of `mid` with more face shapes, not a step up in
+ * texture or mesh detail, and the sentence says so in the report's numbers.
+ */
+export function lodNote(lods, lod) {
+  const stats = lods?.[lod];
+  if (!stats) return '';
+  const summary = lodSummary(stats);
+  const mid = lods?.mid;
+  if (lod === 'mid' || !mid) return summary ? `${lod}: ${summary}.` : '';
+  const width = stats.textures?.[0]?.width;
+  const midWidth = mid.textures?.[0]?.width;
+  const extraShapes = (stats.morphTargets ?? NaN) - (mid.morphTargets ?? NaN);
+  if (lod === 'full' && extraShapes > 0) {
+    const known = new Set(mid.morphTargetNames ?? []);
+    const added = (stats.morphTargetNames ?? []).filter((n) => !known.has(n));
+    const groups = groupMorphs(added).map((g) => g.label);
+    const sets = groups.length ? ` (${groups.join(', ')})` : '';
+    const same = [];
+    if (Number.isFinite(width) && width === midWidth) same.push(`the same ${fmtCount(width)} px textures`);
+    if (Number.isFinite(stats.triangles) && stats.triangles === mid.triangles) {
+      same.push(`the same ${fmtCount(stats.triangles)} triangles`);
+    }
+    const tail = same.length ? `, with ${same.join(' and ')}` : '';
+    return `full is mid plus ${fmtCount(extraShapes)} face shapes${sets}${tail} — not higher texture or mesh detail.`;
+  }
+  const diffs = [];
+  if (Number.isFinite(width) && Number.isFinite(midWidth)) {
+    diffs.push(width === midWidth ? 'the same textures as mid' : `${fmtCount(width)} px textures (mid: ${fmtCount(midWidth)} px)`);
+  }
+  if (Number.isFinite(stats.triangles) && Number.isFinite(mid.triangles)) {
+    diffs.push(
+      stats.triangles === mid.triangles
+        ? 'the same triangles as mid'
+        : `${fmtCount(stats.triangles)} triangles (mid: ${fmtCount(mid.triangles)})`,
+    );
+  }
+  if (Number.isFinite(extraShapes)) {
+    diffs.push(
+      extraShapes === 0
+        ? 'the same face shapes as mid'
+        : `${fmtCount(stats.morphTargets)} face shapes (mid: ${fmtCount(mid.morphTargets)})`,
+    );
+  }
+  return diffs.length ? `${lod}: ${diffs.join(', ')}.` : summary ? `${lod}: ${summary}.` : '';
+}
+
 /** "AK_25_JawOpen" → "Jaw open", "AA_VI_10_aa" → "aa", "SR_01_Cheek_Puff_Left" → "Cheek puff left". */
 export function morphLabel(name) {
   const bare = name.replace(/^(AA_VI|AK|AU|SR|HB)_\d+_?/, '');
