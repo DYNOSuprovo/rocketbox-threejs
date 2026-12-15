@@ -36,12 +36,64 @@ describe('boneKey', () => {
 
 describe('loadAvatar', () => {
   it('names the file and preserves the parse error when the host returns HTML', async () => {
-    const cause = new SyntaxError("Unexpected token '<'");
+    const cause = new SyntaxError('Unexpected token \'<\', "<!doctype "... is not valid JSON');
     const loader = { loadAsync: vi.fn().mockRejectedValue(cause) } as unknown as GLTFLoader;
     await expect(loadAvatar('/missing.glb', { loader })).rejects.toMatchObject({
-      message: expect.stringMatching(/\/missing\.glb.*not a glTF/),
+      message: expect.stringMatching(/\/missing\.glb.*Check the path.*HTML, not a glTF/),
       cause,
     });
+  });
+
+  it('names the file and points at the path on a 404', async () => {
+    const cause = new Error('fetch for "http://x.test/missing.glb" responded with 404: Not Found');
+    const loader = { loadAsync: vi.fn().mockRejectedValue(cause) } as unknown as GLTFLoader;
+    await expect(loadAvatar('http://x.test/missing.glb', { loader })).rejects.toMatchObject({
+      message: expect.stringMatching(
+        /http:\/\/x\.test\/missing\.glb.*Check the path: the server answered with an error/,
+      ),
+      cause,
+    });
+  });
+
+  it('blames the loader, not the path, when it has no meshopt decoder', async () => {
+    const cause = new Error('THREE.GLTFLoader: setMeshoptDecoder must be called before loading compressed files');
+    const loader = { loadAsync: vi.fn().mockRejectedValue(cause) } as unknown as GLTFLoader;
+    const error = await loadAvatar('/avatars/Female_Adult_01.low.glb', { loader }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ cause });
+    expect((error as Error).message).toContain('/avatars/Female_Adult_01.low.glb');
+    expect((error as Error).message).toMatch(/no meshopt decoder.*setMeshoptDecoder/);
+    expect((error as Error).message).not.toMatch(/Check the path/);
+  });
+
+  it('blames the loader when a real GLTFLoader without a decoder meets a compressed file', async () => {
+    const { GLTFLoader: Loader } = await import('three/addons/loaders/GLTFLoader.js');
+    const real = new Loader(); // no meshopt decoder set
+    const glb = buildFixtureGlb({ meshoptCompressed: true });
+    const loader = { loadAsync: vi.fn(() => real.parseAsync(glb, '')) } as unknown as GLTFLoader;
+    const error = await loadAvatar('/avatars/Female_Adult_01.low.glb', { loader }).catch((e: unknown) => e);
+    expect((error as Error).message).toContain('/avatars/Female_Adult_01.low.glb');
+    expect((error as Error).message).toMatch(/no meshopt decoder.*setMeshoptDecoder/);
+    expect((error as Error).message).not.toMatch(/Check the path/);
+    expect(((error as Error).cause as Error).message).toMatch(/setMeshoptDecoder/);
+  });
+
+  it('refuses an empty URL and a file with no meshes', async () => {
+    const loadAsync = vi.fn().mockResolvedValue({ scene: new Scene(), animations: [] });
+    const loader = { loadAsync } as unknown as GLTFLoader;
+    await expect(loadAvatar('', { loader })).rejects.toThrow(/URL must not be empty/);
+    expect(loadAsync).not.toHaveBeenCalled();
+    await expect(loadAvatar('/animations/rocketbox-anims-female.glb', { loader })).rejects.toThrow(
+      /rocketbox-anims-female\.glb contains no meshes/,
+    );
+  });
+
+  it('refuses a valid glTF with no scene as containing no meshes', async () => {
+    const loader = {
+      loadAsync: vi.fn().mockResolvedValue({ animations: [] }),
+    } as unknown as GLTFLoader;
+    await expect(loadAvatar('/animations/clips-only.glb', { loader })).rejects.toThrow(
+      /clips-only\.glb contains no meshes/,
+    );
   });
 
   it('resolves an id to a URL and passes it to the loader', async () => {

@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - CI: the Pages deploy asks a second time when Pages refuses a deployment because the one before is still in progress ([#157](https://github.com/ch-bas/rocketbox-threejs/pull/157)).
 - The pipeline downloaders no longer stop with a stack trace when the free space cannot be read (`statfs` failing, as on some network mounts, containers and FUSE filesystems): they print one warning that the free space could not be checked and carry on. Too little free space is still refused up front, naming `--no-space-check` ([#158](https://github.com/ch-bas/rocketbox-threejs/issues/158)).
 - `pipeline/build-anims.mjs`, `pipeline/download.mjs`, `pipeline/download-anims.mjs`, `scripts/check-live.mjs` and `scripts/check-docs.mjs` run when started through a symlinked path instead of silently exiting 0; all use the shared `isMain` helper in `pipeline/paths.mjs` ([#159](https://github.com/ch-bas/rocketbox-threejs/issues/159)).
+- `loadClipSet` names the URL and keeps the loader's error as `cause` when a load fails, as `loadAvatar` already did, and both pick their hint from the cause: a 404 or an HTML answer points at the path, a loader without the meshopt decoder is told to set one instead of being sent to check a path that was right. An empty URL is refused, as is the wrong kind of file (a clip set given to `loadAvatar`, an avatar given to `loadClipSet`) ([#167](https://github.com/ch-bas/rocketbox-threejs/issues/167)).
 
 ## [0.1.3] - 2026-12-13
 
