@@ -84,7 +84,12 @@ test('Dependabot watches every example with a lockfile', () => {
     .map((entry) => entry.name);
   assert.ok(withLockfile.length > 0, 'no example with a lockfile was found');
   for (const name of withLockfile) {
-    assert.ok(dependabot.includes(`directory: /examples/${name}\n`), `no Dependabot entry for examples/${name}`);
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(
+      dependabot,
+      new RegExp(`^\\s*directory:\\s*["']?/examples/${escaped}["']?\\s*$`, 'm'),
+      `no Dependabot entry for examples/${name}`,
+    );
   }
 });
 

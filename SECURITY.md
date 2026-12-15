@@ -6,8 +6,8 @@ Security fixes go to the `main` branch and to the latest release only. Older rel
 
 | Version | Supported |
 | --- | --- |
-| Latest release (currently 0.1.3) | Yes |
-| Older releases (0.1.0–0.1.2) | No |
+| [Latest release](https://github.com/ch-bas/rocketbox-threejs/releases/latest) | Yes |
+| Any older release | No |
 
 ## Reporting a vulnerability
 
