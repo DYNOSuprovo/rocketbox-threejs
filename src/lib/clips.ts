@@ -1,19 +1,10 @@
-import {
-  AnimationClip,
-  type InterpolationModes,
-  type KeyframeTrack,
-  Matrix4,
-  type Object3D,
-  PropertyBinding,
-  Quaternion,
-  type SkinnedMesh,
-  Vector3,
-} from 'three';
+import { AnimationClip, Matrix4, type Object3D, PropertyBinding, Quaternion, type SkinnedMesh, Vector3 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Avatar, loadFailure } from './avatar.js';
 import { boneKey } from './names.js';
 import { joinAssetUrl } from './asset-url.js';
+import { copyTrack } from './tracks.js';
 
 /** The two skeletons the Rocketbox clips were made on. */
 export type ClipSkeleton = 'female' | 'male';
@@ -152,13 +143,6 @@ export function clipSkeletonFor(avatar: Avatar | Object3D): ClipSkeleton | null 
   return null;
 }
 
-type TrackConstructor = new (
-  name: string,
-  times: ArrayLike<number>,
-  values: ArrayLike<number>,
-  interpolation?: InterpolationModes,
-) => KeyframeTrack;
-
 /**
  * A clip with the pelvis translation scaled by `scale`, so the hips ride at
  * the right height and the steps cover the right ground on a body of another
@@ -171,12 +155,10 @@ export function scaleRootMotion(clip: AnimationClip, scale: number): AnimationCl
   const tracks = clip.tracks.map((track) => {
     const parsed = PropertyBinding.parseTrackName(track.name);
     if (parsed.propertyName !== 'position' || boneKey(parsed.nodeName) !== PELVIS) return track;
-    const Track = track.constructor as TrackConstructor;
-    return new Track(
+    return copyTrack(
+      track,
       track.name,
-      track.times,
       track.values.map((v) => v * scale),
-      track.getInterpolation(),
     );
   });
   const copy = new AnimationClip(clip.name, clip.duration, tracks, clip.blendMode);
