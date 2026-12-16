@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.4.
 
+### Fixed
+
+- Face tracking example: on a phone the face is centred below the panel instead of half off the right edge; the desktop framing is unchanged Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#195](https://github.com/ch-bas/rocketbox-threejs/pull/195), [#38](https://github.com/ch-bas/rocketbox-threejs/issues/38)).
+
 ## [0.1.4] - 2026-12-15
 
 Fixes to the library, the build pipeline, the demo and the examples, most of them from outside contributors: avatars that stay visible, errors that say what is wrong, a packager that never empties the wrong folder, and `require()` support. The packager checks more than in 0.1.3, and a failed `loadClipSet` rejects with another error: read **Changed** and **Fixed** before you update.
