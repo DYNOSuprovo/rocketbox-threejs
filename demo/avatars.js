@@ -45,6 +45,7 @@ export function facets(avatars) {
   return { gender: uniq('gender'), age: uniq('age'), profession: uniq('profession') };
 }
 
+const EVERYDAY = Symbol('everyday');
 const SEARCH_ALIASES = new Map([
   ['man', ['male', 'adult']], ['men', ['male', 'adult']],
   ['woman', ['female', 'adult']], ['women', ['female', 'adult']],
@@ -53,29 +54,51 @@ const SEARCH_ALIASES = new Map([
   ['kid', ['child']], ['kids', ['child']], ['children', ['child']],
   ['doctor', ['medical']], ['doctors', ['medical']],
   ['nurse', ['medical']], ['nurses', ['medical']],
+  ['firefighter', ['fire']], ['fireman', ['fire']], ['firemen', ['fire']],
+  ['soldier', ['military']], ['army', ['military']],
+  ['officer', ['police']], ['cop', ['police']], ['guard', ['security']],
+  ['businessman', ['business', 'male']], ['businesswoman', ['business', 'female']],
+  ['athlete', ['sports']], ['cook', ['chef']], ['lumberjack', ['wood']], ['courier', ['delivery']],
+  ['everyday', [EVERYDAY]], ['casual', [EVERYDAY]],
 ]);
 const searchWords = (text) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
+const normalizeNumber = (word) => /^\d+$/.test(word) ? word.replace(/^0+(?=\d)/, '') : word;
+const matchesWord = (term, word) => /^\d+$/.test(word) ? term === word : term.startsWith(word);
+
 /** Avatars matching a filter `{ q, gender, age, profession }` (empty fields match all). */
 export function filterAvatars(avatars, filter) {
-  const query = searchWords(filter.q ?? '');
+  const query = searchWords(filter.q ?? '').map(normalizeNumber);
   const phrase = query.join(' ');
-  const words = query.flatMap((word) => SEARCH_ALIASES.get(word) ?? word);
+  const tokens = phrase.replace(/\bfire fighters?\b/g, 'firefighter').split(' ').filter(Boolean);
   const exact = phrase
-    ? avatars.filter((a) => searchWords(a.id).join(' ') === phrase || searchWords(a.name ?? '').join(' ') === phrase)
+    ? avatars.filter((a) => [a.id, a.name ?? ''].some((name) => searchWords(name).map(normalizeNumber).join(' ') === phrase))
     : [];
   const candidates = exact.length ? exact : avatars;
-  return candidates.filter((a) => {
+  const entries = candidates.map((avatar) => ({
+    avatar,
+    terms: tokens.length && !exact.length
+      ? searchWords([avatar.id, avatar.name, avatar.gender, avatar.age, avatar.profession].join(' ')).map(normalizeNumber)
+      : [],
+  }));
+  const words = exact.length ? [] : tokens.flatMap((word) => {
+    const alias = SEARCH_ALIASES.get(word);
+    if (alias) return alias;
+    if (word.length > 2 && word.endsWith('s') && !entries.some(({ terms }) => terms.some((term) => matchesWord(term, word)))) {
+      const singular = word.slice(0, -1);
+      return SEARCH_ALIASES.get(singular) ?? singular;
+    }
+    return word;
+  });
+  return entries.filter(({ avatar: a, terms }) => {
     for (const key of ['gender', 'age']) {
       if (filter[key] && a[key] !== filter[key]) return false;
     }
     if (filter.profession === NO_PROFESSION ? a.profession : filter.profession && a.profession !== filter.profession) {
       return false;
     }
-    if (exact.length || words.length === 0) return true;
-    const terms = searchWords([a.id, a.name, a.gender, a.age, a.profession].join(' '));
-    return words.every((word) => terms.some((term) => term.startsWith(word)));
-  });
+    return words.every((word) => word === EVERYDAY ? !a.profession : terms.some((term) => matchesWord(term, word)));
+  }).map(({ avatar }) => avatar);
 }
 
 /** The avatar and level a URL asks for, falling back to what exists. */

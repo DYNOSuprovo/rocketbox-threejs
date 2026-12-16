@@ -71,6 +71,46 @@ test('search recognizes everyday words for gallery facets', () => {
   }
 });
 
+for (const [q, facet] of [
+  ['pilots', { profession: 'Pilot' }],
+  ['adults', { age: 'adult' }],
+  ['females', { gender: 'female' }],
+  ['males', { gender: 'male' }],
+  ['chefs', { profession: 'Chef' }],
+  ['gardeners', { profession: 'Gardener' }],
+  ['firefighter', { profession: 'Fire' }],
+  ['fire fighter', { profession: 'Fire' }],
+  ['fireman', { profession: 'Fire' }],
+  ['soldier', { profession: 'Military' }],
+  ['army', { profession: 'Military' }],
+  ['police officer', { profession: 'Police' }],
+  ['cop', { profession: 'Police' }],
+  ['security guard', { profession: 'Security' }],
+  ['guard', { profession: 'Security' }],
+  ['businessman', { profession: 'Business', gender: 'male' }],
+  ['businesswoman', { profession: 'Business', gender: 'female' }],
+  ['athlete', { profession: 'Sports' }],
+  ['cook', { profession: 'Chef' }],
+  ['lumberjack', { profession: 'Wood' }],
+  ['courier', { profession: 'Delivery' }],
+  ['everyday', { profession: 'none' }],
+  ['casual', { profession: 'none' }],
+]) {
+  test(`gallery search recognizes "${q}"`, () => {
+    const expected = filterAvatars(gallery, facet);
+    assert.ok(expected.length > 0);
+    assert.deepEqual(filterAvatars(gallery, { q }), expected);
+  });
+}
+
+test('gallery search treats padded avatar numbers as whole numbers', () => {
+  for (const q of ['female 1', 'female adult 1']) {
+    const matches = filterAvatars(gallery, { q }).map((a) => a.id);
+    assert.equal(matches[0], 'Female_Adult_01', q);
+    assert.ok(matches.every((id) => id.endsWith('_01')), q);
+  }
+});
+
 test('resolveRequest falls back for unknown avatars and levels', () => {
   const avatars = mergeAvatars(catalog, report);
   assert.deepEqual(resolveRequest(avatars, 'Nope', 'mid'), { avatar: null, lod: null });
