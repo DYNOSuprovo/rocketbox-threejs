@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Face tracking example: on a phone the face is centred below the panel instead of half off the right edge; the desktop framing is unchanged Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#195](https://github.com/ch-bas/rocketbox-threejs/pull/195), [#38](https://github.com/ch-bas/rocketbox-threejs/issues/38)).
+- The catalogue script rejects unknown arguments before contacting GitHub or writing files. It offers offline help and a read-only `--check` for comparing both catalogues with upstream Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#199](https://github.com/ch-bas/rocketbox-threejs/pull/199), [#171](https://github.com/ch-bas/rocketbox-threejs/issues/171)).
 
 ## [0.1.4] - 2026-12-15
 
