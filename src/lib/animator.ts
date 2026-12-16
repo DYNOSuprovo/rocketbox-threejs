@@ -330,15 +330,18 @@ export class AvatarAnimator {
    * Advances the animation; call once per frame with seconds since the last.
    * Runs the crossfades too, stops an action once it has faded out, and
    * moves the meshes' bounding spheres to where the pelvis is now (see the
-   * `bounds` option).
+   * `bounds` option). Fade durations use the magnitude of `mixer.timeScale`:
+   * zero pauses a fade, at half speed a fade takes twice as long, and reverse
+   * playback still fades toward the target weight.
    */
   update(delta: number): void {
     for (const action of this.superseded) {
       const next = action.time + delta * action.getEffectiveTimeScale() * this.mixer.timeScale;
       if (next >= action.getClip().duration || next < 0) action.paused = true;
     }
+    const fadeDelta = delta * Math.abs(this.mixer.timeScale);
     for (const [action, ramp] of this.ramps) {
-      ramp.elapsed += delta;
+      ramp.elapsed += fadeDelta;
       const t = ramp.duration > 0 ? Math.min(1, ramp.elapsed / ramp.duration) : 1;
       action.setEffectiveWeight(ramp.from + (ramp.to - ramp.from) * t);
       if (t < 1) continue;

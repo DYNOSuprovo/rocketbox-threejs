@@ -231,7 +231,7 @@ Fades the current action out over `fade` seconds (the animator's `fade` when lef
 update(delta: number): void;
 ```
 
-Runs the crossfades, advances the mixer and moves the meshes' bounding spheres to the pelvis (see [Bounds and culling](#bounds-and-culling)). Call it once per frame with the seconds since the last. three's `Timer` measures them (`Clock` is deprecated since r183):
+Runs the crossfades, advances the mixer and moves the meshes' bounding spheres to the pelvis (see [Bounds and culling](#bounds-and-culling)). Fade durations use the magnitude of `mixer.timeScale`: zero pauses a fade, at half speed a fade takes twice as long, and reverse playback still fades toward the target weight. Call it once per frame with the seconds since the last. three's `Timer` measures them (`Clock` is deprecated since r183):
 
 ```ts
 import { Timer } from 'three'; // r179 or later, see below
