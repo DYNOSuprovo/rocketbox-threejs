@@ -471,6 +471,29 @@ describe('loadClipSet', () => {
     expect(loadAsync).toHaveBeenCalledTimes(3);
   });
 
+  it('keeps the replacement entry when a cleared load later rejects', async () => {
+    let rejectOld!: (cause: Error) => void;
+    const pending = new Promise<ReturnType<typeof result>>((_, reject) => {
+      rejectOld = reject;
+    });
+    const loadAsync = vi
+      .fn()
+      .mockImplementation(async () => result())
+      .mockReturnValueOnce(pending);
+    const loader = { loadAsync } as unknown as GLTFLoader;
+    const old = loadClipSet(url, { loader });
+    const cause = new Error('offline');
+    const oldCheck = expect(old).rejects.toMatchObject({ cause });
+    clearClipSetCache(url, { loader });
+    const replacement = await loadClipSet(url, { loader });
+
+    rejectOld(cause);
+    await oldCheck;
+
+    expect(await loadClipSet(url, { loader })).toBe(replacement);
+    expect(loadAsync).toHaveBeenCalledTimes(2);
+  });
+
   it('names the file and points at the path on a 404', async () => {
     const cause = new Error(`fetch for "${url}" responded with 404: Not Found`);
     await expect(loadClipSet(url, { loader: failing(cause) })).rejects.toMatchObject({

@@ -12,6 +12,7 @@ import {
   avatarLod,
   avatarUrl,
   boneKey,
+  clearClipSetCache,
   clipInfo,
   clipSetFromGltf,
   clipSetUrl,
@@ -19,7 +20,6 @@ import {
   defaultAvatarLoader,
   loadAvatar,
   loadClipSet,
-  clearClipSetCache,
   restMeasures,
   scaleRootMotion,
 } from 'rocketbox-threejs';
@@ -336,7 +336,7 @@ function loadClipSet(url: string, options?: LoadClipSetOptions): Promise<ClipSet
 
 Loads a clip file and returns a [`ClipSet`](#clipset). `options.loader` is your own `GLTFLoader`; it must have the meshopt decoder set, because the clip files use `EXT_meshopt_compression`. When left out, one shared loader with the decoder is made on first use. See [`LoadClipSetOptions`](#loadclipsetoptions). A failed load throws as `loadAvatar` does: the error names the URL, keeps the loader's error as `cause`, and hints at the path or at the missing decoder, as the cause says. An empty URL is refused before loading, and a file with no clips (an avatar, say) is refused instead of giving an empty set.
 
-Calls with the same URL string and loader share one set, including concurrent calls. Different loaders do not share sets. Treat the shared set and its clips as read-only; clone a clip before editing it. Failed loads are not cached.
+Calls with the same URL string and loader share one set, including concurrent calls. Different loaders do not share sets. Treat the shared set and its clips as read-only; clone a clip before editing it. Failed loads are not cached. The cache key is the exact URL string passed in: `'./x.glb'` and `'x.glb'` are separate entries, and a cached relative URL is not resolved again if the page address changes. Sets loaded by the default loader stay cached for the life of the page unless cleared with [`clearClipSetCache`](#clearclipsetcacheurl-options); a load that never settles also stays cached until cleared.
 
 ### `clearClipSetCache(url, options?)`
 
