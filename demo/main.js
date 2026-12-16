@@ -524,6 +524,10 @@ async function init() {
     navigate(location.pathname);
   });
   await route();
+  $('gallery-fallback').hidden = true;
+  $('gallery-hello').hidden = false;
+  $('filters').hidden = false;
+  $('examples-link').setAttribute('href', `./${EXAMPLES_HASH}`);
   document.body.dataset.app = 'ready';
 }
 

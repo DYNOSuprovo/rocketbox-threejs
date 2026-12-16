@@ -83,6 +83,31 @@ function readCanvas(page) {
 }
 
 try {
+  // The unenhanced document also has to work when script loading is blocked
+  // while the browser's JavaScript setting is still on.
+  for (const javaScriptEnabled of [false, true]) {
+    const fallback = await browser.newContext({ javaScriptEnabled });
+    try {
+      await fallback.route('**/*', (route) =>
+        route.request().resourceType() === 'script' ? route.abort() : route.continue(),
+      );
+      const page = await fallback.newPage();
+      await page.goto(base, { waitUntil: 'load' });
+      const mode = javaScriptEnabled ? 'scripts blocked' : 'JavaScript disabled';
+      const notice = page.locator('#gallery-fallback');
+      check(`${mode}: gallery explains that it needs JavaScript`, await notice.isVisible() && /need JavaScript/i.test(await notice.innerText()));
+      check(`${mode}: filters are hidden`, !(await page.locator('#filters').isVisible()));
+      const destinations = await notice.getByRole('link').evaluateAll((links) => links.map((link) => link.href));
+      check(`${mode}: links lead to the repository, avatar list and release downloads`,
+        ['https://github.com/ch-bas/rocketbox-threejs', 'https://github.com/ch-bas/rocketbox-threejs#the-avatars',
+          'https://github.com/ch-bas/rocketbox-threejs/releases'].every((url) => destinations.includes(url)));
+      check(`${mode}: the header links to working example source`,
+        await page.getByRole('link', { name: 'Examples', exact: true }).getAttribute('href') ===
+          'https://github.com/ch-bas/rocketbox-threejs/tree/main/examples');
+    } finally {
+      await fallback.close();
+    }
+  }
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   // Nothing leaves the machine: the analytics script and anything else from
   // another origin gets an empty answer.
@@ -103,6 +128,10 @@ try {
   // ---------- the gallery ----------
   await page.goto(base, { waitUntil: 'load' });
   await page.waitForFunction(() => document.body.dataset.app === 'ready', null, { timeout: TIMEOUT });
+  check('the interactive gallery shows filters instead of the JavaScript notice',
+    await page.locator('#filters').isVisible() && !(await page.locator('#gallery-fallback').isVisible()));
+  check('the enhanced Examples link opens the in-page view',
+    await page.getByRole('link', { name: 'Examples', exact: true }).getAttribute('href') === './#examples');
   const cards = await page.evaluate(() => [...document.querySelectorAll('#grid a.avatar-card')].map((a) => a.dataset.id));
   const expected = site ? site.report.avatars.map((a) => a.name) : null;
   if (expected) check(`the gallery lists the fixture's avatars (${expected.join(', ')})`, expected.every((id) => cards.includes(id)) && cards.length === expected.length, `it lists ${cards.join(', ') || 'none'}`);
