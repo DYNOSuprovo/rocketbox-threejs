@@ -169,10 +169,10 @@ Removes `scene` from its parent and disposes the skeletons' bone textures. The g
 Plays clips on one avatar with crossfades. Tracks are matched to bones by [`boneKey`](#bonekey), so a clip whose tracks say `Bip01 L Thigh` (3ds Max, FBXLoader) plays on the `Bip01_L_Thigh` node GLTFLoader created.
 
 ```ts
-new AvatarAnimator(target: Avatar | Object3D, options?: AvatarAnimatorOptions);
+new AvatarAnimator(target: AvatarTarget, options?: AvatarAnimatorOptions);
 ```
 
-`target` is an `Avatar` or any object whose descendants are the bones.
+`target` is a scene handle (see [`AvatarTarget`](#avatartarget)) or a three.js object whose descendants are the bones.
 
 Quaternion tracks set a bone's rotation outright; they are not added to the rest pose. A hand-made clip must therefore start from the bones' rest quaternions and turn them from there (for example `bone.quaternion.clone().multiply(turn)`, read before anything plays), or the bones snap to the identity rotation, which on a Biped rig twists the limbs. Clips converted from the Rocketbox animation files already hold full rotations. A rig that lacks some bones (the face bones on Female_Adult_16, Police_Female_01 and Police_Male_02) works too: tracks for the missing bones are dropped (see `bind`), and a `rootBone` the rig does not have is ignored.
 
@@ -282,12 +282,10 @@ The first column of numbers is the cost of keeping the bounds; a whole frame (up
 ## `avatarLod`
 
 ```ts
-type LodTarget = Object3D | { readonly scene: Object3D };
-
 function avatarLod(
   camera: Camera,
-  avatar: LodTarget,
-  levels: { mid: LodTarget; low: LodTarget },
+  avatar: AvatarTarget,
+  levels: { mid: AvatarTarget; low: AvatarTarget },
   distances: AvatarLodDistances | number,
 ): 'mid' | 'low';
 ```
@@ -372,7 +370,7 @@ clipSetUrl('male', '/animations/?v=2'); // '/animations/rocketbox-anims-male.glb
 ### `clipSkeletonFor(avatar)`
 
 ```ts
-function clipSkeletonFor(avatar: Avatar | Object3D): ClipSkeleton | null;
+function clipSkeletonFor(avatar: AvatarTarget): ClipSkeleton | null;
 ```
 
 `'female'` or `'male'` when the avatar is built on that clip set's skeleton (leg length within 0.5 % of the reference rig's, see [`CLIP_RIG_LEG_LENGTHS`](#clip_rig_leg_lengths)), else `null` (children: choose by gender, as in the example above). Four women use the male skeleton (`Police_Female_01`, `Fire_Female_01` to `03`), and this finds the male set for them.
@@ -419,7 +417,7 @@ The clip's [`ClipInfo`](#clipinfo), or `null` when there is no such clip or it c
 #### `scaleFor(avatar)`
 
 ```ts
-scaleFor(avatar: Avatar | Object3D): number;
+scaleFor(avatar: AvatarTarget): number;
 ```
 
 How much the pelvis track must be scaled for this avatar: its hip height over the clips' rig's, so the feet meet the ground as they did on the rig. `1` when either height is unknown, and also when the scale is within 0.5 % of 1 (the same skeleton plays as stored).
@@ -427,7 +425,7 @@ How much the pelvis track must be scaled for this avatar: its hip height over th
 #### `clipFor(name, avatar)`
 
 ```ts
-clipFor(name: string, avatar: Avatar | Object3D): AnimationClip | undefined;
+clipFor(name: string, avatar: AvatarTarget): AnimationClip | undefined;
 ```
 
 The clip with its pelvis track scaled to the avatar (see `scaleFor`), cached per clip and scale; the stored clip itself when no scaling is needed, and `undefined` when there is no clip of that name.
@@ -445,10 +443,10 @@ The info is in the file as glTF extras. GLTFLoader copies them to `clip.userData
 ### `restMeasures(avatar)`
 
 ```ts
-function restMeasures(target: Avatar | Object3D): RestMeasures | null;
+function restMeasures(target: AvatarTarget): RestMeasures | null;
 ```
 
-The [`RestMeasures`](#restmeasures) of the bind pose, in metres, read from the skin (unchanged while the avatar plays), or `null` without `Bip01 Pelvis`, `Bip01 L Foot` and `Bip01 L Toe0`. `target` is an `Avatar` or any object whose descendants hold the skinned mesh.
+The [`RestMeasures`](#restmeasures) of the bind pose, in metres, read from the skin (unchanged while the avatar plays), or `null` without `Bip01 Pelvis`, `Bip01 L Foot` and `Bip01 L Toe0`. `target` is a scene handle (see [`AvatarTarget`](#avatartarget)) or a three.js object whose descendants hold the skinned mesh.
 
 ### `scaleRootMotion(clip, scale)`
 
@@ -547,6 +545,14 @@ The levels the pipeline writes for every avatar, as `<id>.<lod>.glb`:
 | `full` | 1024 px | full | 175 |
 
 `AvatarRef.lod` takes any of them; `mid` is the default.
+
+### `AvatarTarget`
+
+```ts
+type AvatarTarget = Object3D | { readonly scene: Object3D };
+```
+
+The animator, clip helpers and LOD accept a bare three.js object or a scene handle, including an avatar from another copy of the package.
 
 ### `AvatarRef`
 

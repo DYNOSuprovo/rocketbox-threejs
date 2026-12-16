@@ -11,6 +11,10 @@ dist/asset-url.d.ts
 dist/asset-url.d.ts.map
 dist/asset-url.js
 dist/asset-url.js.map
+dist/avatar-target.d.ts
+dist/avatar-target.d.ts.map
+dist/avatar-target.js
+dist/avatar-target.js.map
 dist/avatar.d.ts
 dist/avatar.d.ts.map
 dist/avatar.js
@@ -45,6 +49,7 @@ dist/tracks.js
 dist/tracks.js.map
 lib/animator.ts
 lib/asset-url.ts
+lib/avatar-target.ts
 lib/avatar.ts
 lib/clips.ts
 lib/dispose.ts
