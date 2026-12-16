@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A clip with glTF cubic-spline keys keeps its pose through `AvatarAnimator`, `scaleRootMotion` and `inPlace`. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#204](https://github.com/ch-bas/rocketbox-threejs/pull/204), [#165](https://github.com/ch-bas/rocketbox-threejs/issues/165)).
 - The animator and clip helpers accept scene handles from another copy of the package, like the LOD helper. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#208](https://github.com/ch-bas/rocketbox-threejs/pull/208), [#55](https://github.com/ch-bas/rocketbox-threejs/issues/55)).
 - Gallery search recognises plural terms, common job names, and unpadded avatar numbers. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#203](https://github.com/ch-bas/rocketbox-threejs/pull/203), [#173](https://github.com/ch-bas/rocketbox-threejs/issues/173)).
+- The demo explains when JavaScript is unavailable, hides its inactive filters and links directly to the avatar list, downloads and example source. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#206](https://github.com/ch-bas/rocketbox-threejs/pull/206), [#181](https://github.com/ch-bas/rocketbox-threejs/issues/181)).
 
 ## [0.1.4] - 2026-12-15
 

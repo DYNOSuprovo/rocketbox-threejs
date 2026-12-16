@@ -83,6 +83,60 @@ function readCanvas(page) {
 }
 
 try {
+  // The unenhanced document also has to work when script loading is blocked
+  // while the browser's JavaScript setting is still on.
+  for (const mode of ['JavaScript disabled', 'scripts blocked by CSP', 'external scripts blocked']) {
+    const fallback = await browser.newContext({ javaScriptEnabled: mode !== 'JavaScript disabled' });
+    try {
+      await fallback.route('**/*', async (route) => {
+        if (mode === 'scripts blocked by CSP' && route.request().isNavigationRequest()) {
+          const response = await route.fetch();
+          return route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "script-src 'none'" } });
+        }
+        return route.request().resourceType() === 'script' ? route.abort() : route.continue();
+      });
+      const page = await fallback.newPage();
+      await page.goto(base, { waitUntil: 'load' });
+      const notice = page.locator('#gallery-fallback');
+      check(`${mode}: gallery explains that it needs JavaScript`, await notice.isVisible() && /need JavaScript/i.test(await notice.innerText()));
+      check(`${mode}: filters are hidden`, !(await page.locator('#filters').isVisible()));
+      const destinations = await notice.getByRole('link').evaluateAll((links) => links.map((link) => link.href));
+      check(`${mode}: links lead to the repository, avatar list and release downloads`,
+        ['https://github.com/ch-bas/rocketbox-threejs', 'https://github.com/ch-bas/rocketbox-threejs#the-avatars',
+          'https://github.com/ch-bas/rocketbox-threejs/releases'].every((url) => destinations.includes(url)));
+      check(`${mode}: the header links to working example source`,
+        await page.getByRole('link', { name: 'Examples', exact: true }).getAttribute('href') ===
+          'https://github.com/ch-bas/rocketbox-threejs/tree/main/examples');
+    } finally {
+      await fallback.close();
+    }
+  }
+  // Keep the report request in flight until we inspect the actual rendered page.
+  const delayed = await browser.newContext();
+  try {
+    await delayed.route((url) => url.origin !== origin, (route) => route.fulfill({ body: '' }));
+    let resumeReport;
+    const pendingReport = new Promise((resolve) => { resumeReport = resolve; });
+    await delayed.route('**/report.json', async (route) => {
+      await pendingReport;
+      await route.continue();
+    });
+    try {
+      const page = await delayed.newPage();
+      const reportStarted = page.waitForRequest('**/report.json');
+      await page.goto(base, { waitUntil: 'domcontentloaded' });
+      await reportStarted;
+      check('with report.json pending, only the interactive gallery chrome is visible',
+        !(await page.locator('#gallery-fallback').isVisible()) &&
+        await page.locator('#gallery-hello').isVisible() && await page.locator('#filters').isVisible());
+      check('with report.json pending, Examples already points to the in-page view',
+        await page.locator('#examples-link').getAttribute('href') === './#examples');
+    } finally {
+      resumeReport();
+    }
+  } finally {
+    await delayed.close();
+  }
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   // Nothing leaves the machine: the analytics script and anything else from
   // another origin gets an empty answer.
@@ -103,12 +157,40 @@ try {
   // ---------- the gallery ----------
   await page.goto(base, { waitUntil: 'load' });
   await page.waitForFunction(() => document.body.dataset.app === 'ready', null, { timeout: TIMEOUT });
+  check('the interactive gallery shows filters instead of the JavaScript notice',
+    await page.locator('#filters').isVisible() && !(await page.locator('#gallery-fallback').isVisible()));
+  check('the enhanced Examples link opens the in-page view',
+    await page.getByRole('link', { name: 'Examples', exact: true }).getAttribute('href') === './#examples');
   const cards = await page.evaluate(() => [...document.querySelectorAll('#grid a.avatar-card')].map((a) => a.dataset.id));
   const expected = site ? site.report.avatars.map((a) => a.name) : null;
   if (expected) check(`the gallery lists the fixture's avatars (${expected.join(', ')})`, expected.every((id) => cards.includes(id)) && cards.length === expected.length, `it lists ${cards.join(', ') || 'none'}`);
   else check(`the gallery lists avatars (${cards.length})`, cards.length > 0);
   if (cards.length === 0) throw new Error('no avatar card to open');
   const id = cards[0];
+  const direct = await browser.newContext();
+  try {
+    await direct.route((url) => url.origin !== origin, (route) => route.fulfill({ body: '' }));
+    let resumeModel;
+    const pendingModel = new Promise((resolve) => { resumeModel = resolve; });
+    await direct.route('**/*.glb', async (route) => {
+      await pendingModel;
+      await route.continue();
+    });
+    try {
+      const page = await direct.newPage();
+      const modelStarted = page.waitForRequest('**/*.glb');
+      await page.goto(new URL(`?avatar=${encodeURIComponent(id)}`, base).href, { waitUntil: 'domcontentloaded' });
+      await modelStarted;
+      await page.locator('#home-link').click();
+      await page.waitForFunction(() => document.body.dataset.view === 'gallery');
+      check('returning to the gallery while a direct-linked model loads keeps the interactive chrome',
+        !(await page.locator('#gallery-fallback').isVisible()) && await page.locator('#filters').isVisible());
+    } finally {
+      resumeModel();
+    }
+  } finally {
+    await direct.close();
+  }
   const card = page.locator(`#grid a.avatar-card[data-id="${id}"]`);
   const thumb = card.locator('img');
   await thumb.evaluate((img) => (img.complete ? null : new Promise((done) => {

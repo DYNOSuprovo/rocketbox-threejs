@@ -33,6 +33,9 @@ body {
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
 }
 [hidden] { display: none !important; }
+html.js #gallery-fallback,
+html:not(.js) #gallery-hello,
+html:not(.js) #filters { display: none; }
 a { color: var(--accent); text-underline-offset: 2px; }
 a:hover { color: #ffc874; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
