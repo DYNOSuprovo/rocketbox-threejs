@@ -55,7 +55,7 @@ test('search matches the beginning of a word without matching male inside female
   assert.deepEqual(filterAvatars(gallery, { q: 'male adult' }), filterAvatars(gallery, { gender: 'male', age: 'adult' }));
 });
 
-test('search recognizes everyday words for gallery facets', () => {
+test('search recognises everyday words for gallery facets', () => {
   const examples = [
     ['man', { gender: 'male', age: 'adult' }],
     ['woman', { gender: 'female', age: 'adult' }],
@@ -69,6 +69,58 @@ test('search recognizes everyday words for gallery facets', () => {
   for (const [q, facet] of examples) {
     assert.deepEqual(filterAvatars(gallery, { q }), filterAvatars(gallery, facet), q);
   }
+});
+
+for (const [q, facet] of [
+  ['pilots', { profession: 'Pilot' }],
+  ['adults', { age: 'adult' }],
+  ['females', { gender: 'female' }],
+  ['males', { gender: 'male' }],
+  ['chefs', { profession: 'Chef' }],
+  ['gardeners', { profession: 'Gardener' }],
+  ['firefighter', { profession: 'Fire' }],
+  ['fire fighter', { profession: 'Fire' }],
+  ['fireman', { profession: 'Fire' }],
+  ['soldier', { profession: 'Military' }],
+  ['army', { profession: 'Military' }],
+  ['police officer', { profession: 'Police' }],
+  ['cop', { profession: 'Police' }],
+  ['security guard', { profession: 'Security' }],
+  ['guard', { profession: 'Security' }],
+  ['businessman', { profession: 'Business', gender: 'male' }],
+  ['businesswoman', { profession: 'Business', gender: 'female' }],
+  ['athlete', { profession: 'Sports' }],
+  ['cook', { profession: 'Chef' }],
+  ['lumberjack', { profession: 'Wood' }],
+  ['courier', { profession: 'Delivery' }],
+  ['everyday', { profession: 'none' }],
+  ['casual', { profession: 'none' }],
+]) {
+  test(`gallery search recognises "${q}"`, () => {
+    const expected = filterAvatars(gallery, facet);
+    assert.ok(expected.length > 0);
+    assert.deepEqual(filterAvatars(gallery, { q }), expected);
+  });
+}
+
+test('gallery search treats padded avatar numbers as whole numbers', () => {
+  for (const q of ['female 1', 'female adult 1']) {
+    const matches = filterAvatars(gallery, { q }).map((a) => a.id);
+    assert.equal(matches[0], 'Female_Adult_01', q);
+    assert.ok(matches.every((id) => id.endsWith('_01')), q);
+  }
+});
+
+test('gallery search keeps leading-zero prefixes while typing', () => {
+  const low = gallery.filter(({ id }) => /_0[1-9]$/.test(id));
+  const expected = low.filter(({ gender, age }) => gender === 'female' && age === 'adult');
+  assert.ok(expected.some(({ id }) => id === 'Female_Adult_09'));
+  for (const q of ['female adult 0', 'Female_Adult_0']) assert.deepEqual(filterAvatars(gallery, { q }), expected);
+  assert.deepEqual(filterAvatars(gallery, { q: '0' }), low);
+});
+
+test('gallery search does not match arbitrary prefixes after removing a plural s', () => {
+  for (const q of ['gas', 'buss']) assert.deepEqual(filterAvatars(gallery, { q }), []);
 });
 
 test('resolveRequest falls back for unknown avatars and levels', () => {
