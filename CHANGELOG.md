@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The demo's level picker says what each level is (texture size, triangles, face shapes from `report.json`), with a sentence under the picker; `full` is spelled out as `mid` plus extra face shapes, not the highest detail Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#186](https://github.com/ch-bas/rocketbox-threejs/pull/186), [#180](https://github.com/ch-bas/rocketbox-threejs/issues/180)).
+
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.4.
