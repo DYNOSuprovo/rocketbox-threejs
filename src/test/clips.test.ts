@@ -19,6 +19,7 @@ import {
   AvatarAnimator,
   CLIP_RIG_LEG_LENGTHS,
   ClipSet,
+  clearClipSetCache,
   clipInfo,
   clipSetFromGltf,
   clipSetUrl,
@@ -442,6 +443,56 @@ describe('clip info on three before r180 (no AnimationClip.userData)', () => {
 describe('loadClipSet', () => {
   const url = 'http://x.test/animations/rocketbox-anims-female.glb';
   const failing = (cause: Error) => ({ loadAsync: vi.fn().mockRejectedValue(cause) }) as unknown as GLTFLoader;
+
+  const result = () => ({ scene: new Group(), animations: [new AnimationClip('walk', 1, [])] });
+
+  it('reuses a concurrent and completed load, but not across loaders or URLs', async () => {
+    const loadAsync = vi.fn().mockImplementation(async () => result());
+    const loader = { loadAsync } as unknown as GLTFLoader;
+    const another = { loadAsync: vi.fn().mockImplementation(async () => result()) } as unknown as GLTFLoader;
+    const [first, second] = await Promise.all([loadClipSet(url, { loader }), loadClipSet(url, { loader })]);
+    expect(second).toBe(first);
+    expect(await loadClipSet(url, { loader })).toBe(first);
+    expect(loadAsync).toHaveBeenCalledTimes(1);
+    expect(await loadClipSet(url + '?updated', { loader })).not.toBe(first);
+    expect(await loadClipSet(url, { loader: another })).not.toBe(first);
+  });
+
+  it('retries after rejection and reloads after explicit invalidation', async () => {
+    const loadAsync = vi
+      .fn()
+      .mockImplementation(async () => result())
+      .mockRejectedValueOnce(new Error('offline'));
+    const loader = { loadAsync } as unknown as GLTFLoader;
+    await expect(loadClipSet(url, { loader })).rejects.toThrow();
+    const first = await loadClipSet(url, { loader });
+    clearClipSetCache(url, { loader });
+    expect(await loadClipSet(url, { loader })).not.toBe(first);
+    expect(loadAsync).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the replacement entry when a cleared load later rejects', async () => {
+    let rejectOld!: (cause: Error) => void;
+    const pending = new Promise<ReturnType<typeof result>>((_, reject) => {
+      rejectOld = reject;
+    });
+    const loadAsync = vi
+      .fn()
+      .mockImplementation(async () => result())
+      .mockReturnValueOnce(pending);
+    const loader = { loadAsync } as unknown as GLTFLoader;
+    const old = loadClipSet(url, { loader });
+    const cause = new Error('offline');
+    const oldCheck = expect(old).rejects.toMatchObject({ cause });
+    clearClipSetCache(url, { loader });
+    const replacement = await loadClipSet(url, { loader });
+
+    rejectOld(cause);
+    await oldCheck;
+
+    expect(await loadClipSet(url, { loader })).toBe(replacement);
+    expect(loadAsync).toHaveBeenCalledTimes(2);
+  });
 
   it('names the file and points at the path on a 404', async () => {
     const cause = new Error(`fetch for "${url}" responded with 404: Not Found`);

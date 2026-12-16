@@ -241,7 +241,7 @@ if (walk) {
 }
 ```
 
-`direction` is a unit `Vector3` on the ground; the avatars face +Z. `clipSkeletonFor` returns `'female'`, `'male'` or `null`. Four women are built on the male skeleton, and it finds the right set for them. The clip files need the meshopt decoder: `loadClipSet` makes a `GLTFLoader` with it, or takes your own as `{ loader }`.
+`direction` is a unit `Vector3` on the ground; the avatars face +Z. `clipSkeletonFor` returns `'female'`, `'male'` or `null`. Four women are built on the male skeleton, and it finds the right set for them. The clip files need the meshopt decoder: `loadClipSet` makes a `GLTFLoader` with it, or takes your own as `{ loader }`. Calls with the same URL and loader share one set; treat its clips as read-only. Use [`clearClipSetCache`](docs/api.md#clearclipsetcacheurl-options) to release a cached entry.
 
 `AvatarAnimator` also plays any other `AnimationClip` whose tracks use the Biped bone names (`Bip01 Pelvis` or `Bip01_Pelvis`, …). `Timer` replaces `Clock`, which three.js deprecates since r183 (it logs a warning). It is part of `three` since r179: on r160 to r178, import it from `three/addons/misc/Timer.js` instead, and before r174 also leave out `timer.connect(document)`, which that version does by itself.
 

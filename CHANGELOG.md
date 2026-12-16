@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.4.
+- Repeated calls to `loadClipSet` with the same URL and loader now share the parsed clips. Unlike in 0.1.4, editing a loaded clip in place (for example with `AnimationUtils.makeClipAdditive`, `clip.optimize()`, or by replacing `clip.tracks`) affects every other caller sharing that entry. Clone the clip before editing it. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#207](https://github.com/ch-bas/rocketbox-threejs/pull/207), [#175](https://github.com/ch-bas/rocketbox-threejs/issues/175)).
 
 ### Fixed
 
