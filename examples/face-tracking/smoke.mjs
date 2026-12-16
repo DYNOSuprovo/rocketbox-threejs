@@ -36,6 +36,7 @@ const staticFiles = new Map([
   ['/', ['text/html', await readFile(resolve(here, 'index.html'))]],
   ['/main.js', ['text/javascript', await readFile(resolve(here, 'main.js'))]],
   ['/blendshapes.js', ['text/javascript', await readFile(resolve(here, 'blendshapes.js'))]],
+  ['/framing.js', ['text/javascript', await readFile(resolve(here, 'framing.js'))]],
   ['/avatars/Male_Adult_01.mid.glb', ['model/gltf-binary', avatar]],
 ]);
 const server = createServer((request, response) => {

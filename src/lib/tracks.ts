@@ -12,6 +12,7 @@ type InterpolantFactory = ((this: KeyframeTrack, result?: unknown) => Interpolan
 };
 type TrackWithFactory = KeyframeTrack & { createInterpolant: InterpolantFactory };
 
+/** GLTFLoader marks its cubic-spline interpolant factory with this flag. */
 export function isGltfCubicSpline(track: KeyframeTrack): boolean {
   return (track as TrackWithFactory).createInterpolant.isInterpolantFactoryMethodGLTFCubicSpline === true;
 }
