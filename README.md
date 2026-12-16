@@ -205,7 +205,7 @@ avatar.resetMorphs();
 
 ### Play an animation
 
-Serve the clip files from your app, for example from `/animations/`, and load the set that fits the avatar. `clipFor` returns a clip fitted to that avatar's body; `AvatarAnimator` plays it with crossfades.
+Serve the clip files from your app, for example from `/animations/`, and load the set that fits the avatar. `clipFor` returns a clip fitted to that avatar's body; `AvatarAnimator` plays it with crossfades. Both accept an avatar or a scene handle from another copy of the package.
 
 ```ts
 import { Timer } from 'three'; // r179 or later, see below

@@ -202,6 +202,27 @@ describe('ClipSet', () => {
     expect(set.clipFor('nope', child.root)).toBeUndefined();
   });
 
+  it('accepts a scene handle from outside this package copy', () => {
+    const { root, bones } = leg(0.7, 0.76);
+    skin(root, bones);
+    const otherCopy = { scene: root };
+    const set = clipSetFromGltf(gltf());
+
+    expect(restMeasures(otherCopy)).toEqual(restMeasures(root));
+    expect(clipSkeletonFor(otherCopy)).toBe(clipSkeletonFor(root));
+    expect(set.scaleFor(otherCopy)).toBe(set.scaleFor(root));
+    const clip = set.clipFor('walk', otherCopy);
+    expect(clip).toBe(set.clipFor('walk', root));
+    expect(clip).toBeDefined();
+    if (!clip) throw new Error('fixture is missing its walk clip');
+    const animator = new AvatarAnimator(otherCopy);
+    try {
+      expect(animator.play(clip).isRunning()).toBe(true);
+    } finally {
+      animator.dispose();
+    }
+  });
+
   it('can be built by hand', () => {
     const set = new ClipSet([walk()], 0.9, null);
     expect(set.scaleFor(new Group())).toBe(1);

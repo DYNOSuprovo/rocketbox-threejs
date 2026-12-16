@@ -12,7 +12,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { Avatar } from './avatar.js';
+import { avatarScene, type AvatarTarget } from './avatar-target.js';
 import { clipInfo } from './clips.js';
 import { boneKey } from './names.js';
 import { BodyBounds } from './skin-bounds.js';
@@ -161,8 +161,8 @@ export class AvatarAnimator {
   private readonly ramps = new Map<AnimationAction, Ramp>();
   private active: AnimationAction | null = null;
 
-  constructor(target: Avatar | Object3D, options: AvatarAnimatorOptions = {}) {
-    this.root = target instanceof Avatar ? target.scene : target;
+  constructor(target: AvatarTarget, options: AvatarAnimatorOptions = {}) {
+    this.root = avatarScene(target);
     this.mixer = new AnimationMixer(this.root);
     this.options = {
       inPlace: options.inPlace ?? false,
