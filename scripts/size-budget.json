@@ -5,10 +5,6 @@
     "bundlePercent": 10
   },
   "sizes": {
-    "bundle: import { loadAvatar }": {
-      "raw": 5779,
-      "gzip": 2229
-    },
     "dist/animator.js": {
       "raw": 16630,
       "gzip": 5116
@@ -18,8 +14,8 @@
       "gzip": 222
     },
     "dist/avatar-target.js": {
-      "raw": 135,
-      "gzip": 126
+      "raw": 207,
+      "gzip": 147
     },
     "dist/avatar.js": {
       "raw": 9944,
@@ -48,6 +44,10 @@
     "dist/skin-bounds.js": {
       "raw": 8823,
       "gzip": 3068
+    },
+    "bundle: import { loadAvatar }": {
+      "raw": 5779,
+      "gzip": 2229
     }
   }
 }

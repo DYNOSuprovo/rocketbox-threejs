@@ -202,6 +202,20 @@ describe('ClipSet', () => {
     expect(set.clipFor('nope', child.root)).toBeUndefined();
   });
 
+  it.each([undefined, new Group()])('treats a three.js object with a scene property as itself (%s)', (scene) => {
+    const { root, bones } = leg(0.7, 0.76);
+    skin(root, bones);
+    const expected = restMeasures(root);
+    const object = Object.assign(root, { scene });
+    expect(restMeasures(object)).toEqual(expected);
+    const animator = new AvatarAnimator(object);
+    try {
+      expect(animator.mixer.getRoot()).toBe(root);
+    } finally {
+      animator.dispose();
+    }
+  });
+
   it('accepts a scene handle from outside this package copy', () => {
     const { root, bones } = leg(0.7, 0.76);
     skin(root, bones);

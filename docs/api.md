@@ -171,7 +171,7 @@ Plays clips on one avatar with crossfades. Tracks are matched to bones by [`bone
 new AvatarAnimator(target: AvatarTarget, options?: AvatarAnimatorOptions);
 ```
 
-`target` is an `Avatar` or any object whose descendants are the bones.
+`target` is a scene handle (see [`AvatarTarget`](#avatartarget)) or a three.js object whose descendants are the bones.
 
 Quaternion tracks set a bone's rotation outright; they are not added to the rest pose. A hand-made clip must therefore start from the bones' rest quaternions and turn them from there (for example `bone.quaternion.clone().multiply(turn)`, read before anything plays), or the bones snap to the identity rotation, which on a Biped rig twists the limbs. Clips converted from the Rocketbox animation files already hold full rotations. A rig that lacks some bones (the face bones on Female_Adult_16, Police_Female_01 and Police_Male_02) works too: tracks for the missing bones are dropped (see `bind`), and a `rootBone` the rig does not have is ignored.
 
@@ -435,7 +435,7 @@ The info is in the file as glTF extras. GLTFLoader copies them to `clip.userData
 function restMeasures(target: AvatarTarget): RestMeasures | null;
 ```
 
-The [`RestMeasures`](#restmeasures) of the bind pose, in metres, read from the skin (unchanged while the avatar plays), or `null` without `Bip01 Pelvis`, `Bip01 L Foot` and `Bip01 L Toe0`. `target` is an `Avatar` or any object whose descendants hold the skinned mesh.
+The [`RestMeasures`](#restmeasures) of the bind pose, in metres, read from the skin (unchanged while the avatar plays), or `null` without `Bip01 Pelvis`, `Bip01 L Foot` and `Bip01 L Toe0`. `target` is a scene handle (see [`AvatarTarget`](#avatartarget)) or a three.js object whose descendants hold the skinned mesh.
 
 ### `scaleRootMotion(clip, scale)`
 

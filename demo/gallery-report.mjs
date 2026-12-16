@@ -8,7 +8,7 @@ export function slimGalleryReport({ upstream, copyright, avatars }) {
       category,
       lods: Object.fromEntries(
         Object.entries(lods ?? {}).map(([level, stats]) => {
-          const { file, bytes, gzipBytes, textureBytes, otherBytes, bones, morphTargets, textures } = stats;
+          const { file, bytes, gzipBytes, textureBytes, otherBytes, bones, triangles, morphTargets, textures } = stats;
           return [
             level,
             {
@@ -18,6 +18,7 @@ export function slimGalleryReport({ upstream, copyright, avatars }) {
               textureBytes,
               otherBytes,
               bones,
+              triangles,
               morphTargets,
               textures: textures?.map(({ width, mimeType }) => ({ width, mimeType })),
             },
