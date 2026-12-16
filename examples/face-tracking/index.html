@@ -12,8 +12,10 @@
         margin: 0;
         height: 100%;
         /* Rotating from landscape can leave the old, wider canvas making
-           the page zoom out; nothing here scrolls. */
-        overflow: hidden;
+           the page zoom out, so nothing scrolls sideways; downwards it
+           still scrolls, for a panel taller than the screen (large text
+           on a phone on its side) whose buttons would be out of reach. */
+        overflow: hidden auto;
         background: #1c1f26;
         color: #eee;
         font: 14px system-ui, sans-serif;

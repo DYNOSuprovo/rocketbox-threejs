@@ -10,13 +10,16 @@
 // back when that is what it takes to fit the head and shoulders under it.
 // That only works when the screen is tall enough for the face under the
 // panel at all: a small phone on its side is not, so there the face stays
-// beside the panel, as it did before.
+// beside the panel, as it did before. A short phone in portrait is in
+// between: the face goes further back than usual, smaller, rather than
+// half under the panel.
 
 const FACE_Y = 1.62;
 const CAMERA_Y = 1.66;
 const DESKTOP_X = -0.12; // the face sits right of the panel
 const DESKTOP_DISTANCE = 1.15;
-const MAX_DISTANCE = 1.6;
+const MAX_DISTANCE = 1.6; // the smallest the face usually gets
+const FURTHEST_DISTANCE = 2.5; // smaller still, only to fit under the panel
 const HEAD_TOP = 0.2; // above the face centre
 const CHIN = 0.13; // below it
 const SHOULDERS = 0.15; // below the chin, kept in frame under the panel
@@ -45,18 +48,29 @@ export function faceFraming(width, height, panel) {
     return besidePanel;
   }
 
-  // Below the panel needs room for the face itself, hair to chin, even at
-  // the furthest distance. Without it (568 by 320, where the space kept
-  // clear for the panel is taller than the screen) centring below would
-  // leave half the face under the panel, so stay beside it instead.
-  const minPxPerMetre = height / (2 * TAN_HALF_FOV * MAX_DISTANCE);
-  if (height - panel.bottom < (HEAD_TOP + CHIN) * minPxPerMetre) {
+  // Below the panel needs room for the face itself, hair to chin with a
+  // gap under the panel and a margin at the bottom, even at the furthest
+  // distance. Without it (568 by 320, where the space kept clear for the
+  // panel is taller than the screen) centring below would leave half the
+  // face under the panel, so stay beside it instead.
+  const roomPx = height - panel.bottom - 12 - 8;
+  const furthestPxPerMetre = height / (2 * TAN_HALF_FOV * FURTHEST_DISTANCE);
+  if (roomPx < (HEAD_TOP + CHIN) * furthestPxPerMetre) {
     return besidePanel;
   }
 
+  // The usual smallest face, unless the room under the panel is tighter
+  // than that: then the face shrinks to fit the room exactly (320 by 568
+  // with the heading and link in the panel), instead of falling back to
+  // beside the panel with half the face off the screen.
+  const minPxPerMetre = Math.min(
+    height / (2 * TAN_HALF_FOV * MAX_DISTANCE),
+    roomPx / (HEAD_TOP + CHIN),
+  );
+
   // Below the panel: fit the head and shoulders in the height left under it
   // and the hair in the width, never closer than the desktop framing and
-  // never so far back that the face is lost.
+  // never smaller than the minimum above.
   const belowPanel = height - panel.bottom - 24;
   const fitPxPerMetre = Math.min(
     pxPerMetre,
@@ -66,12 +80,9 @@ export function faceFraming(width, height, panel) {
   const narrowPxPerMetre = Math.max(fitPxPerMetre, minPxPerMetre);
   const distance = height / (2 * TAN_HALF_FOV * narrowPxPerMetre);
 
-  // The top of the hair just below the panel, unless the screen is too short
-  // for that and the chin would leave the bottom: then the chin wins.
-  const centreY = Math.min(
-    panel.bottom + 12 + HEAD_TOP * narrowPxPerMetre,
-    height - 8 - CHIN * narrowPxPerMetre,
-  );
+  // The top of the hair just below the panel; the minimum above keeps the
+  // chin on screen at the same time.
+  const centreY = panel.bottom + 12 + HEAD_TOP * narrowPxPerMetre;
   const lift = (centreY - height / 2) / narrowPxPerMetre;
   return {
     position: [0, CAMERA_Y + lift, distance],
