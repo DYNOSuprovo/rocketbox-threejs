@@ -307,11 +307,37 @@ export function clipSetFromGltf(gltf: ClipSetSource | GLTF): ClipSet {
 }
 
 let sharedLoader: GLTFLoader | undefined;
+const clipSets = new WeakMap<GLTFLoader, Map<string, Promise<ClipSet>>>();
 
-/** Loads a clip set: `loadClipSet(clipSetUrl('female', './animations/'))`. */
+/**
+ * Drop a shared set so the next load uses the loader again. Existing callers
+ * keep their set, and a pending load is not cancelled.
+ */
+export function clearClipSetCache(url: string, options: LoadClipSetOptions = {}): void {
+  const loader = options.loader ?? sharedLoader;
+  if (loader) clipSets.get(loader)?.delete(url);
+}
+
+/** Loads and shares a clip set per loader and URL. Treat shared clips as read-only. */
 export async function loadClipSet(url: string, options: LoadClipSetOptions = {}): Promise<ClipSet> {
   if (!url) throw new Error('rocketbox-threejs: clip set URL must not be empty');
   const loader = options.loader ?? (sharedLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
+  let cache = clipSets.get(loader);
+  if (!cache) clipSets.set(loader, (cache = new Map()));
+  const existing = cache.get(url);
+  if (existing) return existing;
+
+  const pending = parseClipSet(url, loader);
+  cache.set(url, pending);
+  try {
+    return await pending;
+  } catch (cause) {
+    if (cache.get(url) === pending) cache.delete(url);
+    throw cause;
+  }
+}
+
+async function parseClipSet(url: string, loader: GLTFLoader): Promise<ClipSet> {
   let gltf: GLTF;
   try {
     gltf = await loader.loadAsync(url);

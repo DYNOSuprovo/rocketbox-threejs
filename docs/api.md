@@ -19,6 +19,7 @@ import {
   defaultAvatarLoader,
   loadAvatar,
   loadClipSet,
+  clearClipSetCache,
   restMeasures,
   scaleRootMotion,
 } from 'rocketbox-threejs';
@@ -31,7 +32,7 @@ import {
 - [`AvatarAnimator`](#avataranimator)
 - [`avatarLod`](#avatarlod)
 - [`boneKey`](#bonekey)
-- [Clip sets](#clip-sets): `loadClipSet`, `clipSetFromGltf`, `clipSetUrl`, `clipSkeletonFor`, `ClipSet`, `clipInfo`, `restMeasures`, `scaleRootMotion`, `CLIP_RIG_LEG_LENGTHS`
+- [Clip sets](#clip-sets): `loadClipSet`, `clearClipSetCache`, `clipSetFromGltf`, `clipSetUrl`, `clipSkeletonFor`, `ClipSet`, `clipInfo`, `restMeasures`, `scaleRootMotion`, `CLIP_RIG_LEG_LENGTHS`
 - [Types](#types)
 
 ## Loading
@@ -334,6 +335,16 @@ function loadClipSet(url: string, options?: LoadClipSetOptions): Promise<ClipSet
 ```
 
 Loads a clip file and returns a [`ClipSet`](#clipset). `options.loader` is your own `GLTFLoader`; it must have the meshopt decoder set, because the clip files use `EXT_meshopt_compression`. When left out, one shared loader with the decoder is made on first use. See [`LoadClipSetOptions`](#loadclipsetoptions). A failed load throws as `loadAvatar` does: the error names the URL, keeps the loader's error as `cause`, and hints at the path or at the missing decoder, as the cause says. An empty URL is refused before loading, and a file with no clips (an avatar, say) is refused instead of giving an empty set.
+
+Calls with the same URL string and loader share one set, including concurrent calls. Different loaders do not share sets. Treat the shared set and its clips as read-only; clone a clip before editing it. Failed loads are not cached.
+
+### `clearClipSetCache(url, options?)`
+
+```ts
+function clearClipSetCache(url: string, options?: LoadClipSetOptions): void;
+```
+
+Drops one cache entry. Pass the same URL and, if applicable, the same custom loader. The next load parses a new set. This does not mutate sets already held by callers or cancel a pending load. Clear an entry before reloading if you changed the custom loader's settings for the same URL.
 
 ### `clipSetFromGltf(gltf)`
 
