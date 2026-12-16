@@ -5,7 +5,7 @@ import { AvatarAnimator, clipSetUrl, clipSkeletonFor, loadAvatar, loadClipSet } 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { TALK_SEQUENCE, animParams, faceWeights, groupMorphs, morphLabel, snippet } from './avatars.js';
+import { TALK_SEQUENCE, animParams, faceWeights, groupMorphs, loadingFraction, morphLabel, snippet } from './avatars.js';
 
 const $ = (id) => document.getElementById(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -463,7 +463,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
           castShadow: true,
           receiveShadow: true,
           onProgress: (e) => {
-            if (token === loadToken) setLoading(e.loaded / (e.lengthComputable ? e.total : size));
+            if (token === loadToken) setLoading(loadingFraction(e, size));
           },
         },
       );
@@ -539,6 +539,9 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   // ---------- loop ----------
 
   function tick() {
+    // The display density can change without a resize event.
+    const pixelRatio = Math.min(devicePixelRatio, 2);
+    if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
     const now = seconds();
     current?.animator?.update(Math.min(0.1, now - lastTick));
     lastTick = now;

@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="MediaPipe face tracking drives a Rocketbox avatar's face shapes, from your webcam or a recorded fake input." />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
     <title>Rocketbox avatar: face tracking with MediaPipe</title>
     <style>
       html,
@@ -28,6 +30,9 @@
         background: rgb(0 0 0 / 0.6);
         border-radius: 8px;
       }
+      #panel h1 { margin: 0 0 6px; font-size: 15px; }
+      #panel .back { font-size: 12px; }
+      #panel a { color: #f3b04a; }
       #panel p {
         margin: 6px 0;
         line-height: 1.35;
@@ -63,7 +68,8 @@
     </script>
   </head>
   <body>
-    <div id="panel">
+    <main id="panel">
+      <h1>Rocketbox avatar: face tracking</h1>
       <div id="status">Loading the avatar…</div>
       <p id="privacy">
         The camera starts only when you press the button. The video stays on this device: MediaPipe runs in this
@@ -73,8 +79,9 @@
       <button id="camera" type="button" disabled>Start camera</button>
       <button id="fake" type="button" disabled>Try without a camera</button>
       <label><input id="mirror" type="checkbox" checked /> Mirror</label>
+      <p class="back"><a href="https://ch-bas.github.io/rocketbox-threejs/">rocketbox-threejs demo</a> · <a href="https://github.com/ch-bas/rocketbox-threejs/tree/main/examples/face-tracking">Source</a></p>
       <div id="shapes"></div>
-    </div>
+    </main>
     <video id="video" playsinline muted hidden></video>
     <script type="module" src="./main.js"></script>
   </body>

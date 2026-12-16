@@ -2,7 +2,7 @@
 // for ?avatar=…, the 3D viewer. The viewer (and three.js) loads only when first opened.
 
 import catalog from 'virtual:catalog';
-import { DEFAULT_LOD, EXAMPLES_HASH, NO_PROFESSION, facets, filterAvatars, mergeAvatars, resolveRequest, viewFor } from './avatars.js';
+import { DEFAULT_LOD, EXAMPLES_HASH, NO_PROFESSION, facets, filterAvatars, mergeAvatars, pageMeta, resolveRequest, viewFor } from './avatars.js';
 
 const $ = (id) => document.getElementById(id);
 const FILTER_KEYS = ['q', 'age', 'gender', 'profession'];
@@ -116,6 +116,16 @@ function buildGallery() {
     navigate(link.getAttribute('href'));
   });
   applyFilter();
+}
+
+// The canonical and Open Graph tags follow the view, so an avatar address
+// names itself instead of the home page.
+function setPageMeta(avatar) {
+  const { canonical, ogTitle } = pageMeta(avatar);
+  document.querySelector('link[rel="canonical"]')?.setAttribute('href', canonical);
+  document.querySelector('meta[property="og:url"]')?.setAttribute('content', canonical);
+  document.querySelector('meta[property="og:title"]')?.setAttribute('content', ogTitle);
+  document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', ogTitle);
 }
 
 // ---------- routing ----------
@@ -362,6 +372,7 @@ async function route({ traversal = false } = {}) {
   }
   document.body.dataset.view = 'viewer';
   document.title = `${avatar.name} · rocketbox-threejs`;
+  setPageMeta(avatar);
   lastCardId = avatar.id;
   try {
     if (!viewer) {
@@ -403,6 +414,7 @@ function showExamples() {
   setExamplesCurrent(true);
   document.body.dataset.view = 'examples';
   document.title = 'Examples · rocketbox-threejs';
+  setPageMeta(null);
   if (from !== 'examples' && document.body.dataset.app === 'ready') {
     window.scrollTo(0, 0);
     $('examples-title').focus({ preventScroll: true });
@@ -426,6 +438,7 @@ function showGallery(traversal = false) {
   $('gallery').hidden = false;
   document.body.dataset.view = 'gallery';
   document.title = 'rocketbox-threejs: Rocketbox avatars for three.js';
+  setPageMeta(null);
   const link = lastCardId && from === 'viewer' ? $('grid').querySelector(`a[data-id="${CSS.escape(lastCardId)}"]`) : null;
   if (from === 'examples' && document.body.dataset.app === 'ready') {
     // Back from the examples: to the top, on the link that opened them (or the title).

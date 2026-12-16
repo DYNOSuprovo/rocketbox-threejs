@@ -2,6 +2,7 @@ import {
   AnimationClip,
   Box3,
   Frustum,
+  Group,
   Matrix4,
   type Object3D,
   PerspectiveCamera,
@@ -254,6 +255,59 @@ describe('AvatarAnimator bounds', () => {
     expect(copied?.boundingSphere.radius).toBeCloseTo(mesh?.boundingSphere.radius ?? NaN, 6);
     expect(copied?.boundingSphere.center.distanceTo(mesh?.boundingSphere.center ?? new Vector3())).toBeGreaterThan(2);
     expect(drawn(copy, sideFrustum(copy))).toEqual([true, true]);
+  });
+
+  it.each(['avatar', 'parent'])(
+    'an animator made at scale 0 on the %s measures once the scale is back, clones included',
+    async (where) => {
+      const control = await loadFixture();
+      new AvatarAnimator(control);
+      const radii = control.skinnedMeshes.map((mesh) => mesh.boundingSphere.radius);
+      expect(radii.every((radius) => radius > 0)).toBe(true);
+
+      const avatar = await loadFixture();
+      const parent = new Group();
+      parent.add(avatar.scene);
+      const scaled = where === 'parent' ? parent : avatar.scene;
+      scaled.scale.setScalar(0);
+      const animator = new AvatarAnimator(avatar);
+      animator.update(0);
+      // a clone made while the scale is still 0 shares the geometries, so a
+      // reach of 0 cached now would poison it too
+      const copy = avatar.clone();
+      if (where === 'parent') parent.add(copy.scene);
+      const copyAnimator = new AvatarAnimator(copy);
+
+      scaled.scale.setScalar(1);
+      // the clone copied the scene's scale 0; restoring the avatar does not restore it
+      if (where === 'avatar') copy.scene.scale.setScalar(1);
+      copyAnimator.update(0.016);
+      animator.update(0.016);
+      for (const radiiOf of [avatar, copy]) {
+        radiiOf.skinnedMeshes.forEach((mesh, index) => {
+          expect(mesh.boundingSphere.radius).toBeCloseTo(radii[index] ?? NaN, 6);
+        });
+      }
+    },
+  );
+
+  it('an avatar growing back one axis at a time keeps the full radii', async () => {
+    const control = await loadFixture();
+    new AvatarAnimator(control);
+    const radii = control.skinnedMeshes.map((mesh) => mesh.boundingSphere.radius);
+
+    const avatar = await loadFixture();
+    avatar.scene.scale.set(1, 0, 1);
+    const animator = new AvatarAnimator(avatar);
+    // y grows from 0 to 1 over a second: the reach measured on the first
+    // frame, while the body is still flat, must not be the flat one
+    for (let frame = 1; frame <= 60; frame++) {
+      avatar.scene.scale.y = frame / 60;
+      animator.update(1 / 60);
+    }
+    avatar.skinnedMeshes.forEach((mesh, index) => {
+      expect(mesh.boundingSphere.radius).toBeCloseTo(radii[index] ?? NaN, 6);
+    });
   });
 
   it('dispose hands the spheres back to three', async () => {

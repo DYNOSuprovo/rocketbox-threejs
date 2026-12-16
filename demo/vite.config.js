@@ -58,6 +58,9 @@ function copyAvatars() {
     closeBundle() {
       mkdirSync(dist, { recursive: true });
       for (const name of NOTICES) copyFileSync(noticePath(name), join(dist, name));
+      // The site shell at stable paths: the examples link to ../../favicon.svg,
+      // and GitHub Pages serves 404.html for an address that is not there.
+      for (const name of ['favicon.svg', '404.html']) copyFileSync(join(here, name), join(dist, name));
       if (!existsSync(out)) return;
       for (const name of readdirSync(out)) {
         const from = join(out, name);

@@ -74,6 +74,12 @@ function applyHair(scene: Object3D, hair: HairOptions): void {
 export interface LoadAvatarOptions extends AvatarOptions {
   /** A loader of your own (say, with a LoadingManager or KTX2 support). The default has the meshopt decoder set. */
   loader?: GLTFLoader;
+  /**
+   * Passed to `GLTFLoader.loadAsync`. On a compressed response `event.total`
+   * is the compressed Content-Length while `event.loaded` counts decoded
+   * bytes, so `loaded / total` can reach 1 early; divide by the decoded
+   * size when you know it.
+   */
   onProgress?: (event: ProgressEvent) => void;
 }
 
@@ -104,17 +110,45 @@ export function defaultAvatarLoader(): GLTFLoader {
   return sharedLoader;
 }
 
+/**
+ * The error a failed load throws: it names the URL, keeps the loader's error
+ * as `cause`, and hints at the fix the cause points to. A missing meshopt
+ * decoder is the loader's setup, not the path; an HTTP error or an HTML page
+ * served for a missing file is the path. Anything else gets no hint, rather
+ * than a wrong one. Shared by `loadAvatar` and `loadClipSet`.
+ */
+export function loadFailure(url: string, cause: unknown): Error {
+  const message = cause instanceof Error ? cause.message : String(cause);
+  let hint = '';
+  if (/setMeshoptDecoder|meshopt decoder/i.test(message)) {
+    hint =
+      ' The loader has no meshopt decoder: call loader.setMeshoptDecoder(MeshoptDecoder) on it, or leave the loader out to use the default one.';
+  } else if (/responded with \d{3}\b/.test(message)) {
+    hint = ' Check the path: the server answered with an error, not a glTF file.';
+  } else if (cause instanceof SyntaxError || /unexpected token|not valid JSON|<!doctype|<html/i.test(message)) {
+    hint = ' Check the path: the response may be HTML, not a glTF file.';
+  }
+  return new Error(`rocketbox-threejs: could not load ${url}.${hint}`, { cause });
+}
+
 /** Loads an avatar by URL or by name and detail level. */
 export async function loadAvatar(source: string | AvatarRef, options: LoadAvatarOptions = {}): Promise<Avatar> {
   const url = typeof source === 'string' ? source : avatarUrl(source);
+  if (!url) throw new Error('rocketbox-threejs: avatar URL must not be empty');
   const loader = options.loader ?? defaultAvatarLoader();
   let gltf: GLTF;
   try {
     gltf = await loader.loadAsync(url, options.onProgress);
   } catch (cause) {
+    throw loadFailure(url, cause);
+  }
+  let hasMesh = false;
+  gltf.scene?.traverse((object) => {
+    if ((object as Mesh).isMesh) hasMesh = true;
+  });
+  if (!hasMesh) {
     throw new Error(
-      `rocketbox-threejs: could not load ${url}. Check the path: the response may be HTML, not a glTF file.`,
-      { cause },
+      `rocketbox-threejs: ${url} contains no meshes, so it is not an avatar file. Check the path: it may be a clip set.`,
     );
   }
   return avatarFromGltf(gltf, options);

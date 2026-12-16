@@ -89,6 +89,28 @@ try {
 
   await page.goto(`${base}?avatar=${start.id}&lod=${start.lod}`);
   await page.waitForFunction((n) => document.body.dataset.ready === n, start.id, { timeout: 60_000 });
+  // Emulate a move to a higher-density display without a CSS resize, then
+  // a zoom-like change in both CSS viewport size and device scale.
+  const cdp = await page.context().newCDPSession(page);
+  const width = await page.locator('#scene').evaluate((canvas) => canvas.clientWidth);
+  for (const [viewportWidth, viewportHeight, scale] of [[1280, 800, 2], [640, 400, 3], [1280, 800, 1]]) {
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: viewportWidth, height: viewportHeight, deviceScaleFactor: scale, mobile: false,
+    });
+    await page.waitForFunction((density) => {
+      const canvas = document.getElementById('scene');
+      return window.devicePixelRatio === density &&
+        canvas.clientWidth > 0 && canvas.clientHeight > 0 &&
+        canvas.width === canvas.clientWidth * Math.min(density, 2) &&
+        canvas.height === canvas.clientHeight * Math.min(density, 2);
+    }, scale, { timeout: 10_000 });
+    if (scale === 2 && await page.locator('#scene').evaluate((canvas) => canvas.clientWidth) !== width) {
+      throw new Error('Density-only check unexpectedly resized the canvas layout');
+    }
+  }
+  await cdp.send('Emulation.clearDeviceMetricsOverride');
+  await cdp.detach();
+  console.log('Canvas follows display density at fixed and changed viewport sizes');
   await page.waitForTimeout(300);
   const before = await sample();
   console.log('start ', start.id, start.lod, JSON.stringify(before));

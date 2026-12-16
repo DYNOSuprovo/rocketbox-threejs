@@ -46,9 +46,12 @@ export interface AvatarAnimatorOptions {
 }
 
 export interface PlayOptions {
-  /** Crossfade from the clip playing now, in seconds. 0 cuts. */
+  /** Crossfade from the clip playing now, in seconds. 0 cuts. Defaults to the animator's `fade`. */
   fade?: number;
-  /** Loop (default) or play once and hold the last frame. */
+  /**
+   * `true` loops, `false` plays once and holds the last frame. Defaults to the
+   * clip's own `loop` (see `clipInfo`), and to `true` when the clip carries none.
+   */
   loop?: boolean;
   /** Hold the root bone's horizontal travel. Defaults to the animator's `inPlace`. */
   inPlace?: boolean;
@@ -56,9 +59,32 @@ export interface PlayOptions {
   timeScale?: number;
   /**
    * Start again from the first frame when this clip is already playing,
-   * crossfading from the pose it is in over `fade`.
+   * crossfading from the pose it is in over `fade`. Default false: playing
+   * it again changes nothing, `loop` and `timeScale` included.
    */
   restart?: boolean;
+}
+
+/**
+ * Throws when `clip` is not a clip, before three or a WeakMap does with a
+ * message that says nothing about it. In plain JavaScript that is mostly a
+ * mistyped clip name (`ClipSet.get` and `clipFor` return undefined) or the
+ * name itself. Looks at the shape and not at the class, so a clip from a
+ * second copy of three still plays.
+ */
+function assertClip(clip: unknown): asserts clip is AnimationClip {
+  if (Array.isArray((clip as AnimationClip | null | undefined)?.tracks)) return;
+  if (typeof clip === 'string') {
+    throw new TypeError(
+      `rocketbox-threejs: expected an AnimationClip, got the string "${clip}". Pass the clip itself, not its name: ` +
+        'get it with clipFor(name, avatar) of a ClipSet; ClipSet.names lists the names it has.',
+    );
+  }
+  const got = clip === null ? 'null' : typeof clip === 'object' ? 'an object without tracks' : typeof clip;
+  throw new TypeError(
+    `rocketbox-threejs: expected an AnimationClip, got ${got}. ClipSet.get and ClipSet.clipFor return undefined ` +
+      'for a name the set does not have: check the spelling against ClipSet.names.',
+  );
 }
 
 interface Bound {
@@ -193,9 +219,10 @@ export class AvatarAnimator {
    * tracks for bones it lacks are dropped, position tracks are kept only on
    * the root nodes (see `rootPositionOnly`), and with `inPlace` their
    * horizontal travel is held at the first frame (vertical bob kept).
-   * Cached per clip.
+   * Cached per clip. Throws when it is not given a clip.
    */
   bind(clip: AnimationClip, inPlace = this.options.inPlace): AnimationClip {
+    assertClip(clip);
     let entry = this.bound.get(clip);
     if (!entry) this.bound.set(clip, (entry = {}));
     const slot = inPlace ? 'inPlace' : 'normal';

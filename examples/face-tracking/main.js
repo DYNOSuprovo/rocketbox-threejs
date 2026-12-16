@@ -307,6 +307,9 @@ applyFraming();
 const timer = new THREE.Timer();
 timer.connect(document);
 renderer.setAnimationLoop((time) => {
+  // The display density can change without a resize event.
+  const pixelRatio = Math.min(devicePixelRatio, 2);
+  if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
   timer.update(time);
   source?.next(time);
   updateAvatar(timer.getDelta());

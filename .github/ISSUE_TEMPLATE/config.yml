@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Question
+    url: https://github.com/ch-bas/rocketbox-threejs/discussions
+    about: Ask a question or discuss usage in Discussions, rather than opening an issue.
   - name: Security vulnerability
     url: https://github.com/ch-bas/rocketbox-threejs/security/advisories/new
     about: Report security problems privately, not as a public issue.

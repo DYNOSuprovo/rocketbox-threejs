@@ -14,7 +14,7 @@ import {
   VectorKeyframeTrack,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AvatarAnimator,
   CLIP_RIG_LEG_LENGTHS,
@@ -23,6 +23,7 @@ import {
   clipSetFromGltf,
   clipSetUrl,
   clipSkeletonFor,
+  loadClipSet,
   restMeasures,
   scaleRootMotion,
 } from '../lib/index.js';
@@ -435,5 +436,45 @@ describe('clip info on three before r180 (no AnimationClip.userData)', () => {
     const fitted = set.clipFor('walk', child.root);
     expect(fitted).not.toBe(clip);
     expect(fitted && clipInfo(fitted)?.speed).toBeCloseTo(1.2 * set.scaleFor(child.root), 6);
+  });
+});
+
+describe('loadClipSet', () => {
+  const url = 'http://x.test/animations/rocketbox-anims-female.glb';
+  const failing = (cause: Error) => ({ loadAsync: vi.fn().mockRejectedValue(cause) }) as unknown as GLTFLoader;
+
+  it('names the file and points at the path on a 404', async () => {
+    const cause = new Error(`fetch for "${url}" responded with 404: Not Found`);
+    await expect(loadClipSet(url, { loader: failing(cause) })).rejects.toMatchObject({
+      message: expect.stringMatching(/rocketbox-anims-female\.glb.*Check the path/),
+      cause,
+    });
+  });
+
+  it('names the file when the host returns HTML instead of a glTF file', async () => {
+    const cause = new SyntaxError('Unexpected token \'<\', "<!doctype "... is not valid JSON');
+    await expect(loadClipSet(url, { loader: failing(cause) })).rejects.toMatchObject({
+      message: expect.stringMatching(/rocketbox-anims-female\.glb.*Check the path.*HTML, not a glTF/),
+      cause,
+    });
+  });
+
+  it('blames the loader, not the path, when it has no meshopt decoder', async () => {
+    const cause = new Error('THREE.GLTFLoader: setMeshoptDecoder must be called before loading compressed files');
+    const error = await loadClipSet(url, { loader: failing(cause) }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ cause });
+    expect((error as Error).message).toContain(url);
+    expect((error as Error).message).toMatch(/no meshopt decoder.*setMeshoptDecoder/);
+    expect((error as Error).message).not.toMatch(/Check the path/);
+  });
+
+  it('refuses an empty URL and a file with no clips', async () => {
+    const loadAsync = vi.fn().mockResolvedValue({ scene: new Group(), animations: [] });
+    const loader = { loadAsync } as unknown as GLTFLoader;
+    await expect(loadClipSet('', { loader })).rejects.toThrow(/URL must not be empty/);
+    expect(loadAsync).not.toHaveBeenCalled();
+    await expect(loadClipSet('/avatars/Female_Adult_01.mid.glb', { loader })).rejects.toThrow(
+      /Female_Adult_01\.mid\.glb contains no clips/,
+    );
   });
 });

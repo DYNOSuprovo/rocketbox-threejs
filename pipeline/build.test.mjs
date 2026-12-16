@@ -518,3 +518,96 @@ test('npm run package refuses clip files without the copyright notice, and --all
   assert.ok(existsSync(join(root, 'release', 'index.json')));
   assert.ok(!existsSync(join(root, 'release', 'rocketbox-threejs-animations.zip')));
 });
+
+// A posed thumbnail and both clip sets on top of fillPackageable's one avatar
+// (there is no animations index.json, so --allow-partial is what lets the
+// packager past that and the one-avatar catalogue). The caller sets the times.
+function fillThumbAndClips(root, name = A) {
+  const out = join(root, 'out');
+  mkdirSync(join(out, 'thumbs-posed'), { recursive: true });
+  mkdirSync(join(out, 'animations'), { recursive: true });
+  writeFileSync(join(out, 'thumbs-posed', `${name}.webp`), 'thumb');
+  for (const skeleton of ['female', 'male']) {
+    writeFileSync(join(out, 'animations', `rocketbox-anims-${skeleton}.glb`), 'clips');
+  }
+  return (argv) => spawnSync(
+    process.execPath, [join(root, 'pipeline', 'package.mjs'), ...argv, '--out', join(root, 'release')],
+    { encoding: 'utf8' },
+  );
+}
+
+test('npm run package refuses a posed thumbnail older than its clip set, and --allow-partial warns', async (t) => {
+  const root = sandbox(t);
+  await fillPackageable(root, COPYRIGHT);
+  const pack = fillThumbAndClips(root);
+  const out = join(root, 'out');
+  const past = new Date(Date.now() - 120_000);
+  const thumb = new Date(Date.now() - 60_000);
+  const now = new Date();
+  // Newer than the mid file, older than the female clip set it was posed
+  // from; the male clip set is newer still and must not be named.
+  utimesSync(join(out, `${A}.mid.glb`), past, past);
+  utimesSync(join(out, 'thumbs-posed', `${A}.webp`), thumb, thumb);
+  utimesSync(join(out, 'animations', 'rocketbox-anims-female.glb'), now, now);
+  utimesSync(join(out, 'animations', 'rocketbox-anims-male.glb'), now, now);
+  const res = pack([]);
+  assert.equal(res.status, 1, res.stderr);
+  assert.match(
+    res.stderr,
+    new RegExp(`error: out/thumbs-posed/ is older than out/animations/rocketbox-anims-female\\.glb for ${A} \\(or the times were lost in a copy of out/\\): run \\x60node scripts/readme-images\\.mjs thumbs\\x60 again`),
+  );
+  assert.doesNotMatch(res.stderr, /older than the mid file/);
+  assert.doesNotMatch(res.stderr, /rocketbox-anims-male\.glb for/);
+  assert.ok(!existsSync(join(root, 'release')));
+
+  const partial = pack(['--allow-partial']);
+  assert.equal(partial.status, 0, partial.stderr);
+  assert.match(partial.stderr, /warning: out\/thumbs-posed\/ is older than out\/animations\/rocketbox-anims-female\.glb/);
+  assert.ok(existsSync(join(root, 'release', 'index.json')));
+});
+
+test('npm run package packs a posed thumbnail newer than both its inputs', async (t) => {
+  const root = sandbox(t);
+  await fillPackageable(root, COPYRIGHT);
+  const pack = fillThumbAndClips(root);
+  const out = join(root, 'out');
+  const past = new Date(Date.now() - 60_000);
+  const now = new Date();
+  utimesSync(join(out, `${A}.mid.glb`), past, past);
+  utimesSync(join(out, 'animations', 'rocketbox-anims-female.glb'), past, past);
+  utimesSync(join(out, 'thumbs-posed', `${A}.webp`), now, now);
+  const res = pack(['--allow-partial']);
+  assert.equal(res.status, 0, res.stderr);
+  assert.doesNotMatch(res.stderr, /out\/thumbs-posed\/ is older than/);
+  assert.ok(existsSync(join(root, 'release', 'index.json')));
+});
+
+test('npm run package checks a male-skeleton woman against the male clip set', async (t) => {
+  const root = sandbox(t);
+  await fillPackageable(root, COPYRIGHT);
+  // Police_Female_01 is built on the male skeleton, so her thumbnail is
+  // rendered from the male clip set although her gender is female. The level
+  // files keep fillPackageable's names; only the report name matters here.
+  const name = 'Police_Female_01';
+  const reportFile = join(root, 'out', 'report.json');
+  const data = JSON.parse(readFileSync(reportFile, 'utf8'));
+  data.avatars[0].name = name;
+  writeFileSync(reportFile, JSON.stringify(data));
+  const pack = fillThumbAndClips(root, name);
+  const out = join(root, 'out');
+  const past = new Date(Date.now() - 120_000);
+  const thumb = new Date(Date.now() - 60_000);
+  const now = new Date();
+  utimesSync(join(out, `${A}.mid.glb`), past, past);
+  utimesSync(join(out, 'animations', 'rocketbox-anims-female.glb'), past, past);
+  utimesSync(join(out, 'thumbs-posed', `${name}.webp`), thumb, thumb);
+  utimesSync(join(out, 'animations', 'rocketbox-anims-male.glb'), now, now);
+  const res = pack([]);
+  assert.equal(res.status, 1, res.stderr);
+  assert.match(
+    res.stderr,
+    new RegExp(`error: out/thumbs-posed/ is older than out/animations/rocketbox-anims-male\\.glb for ${name} \\(or the times were lost in a copy of out/\\):`),
+  );
+  assert.doesNotMatch(res.stderr, /rocketbox-anims-female\.glb for/);
+  assert.ok(!existsSync(join(root, 'release')));
+});
