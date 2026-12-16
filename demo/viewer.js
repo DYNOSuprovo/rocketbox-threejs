@@ -5,7 +5,7 @@ import { AvatarAnimator, clipSetUrl, clipSkeletonFor, loadAvatar, loadClipSet } 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { TALK_SEQUENCE, animParams, faceWeights, groupMorphs, loadingFraction, morphLabel, snippet } from './avatars.js';
+import { TALK_SEQUENCE, animParams, faceWeights, fmtCount, groupMorphs, loadingFraction, lodNote, lodSummary, morphLabel, snippet } from './avatars.js';
 
 const $ = (id) => document.getElementById(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -21,7 +21,6 @@ const LIGHTING = {
 const CATEGORIES = ['idle', 'walk', 'sit', 'gesture', 'action'];
 
 const fmtMB = (n) => `${(n / 1024 / 1024).toFixed(2)} MB`;
-const fmtInt = (n) => Math.round(n).toLocaleString('en-GB');
 
 /**
  * Creates the viewer. `avatars` are the gallery's records, `navigate(href)`
@@ -353,10 +352,10 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       ['Download', `${fmtMB(s.bytes)} (${fmtMB(s.gzipBytes)} gzipped)`],
       ['Textures', tex ? `${s.textures.length} × ${tex.width} px ${tex.mimeType.split('/')[1]}, ${fmtMB(s.textureBytes)}` : fmtMB(s.textureBytes)],
       ['Geometry', fmtMB(s.otherBytes)],
-      ['Triangles', fmtInt(tris)],
-      ['Bones', fmtInt(s.bones)],
-      ['Face shapes', fmtInt(s.morphTargets)],
-      ['Load time', `${fmtInt(ms)} ms`],
+      ['Triangles', fmtCount(tris)],
+      ['Bones', fmtCount(s.bones)],
+      ['Face shapes', fmtCount(s.morphTargets)],
+      ['Load time', `${fmtCount(ms)} ms`],
     ];
     $('stats').replaceChildren(
       ...rows.flatMap(([k, v]) => {
@@ -375,6 +374,8 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     const seg = $('lods');
     const hadFocus = seg.contains(document.activeElement);
     seg.replaceChildren();
+    // One column per level the avatar has, so three levels use the full row.
+    seg.style.gridTemplateColumns = `repeat(${record.lods.length}, minmax(0, 1fr))`;
     for (const l of record.lods) {
       const s = record.report.lods[l];
       const id = `lod-${l}`;
@@ -392,12 +393,26 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       const size = document.createElement('span');
       size.className = 'seg-size';
       size.textContent = fmtMB(s.bytes);
-      label.append(name, size);
+      // What the level is, from the report, readable before it is loaded:
+      // the compact line in the picker, the full words in the radio's name
+      // and title, and the chosen level's sentence as its description.
+      const detail = document.createElement('span');
+      detail.className = 'seg-detail';
+      detail.textContent = lodSummary(s, { compact: true });
+      const summary = lodSummary(s);
+      if (summary) {
+        label.title = `${l}: ${summary}`;
+        input.setAttribute('aria-label', `${l}, ${fmtMB(s.bytes)}, ${summary}`);
+      }
+      input.setAttribute('aria-describedby', 'lod-note');
+      if (l === 'full') label.classList.add('seg-variant');
+      label.append(name, size, detail);
       input.addEventListener('change', () => {
         if (input.checked) navigate(viewerHref(record.id, l), { replace: true });
       });
       seg.append(input, label);
     }
+    $('lod-note').textContent = lodNote(record.report.lods, lod);
     if (hadFocus) seg.querySelector('input:checked')?.focus();
     const i = avatars.indexOf(record);
     const prev = avatars[(i - 1 + avatars.length) % avatars.length];
