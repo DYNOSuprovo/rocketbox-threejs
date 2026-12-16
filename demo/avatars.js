@@ -64,13 +64,17 @@ const SEARCH_ALIASES = new Map([
 const searchWords = (text) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
 const normalizeNumber = (word) => /^\d+$/.test(word) ? word.replace(/^0+(?=\d)/, '') : word;
-const matchesWord = (term, word) => /^\d+$/.test(word) ? term === word : term.startsWith(word);
+function matchesWord(term, word) {
+  if (!/^\d+$/.test(word)) return term.startsWith(word);
+  if (!/^\d+$/.test(term)) return false;
+  return normalizeNumber(term) === normalizeNumber(word) || (word.startsWith('0') && term.startsWith(word));
+}
 
 /** Avatars matching a filter `{ q, gender, age, profession }` (empty fields match all). */
 export function filterAvatars(avatars, filter) {
-  const query = searchWords(filter.q ?? '').map(normalizeNumber);
-  const phrase = query.join(' ');
-  const tokens = phrase.replace(/\bfire fighters?\b/g, 'firefighter').split(' ').filter(Boolean);
+  const query = searchWords(filter.q ?? '');
+  const phrase = query.map(normalizeNumber).join(' ');
+  const tokens = query.join(' ').replace(/\bfire fighters?\b/g, 'firefighter').split(' ').filter(Boolean);
   const exact = phrase
     ? avatars.filter((a) => [a.id, a.name ?? ''].some((name) => searchWords(name).map(normalizeNumber).join(' ') === phrase))
     : [];
@@ -78,7 +82,7 @@ export function filterAvatars(avatars, filter) {
   const entries = candidates.map((avatar) => ({
     avatar,
     terms: tokens.length && !exact.length
-      ? searchWords([avatar.id, avatar.name, avatar.gender, avatar.age, avatar.profession].join(' ')).map(normalizeNumber)
+      ? searchWords([avatar.id, avatar.name, avatar.gender, avatar.age, avatar.profession].join(' '))
       : [],
   }));
   const words = exact.length ? [] : tokens.flatMap((word) => {
@@ -86,7 +90,7 @@ export function filterAvatars(avatars, filter) {
     if (alias) return alias;
     if (word.length > 2 && word.endsWith('s') && !entries.some(({ terms }) => terms.some((term) => matchesWord(term, word)))) {
       const singular = word.slice(0, -1);
-      return SEARCH_ALIASES.get(singular) ?? singular;
+      return SEARCH_ALIASES.get(singular) ?? [{ whole: singular }];
     }
     return word;
   });
@@ -97,7 +101,7 @@ export function filterAvatars(avatars, filter) {
     if (filter.profession === NO_PROFESSION ? a.profession : filter.profession && a.profession !== filter.profession) {
       return false;
     }
-    return words.every((word) => word === EVERYDAY ? !a.profession : terms.some((term) => matchesWord(term, word)));
+    return words.every((word) => word === EVERYDAY ? !a.profession : terms.some((term) => typeof word === 'string' ? matchesWord(term, word) : term === word.whole));
   }).map(({ avatar }) => avatar);
 }
 
@@ -189,6 +193,84 @@ export const MORPH_GROUPS = [
   { key: 'sranipal', label: 'SRanipal', test: (n) => n.startsWith('SR_') },
   { key: 'extras', label: 'Extras', test: (n) => n.startsWith('HB_') },
 ];
+
+export const fmtCount = (n) => Math.round(n).toLocaleString('en-GB');
+// Texture sizes stay ungrouped ("1024 px"), as in the Stats card.
+const fmtPx = (n) => `${Math.round(n)}`;
+const faceShapes = (n) => `${fmtCount(n)} face shape${Math.round(n) === 1 ? '' : 's'}`;
+
+/**
+ * What one level is, from its report.json entry: "2048 px · 8,732 triangles
+ * · 67 face shapes", or compactly "2048px · 8,732 tris · 67 shapes" for the
+ * picker label. Fields the report does not carry are left out.
+ */
+export function lodSummary(stats, { compact = false } = {}) {
+  if (!stats) return '';
+  const parts = [];
+  const width = stats.textures?.[0]?.width;
+  if (Number.isFinite(width)) parts.push(compact ? `${fmtPx(width)}px` : `${fmtPx(width)} px`);
+  if (Number.isFinite(stats.triangles)) {
+    parts.push(`${fmtCount(stats.triangles)} ${compact ? 'tris' : 'triangles'}`);
+  }
+  if (Number.isFinite(stats.morphTargets)) {
+    parts.push(
+      compact
+        ? `${fmtCount(stats.morphTargets)} shape${Math.round(stats.morphTargets) === 1 ? '' : 's'}`
+        : faceShapes(stats.morphTargets),
+    );
+  }
+  return parts.join(' · ');
+}
+
+/**
+ * One sentence on how a level differs from `mid`, from the report alone.
+ * `full` is a variant of `mid` with more face shapes, not a step up in
+ * texture or mesh detail, and the sentence says so in the report's numbers.
+ * That claim is made only when the report shows both figures equal to
+ * `mid`'s; otherwise the plain comparison below is used.
+ */
+export function lodNote(lods, lod) {
+  const stats = lods?.[lod];
+  if (!stats) return '';
+  const summary = lodSummary(stats);
+  const mid = lods?.mid;
+  if (lod === 'mid' || !mid) return summary ? `${lod}: ${summary}.` : '';
+  const width = stats.textures?.[0]?.width;
+  const midWidth = mid.textures?.[0]?.width;
+  const extraShapes = (stats.morphTargets ?? NaN) - (mid.morphTargets ?? NaN);
+  const sameTextures = Number.isFinite(width) && Number.isFinite(midWidth) && width === midWidth;
+  const sameTriangles =
+    Number.isFinite(stats.triangles) && Number.isFinite(mid.triangles) && stats.triangles === mid.triangles;
+  if (lod === 'full' && extraShapes > 0 && sameTextures && sameTriangles) {
+    const known = new Set(mid.morphTargetNames ?? []);
+    const added = (stats.morphTargetNames ?? []).filter((n) => !known.has(n));
+    const groups = groupMorphs(added).map((g) => g.label);
+    const sets = groups.length ? ` (${groups.join(', ')})` : '';
+    return (
+      `full is mid plus ${faceShapes(extraShapes)}${sets}, with the same ${fmtPx(width)} px textures ` +
+      `and the same ${fmtCount(stats.triangles)} triangles, not higher texture or mesh detail.`
+    );
+  }
+  const diffs = [];
+  if (Number.isFinite(width) && Number.isFinite(midWidth)) {
+    diffs.push(sameTextures ? 'the same textures as mid' : `${fmtPx(width)} px textures (mid: ${fmtPx(midWidth)} px)`);
+  }
+  if (Number.isFinite(stats.triangles) && Number.isFinite(mid.triangles)) {
+    diffs.push(
+      sameTriangles
+        ? 'the same triangles as mid'
+        : `${fmtCount(stats.triangles)} triangles (mid: ${fmtCount(mid.triangles)})`,
+    );
+  }
+  if (Number.isFinite(extraShapes)) {
+    diffs.push(
+      extraShapes === 0
+        ? 'the same face shapes as mid'
+        : `${faceShapes(stats.morphTargets)} (mid: ${fmtCount(mid.morphTargets)})`,
+    );
+  }
+  return diffs.length ? `${lod}: ${diffs.join(', ')}.` : summary ? `${lod}: ${summary}.` : '';
+}
 
 /** "AK_25_JawOpen" → "Jaw open", "AA_VI_10_aa" → "aa", "SR_01_Cheek_Puff_Left" → "Cheek puff left". */
 export function morphLabel(name) {

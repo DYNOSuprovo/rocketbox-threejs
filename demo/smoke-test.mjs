@@ -83,7 +83,7 @@ function readCanvas(page) {
 }
 
 try {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   // Nothing leaves the machine: the analytics script and anything else from
   // another origin gets an empty answer.
   await context.route(
@@ -158,6 +158,63 @@ try {
 
   await card.click();
   const opened = await shown(id);
+
+  // Use the actual sequential focus order, not a programmatic jump to Copy
+  // or a CSS ordering check. The fixture has both Viseme and ARKit sliders.
+  if (opened) {
+    await page.locator('#lods input:checked').focus();
+    let copyReached = false;
+    let crossedSlider = false;
+    let presses = 0;
+    while (presses < 30 && !copyReached) {
+      await page.keyboard.press('Tab');
+      presses += 1;
+      const focused = await page.evaluate(() => ({
+        copy: document.activeElement?.id === 'copy',
+        slider: document.activeElement?.matches('#morphs input[type="range"]'),
+      }));
+      copyReached = focused.copy;
+      crossedSlider ||= focused.slider;
+    }
+    check('Copy is within 30 Tabs of the level picker, before the face sliders',
+      copyReached && !crossedSlider,
+      `after ${presses} Tabs: Copy reached = ${copyReached}; passed a slider = ${crossedSlider}`);
+
+    const sliders = page.locator('#morphs input[type="range"]');
+    const total = await sliders.count();
+    if (site) check('the fixture supplies face sliders', total > 0);
+    if (total > 0) {
+      await page.locator('#face-card > summary').focus();
+      const reached = new Set();
+      const changed = new Set();
+      const groups = await page.locator('#morphs details').count();
+      for (let steps = 0; reached.size < total && steps < total + groups + 2; steps += 1) {
+        await page.keyboard.press('Tab');
+        const focused = await page.evaluate(() => {
+          const el = document.activeElement;
+          return {
+            slider: el?.matches('#morphs input[type="range"]') ? el.id : null,
+            closed: el?.matches('#morphs details:not([open]) > summary'),
+          };
+        });
+        if (focused.closed) await page.keyboard.press('Enter');
+        if (!focused.slider) continue;
+        reached.add(focused.slider);
+        const slider = page.locator('#morphs input:focus');
+        const before = Number(await slider.inputValue());
+        await page.keyboard.press('ArrowRight');
+        const after = Number(await slider.inputValue());
+        const output = await slider.evaluate((el) => el.nextElementSibling.textContent);
+        if (after > before) {
+          await page.keyboard.press('ArrowLeft');
+          if (Number(await slider.inputValue()) === before && output === after.toFixed(2)) changed.add(focused.slider);
+        }
+      }
+      check('all face sliders remain reachable and adjustable by keyboard',
+        reached.size === total && changed.size === total,
+        `reached ${reached.size}/${total}, adjusted ${changed.size}/${total}`);
+    }
+  }
 
   // The OS palette removes author colors unless selected controls deliberately
   // use the paired system colors. Check the actual built viewer and its toggles.

@@ -3,8 +3,11 @@
 What the archived Microsoft Rocketbox repository holds at the pinned commit (`0943055d`, see `pipeline/upstream.json`), measured without downloading any asset: `pipeline/catalog.mjs` reads one recursive git tree listing through the GitHub API (and the text of any Git LFS pointer, for its real size) and writes `pipeline/avatars.json` and `pipeline/animations.json`.
 
 ```bash
-node pipeline/catalog.mjs   # needs Node 22.12 or later and an authenticated gh
+node pipeline/catalog.mjs          # regenerate; needs Node 22.12 or later and an authenticated gh
+node pipeline/catalog.mjs --check  # compare against upstream without writing
 ```
+
+The check exits nonzero if either catalogue is stale or missing. Run `node pipeline/catalog.mjs --help` to see the available options without contacting GitHub.
 
 No file under `Assets/` is stored in Git LFS at this commit: every size in the tree listing is the real size (the script still resolves pointers if any appear).
 

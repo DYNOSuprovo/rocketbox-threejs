@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { animParams, faceWeights, filterAvatars, groupMorphs, loadingFraction, mergeAvatars, morphLabel, paramOff, pageMeta, resolveRequest, snippet, viewFor } from './avatars.js';
+import { animParams, faceWeights, filterAvatars, groupMorphs, loadingFraction, lodNote, lodSummary, mergeAvatars, morphLabel, paramOff, pageMeta, resolveRequest, snippet, viewFor } from './avatars.js';
 const catalog = [
   { id: 'Female_Adult_01', category: 'adults', gender: 'female', age: 'adult', profession: null },
   { id: 'Male_Child_01', category: 'children', gender: 'male', age: 'child', profession: null },
@@ -55,7 +55,7 @@ test('search matches the beginning of a word without matching male inside female
   assert.deepEqual(filterAvatars(gallery, { q: 'male adult' }), filterAvatars(gallery, { gender: 'male', age: 'adult' }));
 });
 
-test('search recognizes everyday words for gallery facets', () => {
+test('search recognises everyday words for gallery facets', () => {
   const examples = [
     ['man', { gender: 'male', age: 'adult' }],
     ['woman', { gender: 'female', age: 'adult' }],
@@ -96,7 +96,7 @@ for (const [q, facet] of [
   ['everyday', { profession: 'none' }],
   ['casual', { profession: 'none' }],
 ]) {
-  test(`gallery search recognizes "${q}"`, () => {
+  test(`gallery search recognises "${q}"`, () => {
     const expected = filterAvatars(gallery, facet);
     assert.ok(expected.length > 0);
     assert.deepEqual(filterAvatars(gallery, { q }), expected);
@@ -109,6 +109,18 @@ test('gallery search treats padded avatar numbers as whole numbers', () => {
     assert.equal(matches[0], 'Female_Adult_01', q);
     assert.ok(matches.every((id) => id.endsWith('_01')), q);
   }
+});
+
+test('gallery search keeps leading-zero prefixes while typing', () => {
+  const low = gallery.filter(({ id }) => /_0[1-9]$/.test(id));
+  const expected = low.filter(({ gender, age }) => gender === 'female' && age === 'adult');
+  assert.ok(expected.some(({ id }) => id === 'Female_Adult_09'));
+  for (const q of ['female adult 0', 'Female_Adult_0']) assert.deepEqual(filterAvatars(gallery, { q }), expected);
+  assert.deepEqual(filterAvatars(gallery, { q: '0' }), low);
+});
+
+test('gallery search does not match arbitrary prefixes after removing a plural s', () => {
+  for (const q of ['gas', 'buss']) assert.deepEqual(filterAvatars(gallery, { q }), []);
 });
 
 test('resolveRequest falls back for unknown avatars and levels', () => {
@@ -181,6 +193,53 @@ test('pasted IDs and display names select the exact avatar without bypassing fac
     assert.deepEqual(filterAvatars(avatars, { q }).map((avatar) => avatar.id), ['Male_Adult_01']);
     assert.deepEqual(filterAvatars(avatars, { q, profession: 'Business' }), []);
   }
+});
+
+test('lodSummary and lodNote describe each level from the report alone', () => {
+  const level = (width, triangles, morphTargets, morphTargetNames = []) => ({
+    textures: [{ width }],
+    triangles,
+    morphTargets,
+    morphTargetNames,
+  });
+  const lods = {
+    high: level(2048, 8732, 67, ['AK_25_JawOpen']),
+    mid: level(1024, 8732, 67, ['AK_25_JawOpen']),
+    low: level(512, 5160, 67, ['AK_25_JawOpen']),
+    full: level(1024, 8732, 175, ['AK_25_JawOpen', 'AU_01_InnerBrowRaiser', 'SR_01_Cheek_Puff_Left', 'HB_01_TongueOut']),
+  };
+  assert.equal(lodSummary(lods.high), '2048 px · 8,732 triangles · 67 face shapes');
+  assert.equal(lodSummary({ triangles: 5160 }), '5,160 triangles');
+  assert.equal(lodSummary(null), '');
+  // full adds face shapes only: the note must not read as a quality step.
+  assert.equal(
+    lodNote(lods, 'full'),
+    'full is mid plus 108 face shapes (FACS, SRanipal, Extras), with the same 1024 px textures and the same 8,732 triangles, not higher texture or mesh detail.',
+  );
+  assert.equal(lodNote(lods, 'mid'), 'mid: 1024 px · 8,732 triangles · 67 face shapes.');
+  assert.equal(
+    lodNote(lods, 'low'),
+    'low: 512 px textures (mid: 1024 px), 5,160 triangles (mid: 8,732), the same face shapes as mid.',
+  );
+  assert.equal(lodNote(lods, 'nope'), '');
+  assert.equal(lodNote({ full: lods.full }, 'full'), 'full: 1024 px · 8,732 triangles · 175 face shapes.');
+  assert.equal(lodSummary(lods.high, { compact: true }), '2048px · 8,732 tris · 67 shapes');
+  // A `full` whose report shows higher texture or mesh detail must not be
+  // described as "not higher": it gets the plain comparison instead.
+  const richer = { ...lods, full: level(2048, 12000, 175) };
+  assert.equal(
+    lodNote(richer, 'full'),
+    'full: 2048 px textures (mid: 1024 px), 12,000 triangles (mid: 8,732), 175 face shapes (mid: 67).',
+  );
+  // Unknown figures cannot support the claim either.
+  const unknown = { mid: lods.mid, full: { morphTargets: 68 } };
+  assert.equal(lodNote(unknown, 'full'), 'full: 68 face shapes (mid: 67).');
+  // One extra shape is singular.
+  const oneMore = { mid: lods.mid, full: level(1024, 8732, 68) };
+  assert.equal(
+    lodNote(oneMore, 'full'),
+    'full is mid plus 1 face shape, with the same 1024 px textures and the same 8,732 triangles, not higher texture or mesh detail.',
+  );
 });
 
 test('pageMeta names the avatar address, else the home page', () => {

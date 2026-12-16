@@ -9,20 +9,19 @@
 // pipeline/download-anims.mjs to check: `sha`, the git blob sha1 from the tree listing, or, for a file
 // stored in Git LFS, `lfsOid`, the sha256 of the real content.
 //
-//   node pipeline/catalog.mjs
+//   node pipeline/catalog.mjs [--check]
 //
-// Writes pipeline/avatars.json and pipeline/animations.json.
+// Writes pipeline/avatars.json and pipeline/animations.json, unless checking.
 
 import { execFile } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { isMain } from './paths.mjs';
 
 const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
-const upstream = JSON.parse(await readFile(join(here, 'upstream.json'), 'utf8'));
-const { repository: repo, commit } = upstream;
 
 const CONCURRENCY = 6;
 const LFS_POINTER_MAX = 1024; // pointer files are ~130 bytes
@@ -91,7 +90,7 @@ async function mapLimit(items, limit, fn) {
 }
 
 // Every blob under Assets/, as { path, size, sha }.
-async function listAssets() {
+async function listAssets(repo, commit) {
   const root = await gh(`repos/${repo}/git/trees/${commit}?recursive=1`);
   if (!root.truncated) return root.tree.filter((e) => e.type === 'blob' && e.path.startsWith('Assets/'));
   // Truncated: walk the tree one folder at a time instead.
@@ -113,7 +112,7 @@ async function listAssets() {
 
 // Replace the size of LFS pointers with the size they point at, and keep the
 // content's sha256 (the pointer's oid).
-async function resolveLfs(blobs) {
+async function resolveLfs(repo, blobs) {
   const suspects = blobs.filter((b) => ASSET_EXT.test(b.path) && b.size < LFS_POINTER_MAX);
   await mapLimit(suspects, CONCURRENCY, async (b) => {
     const blob = await gh(`repos/${repo}/git/blobs/${b.sha}`);
@@ -150,7 +149,7 @@ function tgaDimensions(size) {
 const hashOf = (b) => (b.lfsOid ? { lfsOid: b.lfsOid } : { sha: b.sha });
 const fileRef = (b) => ({ path: b.rel, size: b.size, ...hashOf(b) });
 
-function textureInfo(file, size, hash) {
+export function textureInfo(file, size, hash) {
   const name = file.replace(/\.tga$/i, '');
   const map = /opacity/i.test(name) && /color/i.test(name)
     ? 'opacity'
@@ -175,68 +174,69 @@ function textureInfo(file, size, hash) {
   return info;
 }
 
-const blobs = await listAssets();
-const lfsCount = await resolveLfs(blobs);
 const file = (b) => b.path.split('/').pop();
 
 // ---- avatars ---------------------------------------------------------------
 
-const folders = new Map();
-for (const b of blobs) {
-  const parts = b.path.split('/');
-  if (parts[1] !== 'Avatars' || parts.length < 5) continue;
-  const key = `${parts[2]}/${parts[3]}`;
-  if (!folders.has(key)) folders.set(key, []);
-  folders.get(key).push({ ...b, rel: parts.slice(4).join('/') });
-}
-
-const avatars = [];
-const anomalies = [];
-for (const [key, entries] of [...folders].sort(([a], [b]) => a.localeCompare(b))) {
-  const [category, name] = key.split('/');
-  const body = entries.find((e) => e.rel === `Export/${name}.fbx`);
-  const facial = entries.find((e) => e.rel === `Export/${name}_facial.fbx`);
-  if (!body) {
-    const other = [...folders.keys()].find((k) => k !== key && k.endsWith(`/${name}`));
-    anomalies.push({
-      folder: `Assets/Avatars/${key}`,
-      files: entries.map((e) => ({ file: e.rel, size: e.size })),
-      note: other
-        ? `stray copy without a body FBX or textures; the complete avatar is Assets/Avatars/${other}`
-        : 'no body FBX',
-    });
-    continue;
+function catalogueAvatars(blobs) {
+  const folders = new Map();
+  for (const b of blobs) {
+    const parts = b.path.split('/');
+    if (parts[1] !== 'Avatars' || parts.length < 5) continue;
+    const key = `${parts[2]}/${parts[3]}`;
+    if (!folders.has(key)) folders.set(key, []);
+    folders.get(key).push({ ...b, rel: parts.slice(4).join('/') });
   }
-  const gender = /(^|_)Female(_|$)/.test(name) ? 'female' : /(^|_)Male(_|$)/.test(name) ? 'male' : null;
-  const prefix = name.split('_')[0];
-  const profession = category === 'Professions' && !/^(Female|Male)$/.test(prefix) ? prefix : null;
-  const textures = entries
-    .filter((e) => e.rel.startsWith('Textures/') && /\.tga$/i.test(e.rel))
-    .map((e) => textureInfo(file(e), e.size, hashOf(e)))
-    .sort((a, b) => a.file.localeCompare(b.file));
-  const extras = entries
-    .filter((e) => e.rel.startsWith('Textures/') && !/\.tga$/i.test(e.rel))
-    .map((e) => ({ file: file(e), size: e.size, ...hashOf(e) }));
-  const thumb = entries.find((e) => !e.rel.includes('/') && /\.png$/i.test(e.rel));
-  const textureBytes = textures.reduce((s, t) => s + t.size, 0);
-  avatars.push({
-    id: name,
-    category: category.toLowerCase(),
-    path: `Assets/Avatars/${key}`,
-    gender,
-    age: category === 'Children' ? 'child' : 'adult',
-    profession,
-    body: fileRef(body),
-    facial: facial ? fileRef(facial) : null,
-    thumbnail: thumb ? fileRef(thumb) : null,
-    textures,
-    ...(extras.length ? { otherTextureFiles: extras } : {}),
-    totals: {
-      fbx: body.size + (facial?.size ?? 0),
-      textures: textureBytes,
-      textureCount: textures.length,
-    },
-  });
+
+  const avatars = [];
+  const anomalies = [];
+  for (const [key, entries] of [...folders].sort(([a], [b]) => a.localeCompare(b))) {
+    const [category, name] = key.split('/');
+    const body = entries.find((e) => e.rel === `Export/${name}.fbx`);
+    const facial = entries.find((e) => e.rel === `Export/${name}_facial.fbx`);
+    if (!body) {
+      const other = [...folders.keys()].find((k) => k !== key && k.endsWith(`/${name}`));
+      anomalies.push({
+        folder: `Assets/Avatars/${key}`,
+        files: entries.map((e) => ({ file: e.rel, size: e.size })),
+        note: other
+          ? `stray copy without a body FBX or textures; the complete avatar is Assets/Avatars/${other}`
+          : 'no body FBX',
+      });
+      continue;
+    }
+    const gender = /(^|_)Female(_|$)/.test(name) ? 'female' : /(^|_)Male(_|$)/.test(name) ? 'male' : null;
+    const prefix = name.split('_')[0];
+    const profession = category === 'Professions' && !/^(Female|Male)$/.test(prefix) ? prefix : null;
+    const textures = entries
+      .filter((e) => e.rel.startsWith('Textures/') && /\.tga$/i.test(e.rel))
+      .map((e) => textureInfo(file(e), e.size, hashOf(e)))
+      .sort((a, b) => a.file.localeCompare(b.file));
+    const extras = entries
+      .filter((e) => e.rel.startsWith('Textures/') && !/\.tga$/i.test(e.rel))
+      .map((e) => ({ file: file(e), size: e.size, ...hashOf(e) }));
+    const thumb = entries.find((e) => !e.rel.includes('/') && /\.png$/i.test(e.rel));
+    const textureBytes = textures.reduce((s, t) => s + t.size, 0);
+    avatars.push({
+      id: name,
+      category: category.toLowerCase(),
+      path: `Assets/Avatars/${key}`,
+      gender,
+      age: category === 'Children' ? 'child' : 'adult',
+      profession,
+      body: fileRef(body),
+      facial: facial ? fileRef(facial) : null,
+      thumbnail: thumb ? fileRef(thumb) : null,
+      textures,
+      ...(extras.length ? { otherTextureFiles: extras } : {}),
+      totals: {
+        fbx: body.size + (facial?.size ?? 0),
+        textures: textureBytes,
+        textureCount: textures.length,
+      },
+    });
+  }
+  return { avatars, anomalies };
 }
 
 // ---- animations --------------------------------------------------------------
@@ -247,7 +247,7 @@ const VARIANT_NOTES = {
   xyz: 'full root motion kept, including height (sitting down, standing up, turning)',
 };
 
-function animationCategory(id) {
+export function animationCategory(id) {
   const n = id.replace(/^[fm]_/, '');
   if (/^sit_|^social loafing/.test(n)) return 'sit';
   if (/^(walk|run|turn|waiting_walk)/.test(n)) return 'locomotion';
@@ -263,53 +263,119 @@ function animationCategory(id) {
   return 'other';
 }
 
-const variantMap = new Map();
-for (const b of blobs) {
-  const parts = b.path.split('/');
-  if (parts[1] !== 'Animations' || parts.length !== 4) continue;
-  if (!variantMap.has(parts[2])) variantMap.set(parts[2], []);
-  variantMap.get(parts[2]).push(b);
+function catalogueAnimations(blobs) {
+  const variantMap = new Map();
+  for (const b of blobs) {
+    const parts = b.path.split('/');
+    if (parts[1] !== 'Animations' || parts.length !== 4) continue;
+    if (!variantMap.has(parts[2])) variantMap.set(parts[2], []);
+    variantMap.get(parts[2]).push(b);
+  }
+  return [...variantMap]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([folder, files]) => {
+      const variant = folder.replace(/^.*_motextr_/, '');
+      const list = files
+        .filter((b) => /\.fbx$/i.test(b.path))
+        .map((b) => {
+          const id = file(b).replace(/(\.max)?\.fbx$/i, '');
+          return {
+            id,
+            file: file(b),
+            size: b.size,
+            ...hashOf(b),
+            skeleton: id.startsWith('f_') ? 'female' : id.startsWith('m_') ? 'male' : null,
+            category: animationCategory(id),
+          };
+        })
+        .sort((a, b) => a.id.localeCompare(b.id));
+      return {
+        variant,
+        folder: `Assets/Animations/${folder}`,
+        note: VARIANT_NOTES[variant] ?? null,
+        count: list.length,
+        totalSize: list.reduce((s, f) => s + f.size, 0),
+        files: list,
+      };
+    });
 }
-const variants = [...variantMap]
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(([folder, files]) => {
-    const variant = folder.replace(/^.*_motextr_/, '');
-    const list = files
-      .filter((b) => /\.fbx$/i.test(b.path))
-      .map((b) => {
-        const id = file(b).replace(/(\.max)?\.fbx$/i, '');
-        return {
-          id,
-          file: file(b),
-          size: b.size,
-          ...hashOf(b),
-          skeleton: id.startsWith('f_') ? 'female' : id.startsWith('m_') ? 'male' : null,
-          category: animationCategory(id),
-        };
-      })
-      .sort((a, b) => a.id.localeCompare(b.id));
-    return {
-      variant,
-      folder: `Assets/Animations/${folder}`,
-      note: VARIANT_NOTES[variant] ?? null,
-      count: list.length,
-      totalSize: list.reduce((s, f) => s + f.size, 0),
-      files: list,
-    };
+
+// ---- CLI ---------------------------------------------------------------------
+
+const USAGE = `Usage: node pipeline/catalog.mjs [--check | --help]
+
+Without options, regenerate avatars.json and animations.json.
+--check   Compare both catalogues with the pinned upstream tree without writing.
+--help    Show this message without calling GitHub.`;
+
+async function checkCatalogues(files) {
+  let stale = false;
+  for (const [name, expected] of files) {
+    let actual;
+    try {
+      actual = await readFile(join(here, name), 'utf8');
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err;
+    }
+    if (actual !== expected) {
+      console.error(`${name} is ${actual === undefined ? 'missing' : 'stale'}.`);
+      stale = true;
+    }
+  }
+  if (stale) console.error('Run node pipeline/catalog.mjs to regenerate both catalogues.');
+  else console.log('Both catalogues match the pinned upstream tree.');
+  return stale ? 1 : 0;
+}
+
+async function writeCatalogues(files) {
+  const staged = await mkdtemp(join(here, '.catalog-'));
+  try {
+    // Finish both files before replacing either checked-in copy. Each rename
+    // publishes one complete file on the same filesystem.
+    for (const [name, contents] of files) await writeFile(join(staged, name), contents);
+    for (const [name] of files) await rename(join(staged, name), join(here, name));
+  } finally {
+    await rm(staged, { recursive: true, force: true });
+  }
+}
+
+async function main(args) {
+  for (const arg of args) {
+    if (!['--check', '--help', '-h'].includes(arg)) throw new Error(`unknown argument ${arg}`);
+  }
+  if (args.length > 1) throw new Error('expected at most one option (see --help)');
+  if (args[0] === '--help' || args[0] === '-h') {
+    console.log(USAGE);
+    return 0;
+  }
+
+  const { repository, commit } = JSON.parse(await readFile(join(here, 'upstream.json'), 'utf8'));
+  const blobs = await listAssets(repository, commit);
+  const lfsPointersResolved = await resolveLfs(repository, blobs);
+  const { avatars, anomalies } = catalogueAvatars(blobs);
+  const variants = catalogueAnimations(blobs);
+  const header = { repository, commit, lfsPointersResolved };
+  const files = [
+    ['avatars.json', `${JSON.stringify({ ...header, count: avatars.length, avatars, anomalies }, null, 2)}\n`],
+    ['animations.json', `${JSON.stringify({ ...header, variants }, null, 2)}\n`],
+  ];
+  if (args[0] === '--check') return checkCatalogues(files);
+
+  await writeCatalogues(files);
+  const byCat = Object.groupBy(avatars, (a) => a.category);
+  console.log(
+    `avatars: ${avatars.length} (${Object.entries(byCat).map(([k, v]) => `${k} ${v.length}`).join(', ')}), ` +
+      `anomalies: ${anomalies.length}, LFS pointers: ${lfsPointersResolved}`,
+  );
+  console.log(`animations: ${variants.map((v) => `${v.variant} ${v.count}`).join(', ')}`);
+  return 0;
+}
+
+if (isMain(import.meta.url)) {
+  main(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  }).catch((err) => {
+    console.error(err.message);
+    process.exitCode = 1;
   });
-
-// ---- write -------------------------------------------------------------------
-
-const header = { repository: repo, commit, lfsPointersResolved: lfsCount };
-await writeFile(
-  join(here, 'avatars.json'),
-  `${JSON.stringify({ ...header, count: avatars.length, avatars, anomalies }, null, 2)}\n`,
-);
-await writeFile(join(here, 'animations.json'), `${JSON.stringify({ ...header, variants }, null, 2)}\n`);
-
-const byCat = Object.groupBy(avatars, (a) => a.category);
-console.log(
-  `avatars: ${avatars.length} (${Object.entries(byCat).map(([k, v]) => `${k} ${v.length}`).join(', ')}), ` +
-    `anomalies: ${anomalies.length}, LFS pointers: ${lfsCount}`,
-);
-console.log(`animations: ${variants.map((v) => `${v.variant} ${v.count}`).join(', ')}`);
+}
