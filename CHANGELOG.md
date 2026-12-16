@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The catalogue script rejects unknown arguments before contacting GitHub or writing files. It offers offline help and a read-only `--check` for comparing both catalogues with upstream. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#199](https://github.com/ch-bas/rocketbox-threejs/pull/199), [#171](https://github.com/ch-bas/rocketbox-threejs/issues/171)).
 - The demo's Copy button now comes before the face sliders in the keyboard order, while every slider still works with the keyboard. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#205](https://github.com/ch-bas/rocketbox-threejs/pull/205), [#179](https://github.com/ch-bas/rocketbox-threejs/issues/179)).
 - Animator fades pause and scale with the mixer, including during reverse playback. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#202](https://github.com/ch-bas/rocketbox-threejs/pull/202), [#168](https://github.com/ch-bas/rocketbox-threejs/issues/168)).
+- A clip with glTF cubic-spline keys keeps its pose through `AvatarAnimator`, `scaleRootMotion` and `inPlace`. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#204](https://github.com/ch-bas/rocketbox-threejs/pull/204), [#165](https://github.com/ch-bas/rocketbox-threejs/issues/165)).
 
 ## [0.1.4] - 2026-12-15
 

@@ -39,6 +39,10 @@ dist/skin-bounds.d.ts
 dist/skin-bounds.d.ts.map
 dist/skin-bounds.js
 dist/skin-bounds.js.map
+dist/tracks.d.ts
+dist/tracks.d.ts.map
+dist/tracks.js
+dist/tracks.js.map
 lib/animator.ts
 lib/asset-url.ts
 lib/avatar.ts
@@ -48,4 +52,5 @@ lib/index.ts
 lib/lod.ts
 lib/names.ts
 lib/skin-bounds.ts
+lib/tracks.ts
 package.json
