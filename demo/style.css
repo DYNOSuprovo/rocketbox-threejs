@@ -295,9 +295,6 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
     outline-color: CanvasText;
   }
   .seg input:checked + label .seg-size, .seg input:checked + label .seg-detail { color: inherit; }
-  /* The checked level gets a solid outline, so the dashed variant outline
-     on `full` is never the only frame in the picker. */
-  .seg input:checked + label { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 .chips-clips label { font-family: var(--mono); font-size: 12px; }
 .anim-controls { margin-top: 12px !important; }
