@@ -65,12 +65,19 @@ test('the tool project pins exact versions, and its lockfile holds the same ones
 
 test('the consumer files import loadAvatar by the package name and check its types strictly', () => {
   const files = consumerFiles();
-  assert.deepEqual(Object.keys(files), ['run.mjs', 'types.ts', 'tsconfig.node.json', 'tsconfig.bundler.json']);
+  assert.deepEqual(Object.keys(files), ['run.mjs', 'require.cjs', 'types.ts', 'tsconfig.node.json', 'tsconfig.bundler.json']);
   for (const name of ['run.mjs', 'types.ts']) assert.match(files[name], /import \{ loadAvatar.*\} from 'rocketbox-threejs';/);
+  assert.match(files['require.cjs'], /const \{ loadAvatar \} = require\('rocketbox-threejs'\);/);
   assert.match(files['types.ts'], /@ts-expect-error/);
   assert.equal(JSON.parse(files['tsconfig.node.json']).compilerOptions.moduleResolution, 'NodeNext');
   assert.equal(JSON.parse(files['tsconfig.bundler.json']).compilerOptions.moduleResolution, 'Bundler');
   assert.equal(JSON.parse(files['tsconfig.bundler.json']).compilerOptions.skipLibCheck, false);
+});
+
+test('the package entry resolves through default, so require() finds it too', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../src/package.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(pkg.exports['.']), ['types', 'default']);
+  assert.equal(pkg.exports['.'].default, './dist/index.js');
 });
 
 test('the command runs when started through a symlinked path', () => {

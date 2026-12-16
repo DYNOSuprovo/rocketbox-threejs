@@ -165,7 +165,8 @@ export function App() {
   const failureLine = loadFailureLine(loadFailures, BASE_PARAM !== null);
   return (
     <>
-      <div className="panel">
+      <main className="panel">
+        <h1>Rocketbox avatars: React Three Fiber</h1>
         <label>
           Smile <input type="range" min="0" max="1" step="0.01" value={smile} onChange={(e) => setSmile(Number(e.target.value))} />
         </label>
@@ -183,7 +184,11 @@ export function App() {
             )}
           </p>
         )}
-      </div>
+        <p className="back">
+          <a href="https://ch-bas.github.io/rocketbox-threejs/">rocketbox-threejs demo</a> ·{' '}
+          <a href="https://github.com/ch-bas/rocketbox-threejs/tree/main/examples/react-three-fiber">Source</a>
+        </p>
+      </main>
       <Canvas
         camera={{ position: cameraPositionForAspect(innerWidth / innerHeight), fov: CAMERA_FOV }}
         onCreated={({ gl }) => {

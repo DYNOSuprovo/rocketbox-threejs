@@ -1,4 +1,11 @@
-import { AvatarAnimator, avatarLod, loadAvatar } from 'rocketbox-threejs';
+import {
+  AvatarAnimator,
+  avatarLod,
+  clipSetUrl,
+  clipSkeletonFor,
+  loadAvatar,
+  loadClipSet,
+} from 'rocketbox-threejs';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -7,6 +14,16 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 // else ./avatars/ (public/avatars/ in this project).
 const AVATAR_BASE =
   new URLSearchParams(location.search).get('base') ?? import.meta.env.VITE_AVATAR_BASE ?? './avatars/';
+
+function buildAnimationsBase(base) {
+  const qIndex = base.indexOf('?');
+  const rawPath = qIndex === -1 ? base : base.slice(0, qIndex);
+  const query = qIndex === -1 ? '' : base.slice(qIndex);
+  const normalizedPath = rawPath.endsWith('/') ? rawPath : `${rawPath}/`;
+  return new URL('animations/', new URL(normalizedPath, location.href)).href + query;
+}
+
+const ANIM_BASE = buildAnimationsBase(AVATAR_BASE);
 const AVATAR = 'Male_Adult_01';
 const CROWD = 20;
 const LOW_BEYOND = 12; // metres: the low level shows beyond this distance
@@ -41,37 +58,12 @@ controls.update();
 
 const status = document.getElementById('status');
 
-// --- a stand-in clip ---------------------------------------------------------
-
-// The converted avatars carry no animation; shared clips come with phase 3.
-// Until then, this builds a small "look around" clip on the Biped bones. Any
-// clip whose tracks say "Bip01 …" plays the same way through AvatarAnimator.
-function lookAroundClip(avatar) {
-  avatar.scene.updateMatrixWorld(true);
-  const times = [0, 1.5, 3, 4.5, 6];
-  const turns = [
-    ['Bip01 Head', new THREE.Vector3(0, 1, 0), [0, 0.45, 0, -0.45, 0]],
-    ['Bip01 Spine1', new THREE.Vector3(0, 0, 1), [0, 0.04, 0, -0.04, 0]],
-  ];
-  const tracks = [];
-  for (const [name, worldAxis, angles] of turns) {
-    const bone = avatar.getBone(name); // finds GLTFLoader's "Bip01_Head"
-    if (!bone) continue;
-    // The turn is about a world axis; express it in the bone's own frame.
-    const axis = worldAxis.clone().applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()).invert());
-    const values = angles.flatMap((angle) =>
-      bone.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axis, angle)).toArray(),
-    );
-    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, times, values));
-  }
-  return new THREE.AnimationClip('look-around', 6, tracks);
-}
-
 // --- load, clone, animate ----------------------------------------------------
 
 const people = []; // { group, mid, low, animators }
 let templates = []; // the loaded originals, never shown: clones share their GPU data
 let disposed = false;
+let clipNote = '';
 
 async function mount() {
   const [mid, low] = await Promise.all([
@@ -83,7 +75,17 @@ async function mount() {
   // loadAvatar has already set up the alpha-blended hair and lashes (its
   // `hair` option, on by default); the clones share those materials.
 
-  const clip = lookAroundClip(mid);
+  const skeleton = clipSkeletonFor(mid) ?? 'male';
+  const clipUrl = clipSetUrl(skeleton, ANIM_BASE);
+  let clipSet = null;
+  try {
+    clipSet = await loadClipSet(clipUrl);
+  } catch (clipError) {
+    const clipName = new URL(clipUrl, location.href).pathname.split('/').pop() || clipUrl;
+    clipNote = `. Could not load clip file ${clipName}: ${clipError.message ?? clipError}`;
+    console.error(clipError);
+  }
+  if (disposed) return unmount();
 
   for (let i = 0; i < CROWD; i++) {
     // Each clone has its own bones and face weights; geometry and textures are shared.
@@ -105,8 +107,13 @@ async function mount() {
 
     // One animator per copy: each level has its own skeleton.
     person.animators = [person.mid, person.low].map((copy) => {
+      const clip = clipSet
+        ? (clipSet.clipFor('idle_look_around', copy) ?? clipSet.clipFor('idle', copy))
+        : null;
       const animator = new AvatarAnimator(copy, { fade: 0.3 });
-      animator.play(clip).time = Math.random() * clip.duration;
+      if (clip) {
+        animator.play(clip).time = Math.random() * clip.duration;
+      }
       return animator;
     });
     people.push(person);
@@ -117,6 +124,9 @@ async function mount() {
 const timer = new THREE.Timer();
 timer.connect(document); // no jump in time after the tab was hidden
 function frame(time) {
+  // The display density can change without a resize event.
+  const pixelRatio = Math.min(devicePixelRatio, 2);
+  if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
   timer.update(time);
   const delta = timer.getDelta();
   const shown = { mid: 0, low: 0 };
@@ -126,7 +136,9 @@ function frame(time) {
     // Animate only the copy that shows.
     person.animators[level === 'mid' ? 0 : 1].update(delta);
   }
-  if (people.length) status.textContent = `${people.length} people: ${shown.mid} mid, ${shown.low} low (beyond ${LOW_BEYOND} m)`;
+  if (people.length) {
+    status.textContent = `${people.length} people: ${shown.mid} mid, ${shown.low} low (beyond ${LOW_BEYOND} m)${clipNote}`;
+  }
   controls.update();
   renderer.render(scene, camera);
   window.__exampleInfo = { ...shown, ...renderer.info.memory };

@@ -7,10 +7,10 @@ Avatar Microsoft Rocketbox, dikonversi ke glTF yang dioptimalkan untuk three.js.
 [![CI](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml/badge.svg)](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/rocketbox-threejs.svg)](https://www.npmjs.com/package/rocketbox-threejs)
 
 <p align="center">
-  <img src="docs/images/hero.webp" alt="Sebelas avatar Rocketbox di satu lantai, berpose dengan klip bersama: menelepon, berjalan, melambai, berbicara, dan minum" width="100%">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/images/hero.webp" alt="Sebelas avatar Rocketbox di satu lantai, berpose dengan klip bersama: menelepon, berjalan, melambai, berbicara, dan minum" width="100%"></a>
 </p>
 
-[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) adalah pustaka berisi 115 avatar manusia yang sudah di-rig, memiliki blendshape wajah, dan berlisensi MIT, yang dibuat untuk riset dan VR. Berkas sumbernya berupa FBX dan tekstur TGA tanpa kompresi, sekitar 10 GB seluruhnya. Proyek ini mengubahnya menjadi berkas `.glb` berukuran kecil yang dapat dimuat langsung oleh three.js, serta menambahkan loader ringkas untuk bentuk wajah, animasi, dan level detail.
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) adalah pustaka berisi 115 avatar manusia yang sudah di-rig, memiliki blendshape wajah, dan berlisensi MIT, yang dibuat untuk riset dan VR. Berkas sumbernya berupa FBX dan tekstur TGA tanpa kompresi, sekitar 10 GB seluruhnya. Proyek ini mengubahnya menjadi berkas `.glb` berukuran kecil yang dapat dimuat langsung oleh three.js, serta menambahkan loader ringkas untuk bentuk wajah, animasi, dan level detail. [Demo langsung](https://ch-bas.github.io/rocketbox-threejs/).
 
 > **Status:** fase 1, 2, dan 3 telah selesai. Seluruh 115 avatar berhasil
 > dikonversi tanpa ada yang gagal, dalam empat level:
@@ -30,8 +30,8 @@ Avatar Microsoft Rocketbox, dikonversi ke glTF yang dioptimalkan untuk three.js.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/demo/gallery-desktop.jpg" alt="Galeri demo: kartu avatar dengan pencarian dan filter usia, jenis kelamin, dan profesi" width="100%"></td>
-    <td width="50%"><img src="docs/demo/viewer-desktop.jpg" alt="Penampil demo: Business_Female_01 melambai, dengan pemilih level, pemilih animasi, dan statistik berkas" width="100%"></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-desktop.jpg" alt="Galeri demo: kartu avatar dengan pencarian dan filter usia, jenis kelamin, dan profesi" width="100%"></a></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-desktop.jpg" alt="Penampil demo: Business_Female_01 melambai, dengan pemilih level, pemilih animasi, dan statistik berkas" width="100%"></a></td>
   </tr>
   <tr>
     <td align="center"><sub>Galeri: cari dan saring 115 avatar</sub></td>
@@ -40,9 +40,9 @@ Avatar Microsoft Rocketbox, dikonversi ke glTF yang dioptimalkan untuk three.js.
 </table>
 
 <p align="center">
-  <img src="docs/demo/gallery-phone.jpg" alt="Galeri di ponsel" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone.jpg" alt="Penampil di ponsel" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone-controls.jpg" alt="Pemilih animasi di ponsel" width="180">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-phone.jpg" alt="Galeri di ponsel" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone.jpg" alt="Penampil di ponsel" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone-controls.jpg" alt="Pemilih animasi di ponsel" width="180"></a>
   <br><sub>Di ponsel</sub>
 </p>
 
@@ -157,7 +157,7 @@ Berkas FBX sumber dari klip-klip ini berukuran 133.8 MB, sehingga berkas glTF-ny
 
 Contoh siap jalan yang dapat Anda salin tersedia di [`examples/`](examples/): satu berkas HTML tanpa langkah build, loader dengan Vite (kerumunan dengan dua level detail), React Three Fiber, face tracking dengan MediaPipe, dan tabel avatar yang dibuat dengan FrontFamily di samping penampil three.js ([`examples/react-avatar-table/`](examples/react-avatar-table/)). Anda juga dapat [mencobanya langsung di situs demo](https://ch-bas.github.io/rocketbox-threejs/#examples).
 
-Instal loader dari npm; three.js adalah peer dependency:
+Instal loader dari npm; three.js adalah peer dependency. Paket ini hanya ESM (tidak ada build CommonJS): muat dengan `import`, atau dengan `require()` di Node 22.12+ dan 20.19+; di versi yang lebih lama gunakan `await import('rocketbox-threejs')`:
 
 ```bash
 npm install rocketbox-threejs three
@@ -188,7 +188,7 @@ const avatar = await loadAvatar({ id: 'Female_Adult_01', lod: 'mid', baseUrl: '/
 scene.add(avatar.scene);
 ```
 
-`lod` bernilai `'high'`, `'mid'` (bawaan), `'low'`, atau `'full'`. `loadAvatar` juga menerima URL biasa (`'/avatars/Female_Adult_01.full.glb'`) dan, secara opsional, `GLTFLoader` milik Anda sendiri, yang harus sudah diatur dengan decoder meshopt.
+`lod` bernilai `'high'`, `'mid'` (bawaan), `'low'`, atau `'full'`. Gunakan `id` yang tidak kosong. Query pada `baseUrl` tetap berada di akhir URL berkas. `loadAvatar` juga menerima URL biasa (`'/avatars/Female_Adult_01.full.glb'`) dan, secara opsional, `GLTFLoader` milik Anda sendiri, yang harus sudah diatur dengan decoder meshopt.
 
 ### Mengatur bentuk wajah
 
@@ -208,7 +208,7 @@ avatar.resetMorphs();
 Sajikan berkas klip dari aplikasi Anda, misalnya dari `/animations/`, lalu muat set yang sesuai dengan avatar. `clipFor` mengembalikan klip yang sudah disesuaikan dengan tubuh avatar tersebut; `AvatarAnimator` memutarnya dengan crossfade.
 
 ```ts
-import { Timer } from 'three';
+import { Timer } from 'three'; // r179 atau lebih baru, lihat di bawah
 import { AvatarAnimator, clipInfo, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // Set klip yang dibuat pada kerangka avatar ini. Anak-anak tidak cocok
@@ -243,7 +243,7 @@ if (walk) {
 
 `direction` adalah `Vector3` satuan di bidang tanah; avatar menghadap +Z. `clipSkeletonFor` mengembalikan `'female'`, `'male'`, atau `null`. Empat avatar wanita dibangun di atas kerangka pria, dan fungsi ini menemukan set yang tepat untuk mereka. Berkas klip memerlukan decoder meshopt: `loadClipSet` membuat `GLTFLoader` dengan decoder tersebut, atau menerima milik Anda sendiri sebagai `{ loader }`.
 
-`AvatarAnimator` juga dapat memutar `AnimationClip` lain yang track-nya menggunakan nama tulang Biped (`Bip01 Pelvis` atau `Bip01_Pelvis`, …). `Timer` menggantikan `Clock`, yang dinyatakan usang di three.js r187 (dan memunculkan peringatan).
+`AvatarAnimator` juga dapat memutar `AnimationClip` lain yang track-nya menggunakan nama tulang Biped (`Bip01 Pelvis` atau `Bip01_Pelvis`, …). `Timer` menggantikan `Clock`, yang dinyatakan usang di three.js r183 (dan memunculkan peringatan). `Timer` menjadi bagian dari `three` sejak r179: pada r160 sampai r178, impor dari `three/addons/misc/Timer.js`, dan sebelum r174 hapus juga `timer.connect(document)`, karena versi itu melakukannya sendiri.
 
 Animator juga menjaga bounding sphere setiap mesh tetap di sekitar tubuh selama klip menggerakkannya, sehingga avatar yang berjalan menjauh dari titik awalnya tetap digambar dan dapat dipilih di sana; `bounds: false` menonaktifkannya ([caranya](docs/api.md#bounds-and-culling)).
 
@@ -338,7 +338,7 @@ Proses build terdiri dari dua langkah:
 1. `pipeline/convert.py` (Blender): FBX ke glTF. Membangun ulang material dari tekstur di disk, menerapkan skala dan rotasi armature agar rest pose berdiri di atas tanah dalam satuan meter, membatasi bobot skin hingga 4 per vertex, dan mengekspor shape key sebagai morph target.
 2. `pipeline/build.mjs` (glTF-Transform, meshoptimizer, sharp): untuk setiap level, memindahkan tubuh ke mesh tanpa morph target, mempertahankan bentuk wajah yang dipilih, menyederhanakan mesh `low`, mengubah ukuran tekstur dan mengodekannya sebagai WebP, lalu melakukan kuantisasi dan mengompresi geometri dengan meshopt.
 
-Build memproses beberapa avatar sekaligus; avatar yang gagal membuat proses keluar dengan kode 1, tanpa menghentikan avatar lainnya. Build tidak pernah menghapus keluaran yang tidak dapat digantinya: avatar yang sumbernya tidak ada dilewati, dan avatar yang gagal dibangun ulang tetap menyimpan berkas sebelumnya. Laporan mencantumkan avatar tanpa keluaran di bawah `failed` dan avatar yang berkasnya berasal dari build sebelumnya di bawah `stale`; `npm run package` menolak keduanya. Seluruh pustaka membutuhkan sekitar 4 menit dengan `--jobs 4` pada Apple M3 Pro. Opsi:
+Build memproses beberapa avatar sekaligus; avatar yang gagal membuat proses keluar dengan kode 1, tanpa menghentikan avatar lainnya. Build tidak pernah menghapus keluaran yang tidak dapat digantinya: avatar yang sumbernya tidak ada dilewati, dan avatar yang gagal dibangun ulang tetap menyimpan berkas sebelumnya. Laporan mencantumkan avatar tanpa keluaran di bawah `failed` dan avatar yang berkasnya berasal dari build sebelumnya di bawah `stale`; `npm run package` menolak keduanya, begitu pula setiap `.glb` avatar tanpa pemberitahuan Rocketbox di `asset.copyright`. Seluruh pustaka membutuhkan sekitar 4 menit dengan `--jobs 4` pada Apple M3 Pro. Opsi:
 
 ```bash
 npm run build -- --only Male_Adult_01          # satu avatar, salah satu dari 115
@@ -358,9 +358,9 @@ out/raw/                  ekspor Blender, temuan convert.py, log
 out/report.json           ukuran, segitiga, tulang, bentuk wajah, tekstur, kegagalan
 ```
 
-Thumbnail rilis berpose: `node scripts/readme-images.mjs thumbs` merender setiap avatar secara headless dengan klip `idle_breathe` (Playwright dan GPU, sekitar 20 s untuk ke-115 avatar) ke `out/thumbs-posed/<Name>.webp`, 256 x 144 seperti pratinjau yang digantikannya. `npm run package` memaketkannya bila ada dan menolak bila ada avatar yang tidak punya; demo juga menampilkannya.
+Thumbnail rilis berpose: `node scripts/readme-images.mjs thumbs` merender setiap avatar secara headless dengan klip `idle_breathe` (Playwright dan GPU, sekitar 20 s untuk ke-115 avatar) ke `out/thumbs-posed/<Name>.webp`, 256 x 144 seperti pratinjau yang digantikannya. Demo menampilkannya bila ada.
 
-Selanjutnya `npm run package` (`pipeline/package.mjs`) menulis `out/release/`: satu zip per level, zip thumbnail, zip animasi, dan `index.json` (lihat [Unduhan](#unduhan)). Perintah ini menolak set yang tidak lengkap: laporan yang berisi kegagalan, jumlah avatar yang berbeda dari `pipeline/avatars.json`, avatar yang dibangun dengan set `--morphs` berbeda, atau berkas klip yang hilang atau tidak cocok dengan `out/animations/index.json` (lihat langkah animasi di bawah). `--allow-partial` tetap membuat paket.
+Selanjutnya `npm run package` (`pipeline/package.mjs`) menulis `out/release/` (atau `--out <dir>`): satu zip per level, zip thumbnail, zip animasi, dan `index.json` (lihat [Unduhan](#unduhan)). Perintah ini menolak set yang tidak lengkap: laporan yang berisi kegagalan, jumlah avatar yang berbeda dari `pipeline/avatars.json`, avatar yang dibangun dengan set `--morphs` berbeda, berkas klip yang hilang atau tidak cocok dengan `out/animations/index.json` (lihat langkah animasi di bawah), `.glb` tanpa pemberitahuan Rocketbox di `asset.copyright`, atau `out/thumbs-posed/` yang tidak memuat salah satu avatar atau berisi thumbnail berpose yang lebih lama daripada berkas `mid` avatarnya atau set klipnya (`out/animations/rocketbox-anims-<skeleton>.glb`); pesannya menyebutkan masukan yang lebih baru dan perintah untuk merender ulang thumbnail. Tanpa `out/thumbs-posed/`, perintah ini memaketkan pratinjau upstream dan menampilkan peringatan. `--allow-partial` tetap membuat paket, kecuali bila ada `.glb` avatar tanpa pemberitahuan itu. Folder tujuan hanya dikosongkan lebih dulu bila folder itu merupakan rilis sebelumnya: `out/`, root repositori, folder induk dari salah satunya, dan folder tidak kosong yang memuat apa pun yang tidak ditulis oleh skrip ini (termasuk arsip yang sudah diekstrak) ditolak dan dibiarkan utuh, sedangkan `.DS_Store`, `Thumbs.db`, dan `desktop.ini` tidak disentuh.
 
 Satu avatar secara manual di Blender, untuk opsi yang hanya dimiliki `convert.py` (`--alpha clip` untuk rambut dengan alpha clip, `--no-roughness` untuk roughness datar); lalu optimalkan dengan `--skip-blender`:
 
@@ -380,7 +380,7 @@ node pipeline/download-anims.mjs   # 50 klip FBX (133.8 MB) ke cache/Animations/
 node pipeline/build-anims.mjs      # Blender, lalu pengemasan: out/animations/
 ```
 
-`download-anims.mjs` memeriksa ukuran setiap berkas dan melewati berkas yang sudah ada, sehingga dapat dihentikan lalu dijalankan kembali. `build-anims.mjs` menjalankan 4 proses Blender sekaligus (`--jobs <n>`) dan melewati klip yang output-nya lebih baru daripada sumbernya; `--force` mengonversi ulang semuanya dan `--only <clip>` mengonversi satu klip saja. Perintah ini menulis dua berkas klip dan `index.json` ke `out/animations/`. `npm run package` menambahkannya ke rilis sebagai `rocketbox-threejs-animations.zip` dan menolak membuat paket jika ada berkas klip yang hilang atau tidak cocok dengan `index.json`.
+`download-anims.mjs` memeriksa ukuran setiap berkas dan melewati berkas yang sudah ada, sehingga dapat dihentikan lalu dijalankan kembali. `build-anims.mjs` menjalankan 4 proses Blender sekaligus (`--jobs <n>`) dan melewati klip yang ekspor mentahnya lebih baru daripada sumbernya dan laporannya menyebut sumber yang diminta `clips.json`, sehingga mengubah `source` sebuah klip akan mengonversinya ulang (dan `--pack-only`, yang memaketkan tanpa Blender, menolak ekspor dari sumber lain); `--force` mengonversi ulang semuanya dan `--only <clip>` mengonversi satu klip saja. Perintah ini menulis dua berkas klip dan `index.json` ke `out/animations/`. `npm run package` menambahkannya ke rilis sebagai `rocketbox-threejs-animations.zip` dan menolak membuat paket jika ada berkas klip yang hilang, tidak cocok dengan `index.json`, atau tidak memiliki pemberitahuan Rocketbox di `asset.copyright`.
 
 Halaman demo menampilkan hasil yang ditulis oleh build:
 

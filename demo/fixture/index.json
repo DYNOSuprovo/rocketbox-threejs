@@ -1,6 +1,6 @@
 {
   "name": "rocketbox-threejs",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "upstream": {
     "repository": "microsoft/Microsoft-Rocketbox",
     "commit": "0943055db6ec570bcef9f2c8b41c9e5467c808f9"
@@ -51,22 +51,22 @@
         "file": "rocketbox-anims-female.glb",
         "skeleton": "female",
         "rig": "Female_Adult_01",
-        "bytes": 70896,
-        "gzipBytes": 24979,
-        "sha256": "7d6bf2463fd818e54f8e360a763d3531c71789e409b61926a23d8895f3700025"
+        "bytes": 70972,
+        "gzipBytes": 25047,
+        "sha256": "bcecad59a7f77e6ff5bc5824d3983476ef799bc9370d3ecde58d9f005822d968"
       },
       {
         "file": "rocketbox-anims-male.glb",
         "skeleton": "male",
         "rig": "Male_Adult_01",
-        "bytes": 66432,
-        "gzipBytes": 22394,
-        "sha256": "041b797f5363e2955cb01aa8a08dfaac2bf589a48afc3ce09efa9787d84e177f"
+        "bytes": 66508,
+        "gzipBytes": 22444,
+        "sha256": "dcad4cd23151cab4af3d864aac4df6d540c876883b6b7aa37802ba98b0ccfb5a"
       },
       {
         "file": "index.json",
         "bytes": 4691,
-        "sha256": "d8208fd9f7f01f1bb86436baf54231c0d58eaa9499297d9dbfb9cd4943e34f98"
+        "sha256": "f68d6f1f0325c9e311a3f9fed3d4d46ff6c7aa03fa5d5a1ef322a92061946b9e"
       }
     ]
   },

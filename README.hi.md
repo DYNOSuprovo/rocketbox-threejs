@@ -7,10 +7,10 @@ Microsoft Rocketbox के अवतार, three.js के लिए ऑप्�
 [![CI](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml/badge.svg)](https://github.com/ch-bas/rocketbox-threejs/actions/workflows/ci.yml) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE) [![npm](https://img.shields.io/npm/v/rocketbox-threejs.svg)](https://www.npmjs.com/package/rocketbox-threejs)
 
 <p align="center">
-  <img src="docs/images/hero.webp" alt="एक ही फ़र्श पर ग्यारह Rocketbox अवतार, साझा क्लिपों के पोज़ में: फ़ोन पर बात करते, चलते, हाथ हिलाते, बोलते और पीते हुए" width="100%">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/images/hero.webp" alt="एक ही फ़र्श पर ग्यारह Rocketbox अवतार, साझा क्लिपों के पोज़ में: फ़ोन पर बात करते, चलते, हाथ हिलाते, बोलते और पीते हुए" width="100%"></a>
 </p>
 
-[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) 115 रिग किए हुए, MIT लाइसेंस वाले मानव अवतारों की एक लाइब्रेरी है, जिनमें चेहरे के blendshapes भी हैं; इसे रिसर्च और VR के लिए बनाया गया था। इसके सोर्स FBX फ़ाइलें और बिना कंप्रेस किए TGA टेक्सचर हैं, कुल मिलाकर लगभग 10 GB। यह प्रोजेक्ट उन्हें छोटी `.glb` फ़ाइलों में बदलता है, जिन्हें three.js सीधे लोड कर सकता है, और साथ में फ़ेस शेप, एनिमेशन और डिटेल लेवल के लिए एक छोटा लोडर देता है।
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) 115 रिग किए हुए, MIT लाइसेंस वाले मानव अवतारों की एक लाइब्रेरी है, जिनमें चेहरे के blendshapes भी हैं; इसे रिसर्च और VR के लिए बनाया गया था। इसके सोर्स FBX फ़ाइलें और बिना कंप्रेस किए TGA टेक्सचर हैं, कुल मिलाकर लगभग 10 GB। यह प्रोजेक्ट उन्हें छोटी `.glb` फ़ाइलों में बदलता है, जिन्हें three.js सीधे लोड कर सकता है, और साथ में फ़ेस शेप, एनिमेशन और डिटेल लेवल के लिए एक छोटा लोडर देता है। [लाइव डेमो](https://ch-bas.github.io/rocketbox-threejs/)।
 
 > **स्थिति:** फ़ेज़ 1, 2 और 3 पूरे हो चुके हैं। सभी 115 अवतार कन्वर्ट होते हैं,
 > एक भी फ़ेल नहीं होता, चार लेवल में:
@@ -30,8 +30,8 @@ Microsoft Rocketbox के अवतार, three.js के लिए ऑप्�
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/demo/gallery-desktop.jpg" alt="डेमो की गैलरी: अवतार कार्ड, खोज और उम्र, जेंडर व पेशे के फ़िल्टर के साथ" width="100%"></td>
-    <td width="50%"><img src="docs/demo/viewer-desktop.jpg" alt="डेमो का व्यूअर: हाथ हिलाती Business_Female_01, लेवल स्विच, एनिमेशन चुनने के विकल्प और फ़ाइल आँकड़ों के साथ" width="100%"></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-desktop.jpg" alt="डेमो की गैलरी: अवतार कार्ड, खोज और उम्र, जेंडर व पेशे के फ़िल्टर के साथ" width="100%"></a></td>
+    <td width="50%"><a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-desktop.jpg" alt="डेमो का व्यूअर: हाथ हिलाती Business_Female_01, लेवल स्विच, एनिमेशन चुनने के विकल्प और फ़ाइल आँकड़ों के साथ" width="100%"></a></td>
   </tr>
   <tr>
     <td align="center"><sub>गैलरी: 115 अवतार खोजें और फ़िल्टर करें</sub></td>
@@ -40,9 +40,9 @@ Microsoft Rocketbox के अवतार, three.js के लिए ऑप्�
 </table>
 
 <p align="center">
-  <img src="docs/demo/gallery-phone.jpg" alt="फ़ोन पर गैलरी" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone.jpg" alt="फ़ोन पर व्यूअर" width="180">&nbsp;&nbsp;
-  <img src="docs/demo/viewer-phone-controls.jpg" alt="फ़ोन पर एनिमेशन चुनना" width="180">
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/gallery-phone.jpg" alt="फ़ोन पर गैलरी" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone.jpg" alt="फ़ोन पर व्यूअर" width="180"></a>&nbsp;&nbsp;
+  <a href="https://ch-bas.github.io/rocketbox-threejs/"><img src="docs/demo/viewer-phone-controls.jpg" alt="फ़ोन पर एनिमेशन चुनना" width="180"></a>
   <br><sub>फ़ोन पर</sub>
 </p>
 
@@ -157,7 +157,7 @@ Rocketbox के एनिमेशन दो skeletons पर बनाए ग�
 
 कॉपी करने लायक चलने वाले उदाहरण [`examples/`](examples/) में हैं: बिना बिल्ड स्टेप वाली एक HTML फ़ाइल, Vite के साथ लोडर (डिटेल के दो लेवल वाली एक भीड़), React Three Fiber, MediaPipe फ़ेस ट्रैकिंग, और three.js व्यूअर के साथ FrontFamily से बनी अवतार टेबल ([`examples/react-avatar-table/`](examples/react-avatar-table/))। आप इन्हें [डेमो साइट पर लाइव आज़मा भी सकते हैं](https://ch-bas.github.io/rocketbox-threejs/#examples)।
 
-लोडर को npm से इंस्टॉल करें; three.js एक peer dependency है:
+लोडर को npm से इंस्टॉल करें; three.js एक peer dependency है। यह पैकेज केवल ESM है (कोई CommonJS build नहीं है): इसे `import` से लोड करें, या Node 22.12+ और 20.19+ पर `require()` से; पुराने वर्ज़न पर `await import('rocketbox-threejs')` इस्तेमाल करें:
 
 ```bash
 npm install rocketbox-threejs three
@@ -188,7 +188,7 @@ const avatar = await loadAvatar({ id: 'Female_Adult_01', lod: 'mid', baseUrl: '/
 scene.add(avatar.scene);
 ```
 
-`lod` का मान `'high'`, `'mid'` (डिफ़ॉल्ट), `'low'` या `'full'` होता है। `loadAvatar` एक सादा URL (`'/avatars/Female_Adult_01.full.glb'`) भी लेता है, और वैकल्पिक रूप से आपका अपना `GLTFLoader`, जिसमें meshopt डिकोडर सेट होना चाहिए।
+`lod` का मान `'high'`, `'mid'` (डिफ़ॉल्ट), `'low'` या `'full'` होता है। ऐसा `id` दें जो खाली न हो। `baseUrl` में दी गई query फ़ाइल के URL के अंत में बनी रहती है। `loadAvatar` एक सादा URL (`'/avatars/Female_Adult_01.full.glb'`) भी लेता है, और वैकल्पिक रूप से आपका अपना `GLTFLoader`, जिसमें meshopt डिकोडर सेट होना चाहिए।
 
 ### फ़ेस शेप सेट करना
 
@@ -208,7 +208,7 @@ avatar.resetMorphs();
 क्लिप फ़ाइलें अपने ऐप से serve करें, उदाहरण के लिए `/animations/` से, और वह सेट लोड करें जो अवतार पर फ़िट बैठता है। `clipFor` उस अवतार के शरीर के हिसाब से फ़िट की गई क्लिप लौटाता है; `AvatarAnimator` उसे crossfade के साथ चलाता है।
 
 ```ts
-import { Timer } from 'three';
+import { Timer } from 'three'; // r179 या उसके बाद, नीचे देखें
 import { AvatarAnimator, clipInfo, clipSetUrl, clipSkeletonFor, loadClipSet } from 'rocketbox-threejs';
 
 // इस अवतार के skeleton पर बना क्लिप सेट। बच्चे किसी भी skeleton से मेल
@@ -243,7 +243,7 @@ if (walk) {
 
 `direction` ज़मीन पर एक unit `Vector3` है; अवतारों का चेहरा +Z की ओर है। `clipSkeletonFor` `'female'`, `'male'` या `null` लौटाता है। चार महिलाएँ पुरुष skeleton पर बनी हैं, और यह उनके लिए भी सही सेट ढूँढ लेता है। क्लिप फ़ाइलों को meshopt डिकोडर चाहिए: `loadClipSet` उसके साथ एक `GLTFLoader` बनाता है, या `{ loader }` के रूप में आपका अपना ले लेता है।
 
-`AvatarAnimator` कोई भी दूसरा `AnimationClip` भी चला सकता है जिसके ट्रैक Biped bone नाम (`Bip01 Pelvis` या `Bip01_Pelvis`, …) इस्तेमाल करते हों। `Timer`, `Clock` की जगह लेता है, जिसे three.js r187 में deprecate कर दिया गया है (यह एक warning लॉग करता है)।
+`AvatarAnimator` कोई भी दूसरा `AnimationClip` भी चला सकता है जिसके ट्रैक Biped bone नाम (`Bip01 Pelvis` या `Bip01_Pelvis`, …) इस्तेमाल करते हों। `Timer`, `Clock` की जगह लेता है, जिसे three.js r183 में deprecate कर दिया गया है (यह एक warning लॉग करता है)। `Timer` r179 से `three` का हिस्सा है: r160 से r178 तक इसे `three/addons/misc/Timer.js` से import करें, और r174 से पहले `timer.connect(document)` भी हटा दें, क्योंकि वह वर्ज़न यह काम खुद करता है।
 
 जब कोई क्लिप शरीर को हिलाता है, तब एनिमेटर हर मेश के bounding sphere को भी शरीर के आसपास बनाए रखता है, इसलिए जो अवतार अपनी शुरुआती जगह से चलकर दूर चला जाता है वह वहाँ भी ड्रॉ होता है और pick किया जा सकता है; `bounds: false` इसे बंद कर देता है ([कैसे](docs/api.md#bounds-and-culling))।
 
@@ -338,7 +338,7 @@ npm run package                    # रिलीज़ zip और index.json, o
 1. `pipeline/convert.py` (Blender): FBX से glTF। डिस्क पर मौजूद टेक्सचर से मटीरियल फिर से बनाता है, armature का scale और rotation लागू करता है ताकि rest pose मीटर में ज़मीन पर खड़ा हो, skin weights को प्रति vertex 4 तक सीमित करता है और shape keys को morph targets के रूप में export करता है।
 2. `pipeline/build.mjs` (glTF-Transform, meshoptimizer, sharp): हर लेवल के लिए, शरीर को बिना morph targets वाले मेश में ले जाता है, चुने गए फ़ेस शेप रखता है, `low` मेश को सरल करता है, टेक्सचर का साइज़ बदलकर उन्हें WebP में encode करता है, और फिर ज्योमेट्री को quantise करके meshopt से कंप्रेस करता है।
 
-बिल्ड एक साथ कई अवतार चलाता है; जो फ़ेल होता है वह रन को 1 के साथ exit कराता है, बाकी को रोके बिना। बिल्ड कभी ऐसा आउटपुट नहीं हटाता जिसे वह बदल नहीं सकता: जिस अवतार के स्रोत मौजूद नहीं हैं उसे छोड़ दिया जाता है, और जिसका दोबारा बिल्ड फ़ेल होता है उसकी पिछली फ़ाइलें बनी रहती हैं। रिपोर्ट बिना आउटपुट वाले अवतारों को `failed` के अंतर्गत और उन अवतारों को `stale` के अंतर्गत लिखती है जिनकी फ़ाइलें किसी पिछले बिल्ड की हैं; `npm run package` दोनों को अस्वीकार करता है। Apple M3 Pro पर `--jobs 4` के साथ पूरी लाइब्रेरी में लगभग 4 मिनट लगते हैं। विकल्प:
+बिल्ड एक साथ कई अवतार चलाता है; जो फ़ेल होता है वह रन को 1 के साथ exit कराता है, बाकी को रोके बिना। बिल्ड कभी ऐसा आउटपुट नहीं हटाता जिसे वह बदल नहीं सकता: जिस अवतार के स्रोत मौजूद नहीं हैं उसे छोड़ दिया जाता है, और जिसका दोबारा बिल्ड फ़ेल होता है उसकी पिछली फ़ाइलें बनी रहती हैं। रिपोर्ट बिना आउटपुट वाले अवतारों को `failed` के अंतर्गत और उन अवतारों को `stale` के अंतर्गत लिखती है जिनकी फ़ाइलें किसी पिछले बिल्ड की हैं; `npm run package` दोनों को अस्वीकार करता है, और अवतार की ऐसी हर `.glb` को भी जिसके `asset.copyright` में Rocketbox का कॉपीराइट नोटिस न हो। Apple M3 Pro पर `--jobs 4` के साथ पूरी लाइब्रेरी में लगभग 4 मिनट लगते हैं। विकल्प:
 
 ```bash
 npm run build -- --only Male_Adult_01          # एक अवतार, 115 में से कोई भी
@@ -358,9 +358,9 @@ out/raw/                  Blender का export, convert.py को क्या 
 out/report.json           साइज़, त्रिभुज, bones, फ़ेस शेप, टेक्सचर, विफलताएँ
 ```
 
-रिलीज़ के थंबनेल पोज़ में होते हैं: `node scripts/readme-images.mjs thumbs` हर अवतार को `idle_breathe` क्लिप में headless रेंडर करके `out/thumbs-posed/<Name>.webp` में लिखता है (Playwright और GPU, सभी 115 के लिए लगभग 20 s), 256 x 144, उन्हीं प्रीव्यू जितने जिनकी जगह ये लेते हैं। ये मौजूद हों तो `npm run package` इन्हें पैक करता है, और किसी अवतार का थंबनेल न हो तो मना कर देता है; डेमो भी इन्हें ही दिखाता है।
+रिलीज़ के थंबनेल पोज़ में होते हैं: `node scripts/readme-images.mjs thumbs` हर अवतार को `idle_breathe` क्लिप में headless रेंडर करके `out/thumbs-posed/<Name>.webp` में लिखता है (Playwright और GPU, सभी 115 के लिए लगभग 20 s), 256 x 144, उन्हीं प्रीव्यू जितने जिनकी जगह ये लेते हैं। ये मौजूद हों तो डेमो इन्हें ही दिखाता है।
 
-इसके बाद `npm run package` (`pipeline/package.mjs`) `out/release/` लिखता है: हर लेवल का एक zip, थंबनेल zip, एनिमेशन zip और `index.json` (देखें [डाउनलोड](#डाउनलोड))। यह अधूरे सेट को अस्वीकार करता है: विफलताओं वाली रिपोर्ट, `pipeline/avatars.json` से अलग अवतार संख्या, अलग-अलग `--morphs` सेट से बने अवतार, या ऐसी क्लिप फ़ाइलें जो गायब हों या `out/animations/index.json` से मेल न खाएँ (नीचे एनिमेशन के चरण देखें)। `--allow-partial` फिर भी पैकेज कर देता है।
+इसके बाद `npm run package` (`pipeline/package.mjs`) `out/release/` (या `--out <dir>`) लिखता है: हर लेवल का एक zip, थंबनेल zip, एनिमेशन zip और `index.json` (देखें [डाउनलोड](#डाउनलोड))। यह अधूरे सेट को अस्वीकार करता है: विफलताओं वाली रिपोर्ट, `pipeline/avatars.json` से अलग अवतार संख्या, अलग-अलग `--morphs` सेट से बने अवतार, ऐसी क्लिप फ़ाइलें जो गायब हों या `out/animations/index.json` से मेल न खाएँ (नीचे एनिमेशन के चरण देखें), ऐसी `.glb` जिसके `asset.copyright` में Rocketbox का कॉपीराइट नोटिस न हो, या ऐसा `out/thumbs-posed/` जिसमें किसी अवतार का थंबनेल न हो या कोई पोज़ वाला थंबनेल अपने अवतार की `mid` फ़ाइल या उसके क्लिप सेट (`out/animations/rocketbox-anims-<skeleton>.glb`) से पुराना हो; संदेश में ज़्यादा नई इनपुट फ़ाइल का नाम और थंबनेल फिर से रेंडर करने का कमांड होता है। `out/thumbs-posed/` न हो तो यह upstream प्रीव्यू पैक करता है और चेतावनी देता है। `--allow-partial` फिर भी पैकेज कर देता है, सिवाय तब जब किसी अवतार की `.glb` में वह नोटिस न हो। लक्ष्य फ़ोल्डर पहले तभी खाली किया जाता है जब वह कोई पिछली रिलीज़ हो: `out/`, रिपॉज़िटरी का रूट, इन दोनों में से किसी का पैरेंट फ़ोल्डर, और ऐसा गैर-खाली फ़ोल्डर जिसमें कुछ भी ऐसा हो जो यह स्क्रिप्ट नहीं लिखती (अनज़िप किए गए आर्काइव भी), अस्वीकार कर दिए जाते हैं और जैसे के तैसे रहते हैं, जबकि `.DS_Store`, `Thumbs.db` और `desktop.ini` को छेड़ा नहीं जाता।
 
 उन विकल्पों के लिए जो सिर्फ़ `convert.py` में हैं (alpha-clipped बालों के लिए `--alpha clip`, एकसमान roughness के लिए `--no-roughness`), Blender में एक अवतार हाथ से कन्वर्ट करें; फिर उसे `--skip-blender` से ऑप्टिमाइज़ करें:
 
@@ -380,7 +380,7 @@ node pipeline/download-anims.mjs   # 50 FBX क्लिप (133.8 MB), cache/An
 node pipeline/build-anims.mjs      # पहले Blender, फिर packing: out/animations/
 ```
 
-`download-anims.mjs` हर फ़ाइल का साइज़ जाँचता है और पहले से मौजूद फ़ाइलें छोड़ देता है, इसलिए इसे रोककर दोबारा चलाया जा सकता है। `build-anims.mjs` एक साथ 4 Blender प्रोसेस चलाता है (`--jobs <n>`) और उन क्लिप को छोड़ देता है जिनका आउटपुट सोर्स से नया है; `--force` सबको फिर से कन्वर्ट करता है और `--only <clip>` एक को। यह दोनों क्लिप फ़ाइलें और `index.json` `out/animations/` में लिखता है। `npm run package` उन्हें रिलीज़ में `rocketbox-threejs-animations.zip` के रूप में जोड़ता है, और अगर कोई क्लिप फ़ाइल गायब हो या `index.json` से मेल न खाए तो पैकेज करने से मना कर देता है।
+`download-anims.mjs` हर फ़ाइल का साइज़ जाँचता है और पहले से मौजूद फ़ाइलें छोड़ देता है, इसलिए इसे रोककर दोबारा चलाया जा सकता है। `build-anims.mjs` एक साथ 4 Blender प्रोसेस चलाता है (`--jobs <n>`) और उन क्लिप को छोड़ देता है जिनका raw एक्सपोर्ट सोर्स से नया है और जिनकी रिपोर्ट में वही सोर्स दर्ज है जो `clips.json` माँगता है, इसलिए किसी क्लिप का `source` बदलने पर वह फिर से कन्वर्ट होती है (और `--pack-only`, जो Blender के बिना पैक करता है, किसी दूसरे सोर्स के एक्सपोर्ट को अस्वीकार करता है); `--force` सबको फिर से कन्वर्ट करता है और `--only <clip>` एक को। यह दोनों क्लिप फ़ाइलें और `index.json` `out/animations/` में लिखता है। `npm run package` उन्हें रिलीज़ में `rocketbox-threejs-animations.zip` के रूप में जोड़ता है, और अगर कोई क्लिप फ़ाइल गायब हो, `index.json` से मेल न खाए या उसके `asset.copyright` में Rocketbox का कॉपीराइट नोटिस न हो, तो पैकेज करने से मना कर देता है।
 
 डेमो पेज बिल्ड का आउटपुट ब्राउज़ करने के लिए है:
 
