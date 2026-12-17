@@ -52,6 +52,7 @@ import { cpus, freemem, totalmem } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { byCodeUnit } from './order.mjs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import {
@@ -758,8 +759,8 @@ async function main() {
     lods: LODS,
     totals: totals(entries),
     avatars: entries,
-    failed: [...newFailures, ...keptFailures].sort((a, b) => a.name.localeCompare(b.name)),
-    stale: [...newStale, ...keptStale].sort((a, b) => a.name.localeCompare(b.name)),
+    failed: [...newFailures, ...keptFailures].sort((a, b) => byCodeUnit(a.name, b.name)),
+    stale: [...newStale, ...keptStale].sort((a, b) => byCodeUnit(a.name, b.name)),
   };
   if (report.morphs === 'mixed') console.warn('warning: avatars in out/ were built with different --morphs sets');
   // Renamed into place, so a run killed here never leaves half a report.
