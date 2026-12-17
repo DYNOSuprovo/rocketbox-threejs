@@ -82,13 +82,23 @@ async function fillCache(root, name) {
 // A stand-in for Blender: answers --version, then "converts" by copying
 // $FAKE_GLB to --output and writing an empty --report, fails when
 // $FAKE_BLENDER_FAILS is set, or writes its pid to the file $FAKE_BLENDER_HANGS
-// and waits.
-async function fakeBlender(root) {
+// and waits. With `textures`, the export's material carries a colour and a
+// normal map, so the optimise step has images to encode.
+async function fakeBlender(root, { textures = false } = {}) {
   const doc = new Document();
   const buffer = doc.createBuffer();
   const position = doc.createAccessor().setType('VEC3').setArray(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])).setBuffer(buffer);
   const indices = doc.createAccessor().setType('SCALAR').setArray(new Uint16Array([0, 1, 2])).setBuffer(buffer);
-  const prim = doc.createPrimitive().setAttribute('POSITION', position).setIndices(indices).setMaterial(doc.createMaterial('body'));
+  const material = doc.createMaterial('body');
+  if (textures) {
+    const png = (seed) => sharp({
+      create: { width: 64, height: 64, channels: 3, background: { r: seed, g: seed * 2, b: seed * 3 } },
+    }).png().toBuffer();
+    material
+      .setBaseColorTexture(doc.createTexture('body_color').setImage(await png(40)).setMimeType('image/png'))
+      .setNormalTexture(doc.createTexture('body_normal').setImage(await png(80)).setMimeType('image/png'));
+  }
+  const prim = doc.createPrimitive().setAttribute('POSITION', position).setIndices(indices).setMaterial(material);
   doc.createScene().addChild(doc.createNode('avatar').setMesh(doc.createMesh('avatar').addPrimitive(prim)));
   const glb = join(root, 'fake.glb');
   writeFileSync(glb, await new NodeIO().writeBinary(doc));
@@ -235,6 +245,24 @@ test('a build of some avatars keeps the files and report entries of the others',
   assert.deepEqual(after.stale, []);
   assert.equal(after.failed.length, 38);
   assert.ok(after.failed.every((f) => f.stage === 'inputs' && ![A, B, C].includes(f.name)));
+});
+
+test('the raw entry carries no gzip size, and mid and full share their encoded textures', async (t) => {
+  const root = sandbox(t);
+  await fillCache(root, A);
+  const res = build(root, ['--only', A], await fakeBlender(root, { textures: true }));
+  assert.equal(res.status, 0, res.stderr);
+  const entry = report(root).avatars.find((a) => a.name === A);
+  // Nothing reads the raw export's gzip size, so it is not measured.
+  assert.ok(!('gzipBytes' in entry.raw), 'raw.gzipBytes should be absent');
+  assert.match(res.stdout, new RegExp(`${A}\\s+raw\\s+\\S+ MB\\s+-\\s`));
+  for (const lod of LEVELS) assert.ok(entry.lods[lod].gzipBytes > 0, `${lod} keeps its gzip size`);
+  // `full` reuses the images `mid` encoded at the same 1024 size: same
+  // textures, WebP, and the extension that declares them.
+  assert.deepEqual(entry.lods.full.textures, entry.lods.mid.textures);
+  assert.ok(entry.lods.full.textures.every((texture) => texture.mimeType === 'image/webp'));
+  assert.ok(entry.lods.full.extensions.includes('EXT_texture_webp'));
+  assert.deepEqual(entry.lods.full.extensions, entry.lods.mid.extensions);
 });
 
 test('findBlender takes $BLENDER as given, else the first install path that exists', () => {

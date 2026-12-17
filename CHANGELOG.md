@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.4.
+- The build pipeline no longer gzips the raw Blender export to measure a size nothing reads, and `full` reuses the textures `mid` encoded at the same 1024 size instead of encoding them again. The output files are unchanged; `out/report.json` entries no longer carry `raw.gzipBytes`. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#178](https://github.com/ch-bas/rocketbox-threejs/issues/178)).
 
 ## [0.1.4] - 2026-12-15
 

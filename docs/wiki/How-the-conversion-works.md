@@ -165,7 +165,7 @@ Every output file uses three extensions: `EXT_meshopt_compression`, `EXT_texture
 
 `out/report.json` records, for each avatar, what was found in the FBX and, for the raw file and each level:
 
-- `bytes` and `gzipBytes` (gzip level 9, what a server that gzips `.glb` sends);
+- `bytes`, and for each level `gzipBytes` (gzip level 9, what a server that gzips `.glb` sends; the raw file is never served, so its gzip size is not measured);
 - `textureBytes` and `otherBytes` (geometry and JSON);
 - `triangles`, `vertices`, `bones`, `morphTargets` and `morphTargetNames`;
 - every texture with its name, format, size in pixels and bytes;

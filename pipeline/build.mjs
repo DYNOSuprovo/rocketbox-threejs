@@ -53,7 +53,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP } from '@gltf-transform/extensions';
 import {
   dedup,
   prune,
@@ -273,7 +273,28 @@ function meshoptKeepMorphNormals() {
   };
 }
 
-async function optimise(io, name, lod, opts, morphs) {
+// Levels that share a texture size (`mid` and `full`, both 1024) encode the
+// same source textures at the same quality, so the encoded images are
+// byte-identical: keep the first level's and swap them into the next instead
+// of resizing and encoding again. Matched by name, in order, so two textures
+// that share a name keep their own images.
+function reuseTextures(encoded) {
+  return (doc) => {
+    const byName = new Map();
+    for (const t of encoded) byName.set(t.name, [...(byName.get(t.name) ?? []), t]);
+    for (const texture of doc.getRoot().listTextures()) {
+      const match = byName.get(texture.getName())?.shift();
+      if (!match) throw new Error(`texture ${texture.getName()}: no encoded image to reuse`);
+      texture.setImage(match.image).setMimeType(match.mimeType);
+    }
+    // textureCompress declares this for WebP images; the swap has to as well.
+    if (encoded.some((t) => t.mimeType === 'image/webp')) {
+      doc.createExtension(EXTTextureWebP).setRequired(true);
+    }
+  };
+}
+
+async function optimise(io, name, lod, opts, morphs, textureCache) {
   const doc = await io.read(join(RAW, `${name}.glb`));
   doc.getRoot().getAsset().copyright = COPYRIGHT;
   const steps = [keepMorphs(opts.morphs ?? morphs), dedup(), prune(), splitStaticMorphs()];
@@ -281,25 +302,36 @@ async function optimise(io, name, lod, opts, morphs) {
     await MeshoptSimplifier.ready;
     steps.push(weld(), simplify({ simplifier: MeshoptSimplifier, ...opts.simplify }));
   }
-  steps.push(
-    textureCompress({
-      encoder: sharp, targetFormat: TEXTURE_FORMAT, resize: [opts.texture, opts.texture],
-      quality: QUALITY.normal, slots: /^normalTexture$/,
-    }),
-    textureCompress({
-      encoder: sharp, targetFormat: TEXTURE_FORMAT, resize: [opts.texture, opts.texture],
-      quality: QUALITY.color, slots: /^(baseColorTexture|metallicRoughnessTexture)$/,
-    }),
-    meshoptKeepMorphNormals(),
-    prune(),
-  );
+  const encoded = textureCache.get(opts.texture);
+  if (encoded) {
+    steps.push(reuseTextures(encoded));
+  } else {
+    steps.push(
+      textureCompress({
+        encoder: sharp, targetFormat: TEXTURE_FORMAT, resize: [opts.texture, opts.texture],
+        quality: QUALITY.normal, slots: /^normalTexture$/,
+      }),
+      textureCompress({
+        encoder: sharp, targetFormat: TEXTURE_FORMAT, resize: [opts.texture, opts.texture],
+        quality: QUALITY.color, slots: /^(baseColorTexture|metallicRoughnessTexture)$/,
+      }),
+    );
+  }
+  steps.push(meshoptKeepMorphNormals(), prune());
   await doc.transform(...steps);
+  if (!encoded) {
+    textureCache.set(opts.texture, doc.getRoot().listTextures().map((t) => ({
+      name: t.getName(), mimeType: t.getMimeType(), image: t.getImage()?.slice(),
+    })));
+  }
   const file = join(OUT, `${name}.${lod}.glb`);
   await io.write(file, doc);
   return file;
 }
 
-function stats(doc, file) {
+// `gzip: false` for the raw export: nothing reads its gzip size (it is never
+// served), and gzipping ~41 MB at level 9 was a sixth of the worker's time.
+function stats(doc, file, { gzip = true } = {}) {
   const root = doc.getRoot();
   let triangles = 0;
   let vertices = 0;
@@ -332,7 +364,7 @@ function stats(doc, file) {
     file: basename(file),
     bytes,
     // What a server that gzips .glb sends (meshopt data is built to be gzipped).
-    gzipBytes: gzipSync(readFileSync(file), { level: 9 }).byteLength,
+    ...(gzip ? { gzipBytes: gzipSync(readFileSync(file), { level: 9 }).byteLength } : {}),
     textureBytes,
     otherBytes: bytes - textureBytes,
     triangles,
@@ -377,11 +409,12 @@ async function worker(name, morphs) {
     morphs,
     thumbnail: await makeThumbnail(avatar),
     fbx,
-    raw: stats(await io.read(rawFile), rawFile),
+    raw: stats(await io.read(rawFile), rawFile, { gzip: false }),
     lods: {},
   };
+  const textureCache = new Map();
   for (const [lod, opts] of Object.entries(LODS)) {
-    const file = await optimise(io, name, lod, opts, morphs);
+    const file = await optimise(io, name, lod, opts, morphs, textureCache);
     entry.lods[lod] = stats(await io.read(file), file);
   }
   entry.optimiseSeconds = +((Date.now() - t0) / 1000).toFixed(1);
@@ -572,7 +605,8 @@ const seconds = (t0) => ((Date.now() - t0) / 1000).toFixed(1);
 function printTable(entries) {
   const head = ['avatar', 'lod', 'size', 'gzip', 'textures', 'geometry', 'tris', 'verts', 'bones', 'morphs', 'maps'];
   const rows = entries.flatMap((e) => Object.entries({ raw: e.raw, ...e.lods }).map(([lod, r]) => [
-    e.name, lod, mb(r.bytes), mb(r.gzipBytes), mb(r.textureBytes), mb(r.otherBytes),
+    e.name, lod, mb(r.bytes), r.gzipBytes === undefined ? '-' : mb(r.gzipBytes),
+    mb(r.textureBytes), mb(r.otherBytes),
     String(r.triangles), String(r.vertices), String(r.bones), String(r.morphTargets), String(r.textures.length),
   ]));
   const widths = head.map((h, i) => Math.max(h.length, ...rows.map((b) => b[i].length)));
