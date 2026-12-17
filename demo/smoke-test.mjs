@@ -17,6 +17,7 @@
 
 /* global document, window, requestAnimationFrame */
 
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { browserArgs, canvasVerdict, serveFixtureSite, upperRows } from './test-site.mjs';
 
@@ -158,6 +159,35 @@ try {
 
   await card.click();
   const opened = await shown(id);
+
+  if (opened) {
+    const dimensions = () => page.locator('#scene').evaluate((canvas) => [canvas.width, canvas.height].join('x'));
+    const before = await dimensions();
+    await page.locator('#picture').click();
+    await page.locator('#picture-size').selectOption('1024');
+    await page.locator('#transparent').check();
+    const pending = page.waitForEvent('download');
+    await page.locator('#save-png').click();
+    const download = await pending;
+    const png = await readFile(await download.path());
+    check('PNG carries the avatar credit and software name',
+      png.includes('tEXtCopyright\0Microsoft Rocketbox, MIT License') && png.includes('tEXtSoftware\0rocketbox-threejs'));
+    const image = await page.locator('#open-png').evaluate(async (link) => {
+      const img = document.createElement('img');
+      img.src = link.href;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, 64, 64);
+      const alpha = ctx.getImageData(0, 0, 64, 64).data.filter((_, i) => i % 4 === 3);
+      return Math.max(img.width, img.height) === 1024 && alpha.includes(0) && alpha.some((a) => a > 0);
+    });
+    check('the 1024 px PNG contains an avatar and transparent pixels', image);
+    await page.keyboard.press('Escape');
+    check('Escape closes only the picture dialog', await page.locator('#picture').isVisible() && !await page.locator('#picture-options').isVisible());
+    check('saving restores the viewer size', await dimensions() === before);
+  }
 
   // The OS palette removes author colors unless selected controls deliberately
   // use the paired system colors. Check the actual built viewer and its toggles.
