@@ -163,13 +163,37 @@ try {
   if (opened) {
     const dimensions = () => page.locator('#scene').evaluate((canvas) => [canvas.width, canvas.height].join('x'));
     const before = await dimensions();
+    const downloads = [];
+    const recordDownload = (file) => downloads.push(file);
+    page.on('download', recordDownload);
     await page.locator('#picture').click();
+    // Hold the first real PNG until the next dialog has finished its download.
+    await page.evaluate(() => {
+      const canvas = document.getElementById('scene');
+      const encode = canvas.toBlob.bind(canvas);
+      canvas.toBlob = (done, type) => {
+        delete canvas.toBlob;
+        const encoded = new Promise((resolve) => encode(resolve, type));
+        window.finishOldPicture = async () => done(await encoded);
+      };
+      document.getElementById('picture-size').value = '2048';
+      document.getElementById('save-png').click();
+      document.getElementById('picture-options').close();
+      document.getElementById('picture').click();
+    });
+    if (await page.locator('#save-png').isDisabled()) throw new Error('The old export blocked the reopened dialog');
     await page.locator('#picture-size').selectOption('1024');
     await page.locator('#transparent').check();
     const pending = page.waitForEvent('download');
     await page.locator('#save-png').click();
     const download = await pending;
     const png = await readFile(await download.path());
+    await page.evaluate(async () => {
+      await window.finishOldPicture();
+      delete window.finishOldPicture;
+    });
+    check('only the new export downloads', downloads.length === 1 && Math.max(png.readUInt32BE(16), png.readUInt32BE(20)) === 1024);
+    page.off('download', recordDownload);
     check('PNG carries the avatar credit and software name',
       png.includes('tEXtCopyright\0Microsoft Rocketbox, MIT License') && png.includes('tEXtSoftware\0rocketbox-threejs'));
     const image = await page.locator('#open-png').evaluate(async (link) => {

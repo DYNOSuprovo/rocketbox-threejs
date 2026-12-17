@@ -543,23 +543,34 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   const link = $('open-png');
   const status = $('picture-status');
   const save = $('save-png');
-  $('picture').onclick = () => dialog.showModal();
+  let pictureSession = 0;
+  $('picture').onclick = () => {
+    // A previous encoder can still be running when the dialog reopens.
+    pictureSession++;
+    clearPicture();
+    save.removeAttribute('aria-disabled');
+    dialog.showModal();
+  };
   function clearPicture() {
     if (!link.hidden) URL.revokeObjectURL(link.href);
     link.hidden = true;
     link.removeAttribute('href');
     status.textContent = '';
   }
-  dialog.onclose = clearPicture;
+  dialog.onclose = () => {
+    // The close event is queued and may arrive after a new showModal().
+    if (!dialog.open) clearPicture();
+  };
   save.onclick = async () => {
     if (save.getAttribute('aria-disabled') === 'true') return;
+    const session = pictureSession;
     clearPicture();
     save.setAttribute('aria-disabled', 'true');
     status.textContent = 'Preparing PNG…';
     const filename = `${current.record.id}-${current.animator ? anim.clip : 'pose'}.png`;
     try {
       const png = await picture(renderer, scene, camera, ground, Number($('picture-size').value), $('transparent').checked);
-      if (!dialog.open) return;
+      if (!dialog.open || session !== pictureSession) return;
       link.href = URL.createObjectURL(png);
       link.hidden = false;
       status.textContent = 'PNG ready.';
@@ -569,9 +580,9 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       download.download = filename;
       download.click();
     } catch {
-      status.textContent = 'Could not save the picture. Try a smaller size.';
+      if (dialog.open && session === pictureSession) status.textContent = 'Could not save the picture. Try a smaller size.';
     } finally {
-      save.removeAttribute('aria-disabled');
+      if (session === pictureSession) save.removeAttribute('aria-disabled');
     }
   };
 
