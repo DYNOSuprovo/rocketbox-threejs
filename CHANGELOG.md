@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - The demo's level picker says what each level is (texture size, triangles, face shapes from `report.json`), with a sentence under the picker; `full` is spelled out as `mid` plus extra face shapes, not the highest detail. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#186](https://github.com/ch-bas/rocketbox-threejs/pull/186), [#180](https://github.com/ch-bas/rocketbox-threejs/issues/180)).
+- `loadAvatar` and `loadClipSet` take a `signal` option: an aborted load rejects with an `AbortError`, stops its download and frees whatever it had already parsed. A cancelled `loadClipSet` call never breaks the other calls sharing its load; the download stops only when all of them were cancelled. The README shows the "latest wins" pattern ([#11](https://github.com/ch-bas/rocketbox-threejs/issues/11)).
 
 ### Changed
 

@@ -190,6 +190,23 @@ scene.add(avatar.scene);
 
 `lod` bernilai `'high'`, `'mid'` (bawaan), `'low'`, atau `'full'`. Gunakan `id` yang tidak kosong. Query pada `baseUrl` tetap berada di akhir URL berkas. `loadAvatar` juga menerima URL biasa (`'/avatars/Female_Adult_01.full.glb'`) dan, secara opsional, `GLTFLoader` milik Anda sendiri, yang harus sudah diatur dengan decoder meshopt.
 
+Saat pilihan yang lebih baru mendahului sebuah pemuatan (misalnya di pemilih avatar), batalkan dengan `AbortSignal`: pemuatan ditolak dengan `AbortError`, unduhan berhenti, dan pustaka membebaskan apa yang sudah dimuatnya. `loadClipSet` juga menerima `signal`.
+
+```ts
+let latest: AbortController | undefined;
+
+async function show(id: string) {
+  latest?.abort(); // pemuatan yang tersusul berhenti, dan apa yang sudah dimuatnya dibebaskan
+  latest = new AbortController();
+  try {
+    const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    scene.add(avatar.scene);
+  } catch (error) {
+    if ((error as Error).name !== 'AbortError') throw error;
+  }
+}
+```
+
 ### Mengatur bentuk wajah
 
 ```ts

@@ -190,6 +190,23 @@ scene.add(avatar.scene);
 
 `lod` pode ser `'high'`, `'mid'` (o padrão), `'low'` ou `'full'`. Use um `id` não vazio. Uma query em `baseUrl` permanece no final da URL do arquivo. `loadAvatar` também aceita uma URL simples (`'/avatars/Female_Adult_01.full.glb'`) e, opcionalmente, um `GLTFLoader` seu, que precisa estar com o decoder meshopt configurado.
 
+Quando uma escolha mais recente ultrapassa um carregamento (num seletor de avatares, por exemplo), cancele-o com um `AbortSignal`: o carregamento é rejeitado com um `AbortError`, o download para e a biblioteca libera o que já tinha carregado. `loadClipSet` também aceita um `signal`.
+
+```ts
+let latest: AbortController | undefined;
+
+async function show(id: string) {
+  latest?.abort(); // o carregamento ultrapassado para, e o que ele carregou é liberado
+  latest = new AbortController();
+  try {
+    const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    scene.add(avatar.scene);
+  } catch (error) {
+    if ((error as Error).name !== 'AbortError') throw error;
+  }
+}
+```
+
 ### Definir uma forma facial
 
 ```ts

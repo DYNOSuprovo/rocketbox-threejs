@@ -83,6 +83,11 @@ export class SharedResources {
   }
 }
 
+/** Frees a loaded scene nobody was handed: a load that was cancelled. */
+export function disposeLoaded(root: Object3D): void {
+  SharedResources.collect(root).retain().release();
+}
+
 /**
  * Frees the decoded image behind a texture: GLTFLoader decodes into
  * ImageBitmaps in browsers that have them, and those hold memory until

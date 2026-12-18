@@ -190,6 +190,23 @@ scene.add(avatar.scene);
 
 `lod` is `'high'`, `'mid'` (the default), `'low'` or `'full'`. Use a nonempty `id`. A query on `baseUrl` stays at the end of the file URL. `loadAvatar` also takes a plain URL (`'/avatars/Female_Adult_01.full.glb'`) and an optional `GLTFLoader` of your own, which must have the meshopt decoder set.
 
+When a newer choice overtakes a load (an avatar picker, say), cancel it with an `AbortSignal`: the load rejects with an `AbortError`, the download stops, and the library frees what it had already loaded. `loadClipSet` takes a `signal` too.
+
+```ts
+let latest: AbortController | undefined;
+
+async function show(id: string) {
+  latest?.abort(); // the overtaken load stops, and what it loaded is freed
+  latest = new AbortController();
+  try {
+    const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    scene.add(avatar.scene);
+  } catch (error) {
+    if ((error as Error).name !== 'AbortError') throw error;
+  }
+}
+```
+
 ### Set a face shape
 
 ```ts

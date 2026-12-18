@@ -190,6 +190,23 @@ scene.add(avatar.scene);
 
 `lod` का मान `'high'`, `'mid'` (डिफ़ॉल्ट), `'low'` या `'full'` होता है। ऐसा `id` दें जो खाली न हो। `baseUrl` में दी गई query फ़ाइल के URL के अंत में बनी रहती है। `loadAvatar` एक सादा URL (`'/avatars/Female_Adult_01.full.glb'`) भी लेता है, और वैकल्पिक रूप से आपका अपना `GLTFLoader`, जिसमें meshopt डिकोडर सेट होना चाहिए।
 
+जब कोई नया चुनाव किसी लोड से आगे निकल जाए (जैसे अवतार चुनने वाली सूची में), तो उसे `AbortSignal` से रद्द करें: लोड `AbortError` के साथ reject होता है, डाउनलोड रुक जाता है, और लाइब्रेरी वह सब free कर देती है जो वह लोड कर चुकी थी। `loadClipSet` भी `signal` लेता है।
+
+```ts
+let latest: AbortController | undefined;
+
+async function show(id: string) {
+  latest?.abort(); // पीछे छूटा लोड रुक जाता है, और उसने जो लोड किया था वह free हो जाता है
+  latest = new AbortController();
+  try {
+    const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    scene.add(avatar.scene);
+  } catch (error) {
+    if ((error as Error).name !== 'AbortError') throw error;
+  }
+}
+```
+
 ### फ़ेस शेप सेट करना
 
 ```ts

@@ -1,8 +1,16 @@
-import type { AnimationClip, Bone, Mesh, Object3D, Skeleton, SkinnedMesh } from 'three';
+import {
+  type AnimationClip,
+  type Bone,
+  LoaderUtils,
+  type Mesh,
+  type Object3D,
+  type Skeleton,
+  type SkinnedMesh,
+} from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { SharedResources } from './dispose.js';
+import { disposeLoaded, SharedResources } from './dispose.js';
 import { boneKey } from './names.js';
 import { joinAssetUrl } from './asset-url.js';
 
@@ -81,6 +89,12 @@ export interface LoadAvatarOptions extends AvatarOptions {
    * size when you know it.
    */
   onProgress?: (event: ProgressEvent) => void;
+  /**
+   * Cancels the load: the promise rejects with the signal's reason (an
+   * `AbortError` unless you gave `abort()` one), the download stops, and a
+   * file that was already parsed is freed.
+   */
+  signal?: AbortSignal;
 }
 
 /** Where one face shape lives: a mesh and its morph target index. */
@@ -131,16 +145,144 @@ export function loadFailure(url: string, cause: unknown): Error {
   return new Error(`rocketbox-threejs: could not load ${url}.${hint}`, { cause });
 }
 
+/** What a cancelled load rejects with: the signal's reason, or an `AbortError` where the browser gives none. */
+export function abortReason(signal: AbortSignal): unknown {
+  return signal.reason ?? new DOMException('The load was aborted.', 'AbortError');
+}
+
+/**
+ * The promise's result, or the signal's reason as soon as it aborts. A
+ * result that arrives after the abort goes to `late`, which frees it.
+ */
+export function untilAborted<T>(
+  promise: Promise<T>,
+  signal: AbortSignal,
+  late: (value: T) => void,
+  aborted?: () => void,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let done = false;
+    const onAbort = () => {
+      if (done) return;
+      done = true;
+      reject(abortReason(signal));
+      aborted?.();
+    };
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        if (done) return late(value);
+        done = true;
+        resolve(value);
+      },
+      (cause: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        if (done) return;
+        done = true;
+        reject(cause);
+      },
+    );
+  });
+}
+
+/** The bytes of a response, telling `onProgress` as they come, as three's FileLoader does. */
+async function readBody(response: Response, onProgress: (event: ProgressEvent) => void): Promise<ArrayBuffer> {
+  const reader = response.body?.getReader();
+  if (!reader) return response.arrayBuffer();
+  const total = Number(response.headers.get('X-File-Size') ?? response.headers.get('Content-Length')) || 0;
+  const chunks: BlobPart[] = [];
+  let loaded = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.byteLength;
+    const init = { lengthComputable: total > 0, loaded, total };
+    onProgress(
+      typeof ProgressEvent === 'function'
+        ? new ProgressEvent('progress', init)
+        : ({ type: 'progress', ...init } as unknown as ProgressEvent),
+    );
+  }
+  return new Blob(chunks).arrayBuffer();
+}
+
+/**
+ * GLTFLoader.load with the fetch under the caller's signal. Three's own
+ * FileLoader cannot cancel one load (r160 has no abort, later releases abort
+ * every load of the loader, and loads of one URL share a request), so the
+ * file is fetched here with the loader's settings (path, URL modifier,
+ * request headers, credentials) and parsed by the loader.
+ */
+async function fetchGltf(
+  url: string,
+  loader: GLTFLoader,
+  signal: AbortSignal,
+  onProgress?: (event: ProgressEvent) => void,
+): Promise<GLTF> {
+  const resolved = loader.manager.resolveURL((loader.path || '') + url);
+  const base = LoaderUtils.extractUrlBase(url);
+  const resourcePath = loader.resourcePath || (loader.path ? LoaderUtils.resolveURL(base, loader.path) : base);
+  loader.manager.itemStart(resolved);
+  try {
+    const response = await fetch(resolved, {
+      headers: new Headers(loader.requestHeader),
+      credentials: loader.withCredentials ? 'include' : 'same-origin',
+      signal,
+    });
+    if (response.status !== 200 && response.status !== 0) {
+      throw new Error(`fetch for "${resolved}" responded with ${response.status}: ${response.statusText}`);
+    }
+    const data = onProgress ? await readBody(response, onProgress) : await response.arrayBuffer();
+    if (signal.aborted) throw abortReason(signal);
+    return await loader.parseAsync(data, resourcePath);
+  } catch (cause) {
+    if (!signal.aborted) loader.manager.itemError(resolved);
+    throw cause;
+  } finally {
+    loader.manager.itemEnd(resolved);
+  }
+}
+
+/**
+ * Loads a glTF. With a signal, a real GLTFLoader's file is fetched so the
+ * download can stop; a loader of another shape loads as usual and its late
+ * result is freed. Shared by `loadAvatar` and `loadClipSet`.
+ */
+export async function loadGltf(
+  url: string,
+  loader: GLTFLoader,
+  signal?: AbortSignal,
+  onProgress?: (event: ProgressEvent) => void,
+): Promise<GLTF> {
+  if (signal?.aborted) throw abortReason(signal);
+  try {
+    if (!signal) return await loader.loadAsync(url, onProgress);
+    const loading =
+      typeof loader.parseAsync === 'function'
+        ? fetchGltf(url, loader, signal, onProgress)
+        : loader.loadAsync(url, onProgress);
+    return await untilAborted(loading, signal, (gltf) => {
+      if (gltf?.scene) disposeLoaded(gltf.scene);
+    });
+  } catch (cause) {
+    if (signal?.aborted) throw abortReason(signal);
+    throw loadFailure(url, cause);
+  }
+}
+
 /** Loads an avatar by URL or by name and detail level. */
 export async function loadAvatar(source: string | AvatarRef, options: LoadAvatarOptions = {}): Promise<Avatar> {
   const url = typeof source === 'string' ? source : avatarUrl(source);
   if (!url) throw new Error('rocketbox-threejs: avatar URL must not be empty');
   const loader = options.loader ?? defaultAvatarLoader();
-  let gltf: GLTF;
-  try {
-    gltf = await loader.loadAsync(url, options.onProgress);
-  } catch (cause) {
-    throw loadFailure(url, cause);
+  const { signal } = options;
+  const gltf = await loadGltf(url, loader, signal, options.onProgress);
+  if (signal?.aborted) {
+    if (gltf.scene) disposeLoaded(gltf.scene);
+    throw abortReason(signal);
   }
   let hasMesh = false;
   gltf.scene?.traverse((object) => {

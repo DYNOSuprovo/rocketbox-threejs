@@ -190,6 +190,23 @@ scene.add(avatar.scene);
 
 `lod` 可取 `'high'`、`'mid'`（默认）、`'low'` 或 `'full'`。请使用非空的 `id`。`baseUrl` 上的查询参数会保留在文件 URL 的末尾。`loadAvatar` 也接受普通 URL（`'/avatars/Female_Adult_01.full.glb'`），以及一个可选的、你自己的 `GLTFLoader`，它必须已设置 meshopt 解码器。
 
+当更新的选择盖过了一次加载时（例如在虚拟形象选择器中），用 `AbortSignal` 取消它：该加载以 `AbortError` 拒绝，下载停止，库会释放它已经加载的内容。`loadClipSet` 同样接受 `signal`。
+
+```ts
+let latest: AbortController | undefined;
+
+async function show(id: string) {
+  latest?.abort(); // 被盖过的加载会停止，已加载的内容会被释放
+  latest = new AbortController();
+  try {
+    const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    scene.add(avatar.scene);
+  } catch (error) {
+    if ((error as Error).name !== 'AbortError') throw error;
+  }
+}
+```
+
 ### 设置面部形态键
 
 ```ts

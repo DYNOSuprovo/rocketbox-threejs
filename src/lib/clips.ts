@@ -1,7 +1,7 @@
 import { AnimationClip, Matrix4, type Object3D, PropertyBinding, Quaternion, type SkinnedMesh, Vector3 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { loadFailure } from './avatar.js';
+import { abortReason, loadGltf, untilAborted } from './avatar.js';
 import { avatarScene, type AvatarTarget } from './avatar-target.js';
 import { boneKey } from './names.js';
 import { joinAssetUrl } from './asset-url.js';
@@ -32,6 +32,12 @@ export interface ClipInfo {
 export interface LoadClipSetOptions {
   /** Your own GLTFLoader; it needs the meshopt decoder. One with it is made when left out. */
   loader?: GLTFLoader;
+  /**
+   * Cancels this call: it rejects with the signal's reason (an `AbortError`
+   * unless you gave `abort()` one). The shared download stops only when
+   * every call waiting on it was cancelled; the others still get the set.
+   */
+  signal?: AbortSignal;
 }
 
 const PELVIS = boneKey('Bip01 Pelvis');
@@ -290,7 +296,17 @@ export function clipSetFromGltf(gltf: ClipSetSource | GLTF): ClipSet {
 }
 
 let sharedLoader: GLTFLoader | undefined;
-const clipSets = new WeakMap<GLTFLoader, Map<string, Promise<ClipSet>>>();
+
+/** One shared load: the calls still waiting on it, and how to stop it when none is left. */
+interface SharedLoad {
+  readonly promise: Promise<ClipSet>;
+  readonly controller: AbortController;
+  /** Calls waiting that may still cancel; a call without a signal pins the load for good. */
+  waiting: number;
+  settled: boolean;
+}
+
+const clipSets = new WeakMap<GLTFLoader, Map<string, SharedLoad>>();
 
 /**
  * Drop a shared set so the next load uses the loader again. Existing callers
@@ -307,26 +323,46 @@ export async function loadClipSet(url: string, options: LoadClipSetOptions = {})
   const loader = options.loader ?? (sharedLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
   let cache = clipSets.get(loader);
   if (!cache) clipSets.set(loader, (cache = new Map()));
-  const existing = cache.get(url);
-  if (existing) return existing;
+  const { signal } = options;
+  if (signal?.aborted) throw abortReason(signal);
 
-  const pending = parseClipSet(url, loader);
-  cache.set(url, pending);
-  try {
-    return await pending;
-  } catch (cause) {
-    if (cache.get(url) === pending) cache.delete(url);
-    throw cause;
+  let entry = cache.get(url);
+  if (!entry) {
+    const controller = new AbortController();
+    // a first call without a signal can never cancel the load: load as usual
+    const promise = parseClipSet(url, loader, signal ? controller.signal : undefined);
+    const load: SharedLoad = { promise, controller, waiting: 0, settled: false };
+    const forget = () => {
+      if (cache.get(url) === load) cache.delete(url);
+    };
+    promise.then(
+      () => (load.settled = true),
+      () => {
+        load.settled = true;
+        forget();
+      },
+    );
+    cache.set(url, (entry = load));
   }
+  const load = entry;
+  load.waiting += 1;
+  if (!signal) return load.promise;
+  return untilAborted(
+    load.promise,
+    signal,
+    () => {},
+    () => {
+      load.waiting -= 1;
+      if (load.waiting > 0 || load.settled) return;
+      // nobody wants it any more: stop the download and let the next call start afresh
+      if (cache.get(url) === load) cache.delete(url);
+      load.controller.abort();
+    },
+  );
 }
 
-async function parseClipSet(url: string, loader: GLTFLoader): Promise<ClipSet> {
-  let gltf: GLTF;
-  try {
-    gltf = await loader.loadAsync(url);
-  } catch (cause) {
-    throw loadFailure(url, cause);
-  }
+async function parseClipSet(url: string, loader: GLTFLoader, signal: AbortSignal | undefined): Promise<ClipSet> {
+  const gltf: GLTF = await loadGltf(url, loader, signal);
   if (!gltf.animations?.length) {
     throw new Error(
       `rocketbox-threejs: ${url} contains no clips, so it is not a clip set. Check the path: it may be an avatar file.`,
