@@ -185,6 +185,7 @@ Quaternion tracks set a bone's rotation outright; they are not added to the rest
 | `fade` | `0.3` | Default crossfade, in seconds. |
 | `rootPositionOnly` | `true` | Keep position tracks only on the root nodes, so every bone keeps this avatar's own lengths. `false` applies every position track. |
 | `bounds` | `true` | Keep the skinned meshes' bounding spheres around the body, so the avatar is culled and picked where it is; see [Bounds and culling](#bounds-and-culling). `false` leaves the bounds to you. |
+| `warnUnmatched` | `true` | Warn once per clip when `play` is given a clip that matches no bone of the avatar (see [`bindReport`](#bindreportclip-inplace)). `false` turns the warning off. |
 
 | Property | Type | |
 |---|---|---|
@@ -217,6 +218,57 @@ bind(clip: AnimationClip, inPlace?: boolean): AnimationClip;
 ```
 
 The clip rewritten for this avatar: track names point at its bones (by uuid when a bone's name holds a character track paths reserve, `[ ] . : /`), tracks for bones it lacks are dropped (a track for a non-bone node is kept when a node of that name exists, such as a face-shape track on a mesh), position tracks stay only on the root nodes unless `rootPositionOnly` is `false`, and with `inPlace` the root's horizontal travel is held at the first frame. Tracks without a node name (`.morphTargetInfluences[…]`) are kept as they are. The rewritten tracks share the source clip's keyframe arrays; only an in-place root position track gets values of its own. "Up" for `inPlace` is taken from the pose the avatar is in when the animator is made, its rest pose on a freshly loaded avatar. The result is cached per clip and per `inPlace` value; the source clip is not changed. Throws when it is not given a clip, as `play` does.
+
+The bound clip is shared: every animator whose avatar would get exactly the same tracks (its clones, wherever they stand and however they are turned, and avatars that name their bones alike) gets the same `AnimationClip` object, so a crowd that plays one clip holds its track objects once, not once per avatar. The in-place "up" is read from the rotations below the avatar's root, so an armature turned differently at rest gets its own bound clip. The shared bound clips last as long as the source clip; at most 32 rig kinds share those of one clip (more bind for themselves), and a rig whose bones are bound by uuid never shares. Treat it as read-only, like the clips of a [`ClipSet`](#clipset). Each animator's mixer still makes its own action for it; [`release`](#releaseclip) lets go of those.
+
+To see what was dropped and why, use `bindReport`.
+
+### `bindReport(clip, inPlace?)`
+
+```ts
+bindReport(clip: AnimationClip, inPlace?: boolean): BindReport;
+```
+
+Binds the clip as `bind` does and says what it made of it: the source track names it kept, those it dropped because the avatar has no node of that name (`missing`), the position tracks it dropped because of `rootPositionOnly` (`positionsDropped`), and `unmatched` when the clip names nodes the avatar lacks and matches neither a bone nor a face shape on a mesh, so it plays as nothing. A track on another node of the avatar, such as `Armature.quaternion`, is kept but is no match. That is what a clip made for another rig does (`mixamorig:Hips`, `mixamorigLeftArm`, …): the Rocketbox rigs name their bones `Bip01 …` (`Bip01_Pelvis` once GLTFLoader has loaded them). A clip that only lacks some bones, such as the face bones on the 53- and 64-bone rigs, or that only has face-shape tracks, is not unmatched. `bindReport` never warns.
+
+`play` warns about an unmatched clip with `console.warn`, once per clip however many animators play it, naming the first three dropped tracks and a bone of the avatar:
+
+```text
+rocketbox-threejs: clip "dance" matches no bone and plays as nothing. It names mixamorig:Hips.quaternion, mixamorigLeftArm.quaternion, mixamorigRightArm.quaternion (+1); the avatar has bones like "Bip01_Pelvis". See bindReport(clip); warnUnmatched: false silences this.
+```
+
+ The action still plays (and stands still), as before. The `warnUnmatched` option turns the warning off.
+
+```ts
+const report = animator.bindReport(dance);
+if (report.unmatched) console.log('dropped', report.missing);
+```
+
+| [`BindReport`](#bindreport) | Type | |
+|---|---|---|
+| `clip` | `AnimationClip` | The bound clip, as `bind` returns it. |
+| `kept` | `readonly string[]` | Source track names that were kept, in the source clip's order. |
+| `missing` | `readonly string[]` | Source track names dropped because the avatar has no node of that name. |
+| `positionsDropped` | `readonly string[]` | Position tracks dropped because their bone is not a root (see `rootPositionOnly`). |
+| `unmatched` | `boolean` | True when tracks name nodes the avatar lacks and none matches a bone or a face shape on a mesh. |
+
+### `release(clip)`
+
+```ts
+release(clip: AnimationClip): boolean;
+```
+
+Lets go of a clip this animator has played or bound: its bound clips (normal and in place), the copies a restart made, and the mixer's actions and bindings for them, so `mixer.stats.actions.total` goes down. Give the clip you passed to `play` or `bind`, the bound clip, or the clip of an action `play` returned (after a restart, a copy of the bound clip). A clip that holds part of the pose now (playing, fading in or out, or holding the last frame of a play-once clip) is not released, and `release` returns `false`: `stop` it first. It returns `true` when it released something. Playing the clip again later binds it again, from the shared bound clip.
+
+Without it, an animator keeps one action per clip it has ever played until `dispose`, so an avatar that goes through all 25 clips of a set holds 25 actions with one in use.
+
+### `releaseIdle()`
+
+```ts
+releaseIdle(): number;
+```
+
+Releases every clip that holds no part of the pose now (see `release`) and returns how many. Call it now and then on avatars that go through many clips, for example after each crossfade has ended.
 
 ### `stop(fade?)`
 
@@ -254,7 +306,7 @@ renderer.setAnimationLoop((time) => {
 dispose(): void;
 ```
 
-Stops every action and uncaches the mixer's bindings. The avatar is not touched, except that its meshes' bounding spheres are handed back to three (set to `null`), which computes them again in the pose of the next frame it draws.
+Stops every action, uncaches the mixer's bindings and forgets every clip the animator bound. The avatar is not touched, except that its meshes' bounding spheres are handed back to three (set to `null`), which computes them again in the pose of the next frame it draws.
 
 ### Bounds and culling
 
@@ -608,8 +660,23 @@ interface AvatarAnimatorOptions {
   fade?: number;
   rootPositionOnly?: boolean;
   bounds?: boolean;
+  warnUnmatched?: boolean;
 }
 ```
+
+### `BindReport`
+
+```ts
+interface BindReport {
+  readonly clip: AnimationClip;
+  readonly kept: readonly string[];
+  readonly missing: readonly string[];
+  readonly positionsDropped: readonly string[];
+  readonly unmatched: boolean;
+}
+```
+
+What [`bindReport`](#bindreportclip-inplace) returns.
 
 ### `PlayOptions`
 

@@ -10,7 +10,8 @@ import {
   Vector3,
   VectorKeyframeTrack,
 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { sharedBindingCount } from '../lib/animator.js';
 import { AvatarAnimator } from '../lib/index.js';
 import { loadFixture } from './fixture.js';
 
@@ -618,5 +619,274 @@ describe('AvatarAnimator restarts, second review', () => {
     expect(looped).toEqual([]);
     for (let step = 0; step < 12; step++) animator.update(0.05);
     expect(looped).toEqual([again]);
+  });
+});
+
+describe('AvatarAnimator with a clip from another rig', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** A Mixamo clip: no track names a Biped bone. Each call is a new clip object. */
+  const danceClip = () =>
+    new AnimationClip('dance', 1, [
+      new QuaternionKeyframeTrack('mixamorig:Hips.quaternion', [0, 1], [...q(0), ...q(1)]),
+      new QuaternionKeyframeTrack('mixamorigLeftArm.quaternion', [0, 1], [...q(0), ...q(1)]),
+      new QuaternionKeyframeTrack('mixamorigRightArm.quaternion', [0, 1], [...q(0), ...q(1)]),
+      new QuaternionKeyframeTrack('mixamorigSpine.quaternion', [0, 1], [...q(0), ...q(1)]),
+    ]);
+  const faceClip = () =>
+    new AnimationClip('talk', 1, [
+      new QuaternionKeyframeTrack('Bip01 Spine.quaternion', [0, 1], [...q(0), ...q(1)]),
+      new QuaternionKeyframeTrack('Bip01 MJaw.quaternion', [0, 1], [...q(0), ...q(0.3)]),
+      new VectorKeyframeTrack('Bip01 Pelvis.position', [0, 1], [0, 0, 1, 0, 0, 1]),
+    ]);
+
+  it('warns once per clip, says why, and names the rig', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const avatar = await loadFixture();
+    const animator = new AvatarAnimator(avatar, { fade: 0 });
+    const clip = danceClip();
+    const action = animator.play(clip);
+    expect(action.isRunning()).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(1);
+    const message = String(warn.mock.calls[0]?.[0]);
+    expect(message).toContain('clip "dance" matches no bone and plays as nothing');
+    expect(message).toContain('mixamorig:Hips.quaternion, mixamorigLeftArm.quaternion');
+    expect(message).toContain('(+1)');
+    expect(message).toContain('bones like "Bip01_Pelvis"');
+    expect(message).toContain('bindReport');
+    expect(message).toContain('warnUnmatched');
+    // again, and in a crowd: still once
+    animator.play(idleClip());
+    animator.play(clip, { restart: true });
+    new AvatarAnimator(avatar.clone()).play(clip);
+    expect(warn).toHaveBeenCalledTimes(1);
+    animator.play(danceClip());
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports what it kept and dropped, without a warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const animator = new AvatarAnimator(await loadFixture());
+    const dance = animator.bindReport(danceClip());
+    expect(dance.unmatched).toBe(true);
+    expect(dance.kept).toEqual([]);
+    expect(dance.clip.tracks).toEqual([]);
+    expect(dance.missing).toHaveLength(4);
+    const talk = animator.bindReport(faceClip());
+    expect(talk).toMatchObject({
+      unmatched: false,
+      kept: ['Bip01 Spine.quaternion'],
+      missing: ['Bip01 MJaw.quaternion'],
+      positionsDropped: ['Bip01 Pelvis.position'],
+    });
+    const face = faceClip();
+    expect(animator.bindReport(face).clip).toBe(animator.bind(face));
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('stays silent for a clip that only lacks the face bones', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const animator = new AvatarAnimator(await loadFixture(), { fade: 0 });
+    animator.play(faceClip());
+    // face-shape tracks only, by mesh name or none: those match too
+    animator.play(
+      new AnimationClip('blink', 1, [new NumberKeyframeTrack('.morphTargetInfluences[0]', [0, 1], [0, 1])]),
+    );
+    animator.play(new AnimationClip('empty', 1, []));
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('a track on another node is no match, a face shape on a mesh is', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const animator = new AvatarAnimator(await loadFixture(), { fade: 0 });
+    const armature = new AnimationClip('dance', 1, [
+      new QuaternionKeyframeTrack('Armature.quaternion', [0, 1], [...q(0), ...q(1)]),
+      ...danceClip().tracks,
+    ]);
+    const report = animator.bindReport(armature);
+    expect(report.unmatched).toBe(true);
+    expect(report.kept).toEqual(['Armature.quaternion']);
+    animator.play(armature);
+    expect(warn).toHaveBeenCalledTimes(1);
+    // a face clip on a rig without face bones: the shapes still play
+    const face = new AnimationClip('smile', 1, [
+      new NumberKeyframeTrack('Body.morphTargetInfluences[AK_25_JawOpen]', [0, 1], [0, 1]),
+      new QuaternionKeyframeTrack('Bip01 MJaw.quaternion', [0, 1], [...q(0), ...q(0.3)]),
+    ]);
+    expect(animator.bindReport(face)).toMatchObject({ unmatched: false, missing: ['Bip01 MJaw.quaternion'] });
+    animator.play(face);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays silent with warnUnmatched: false', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const animator = new AvatarAnimator(await loadFixture(), { warnUnmatched: false });
+    animator.play(danceClip());
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('AvatarAnimator bound clips and their memory', () => {
+  it('two clones that play one clip share the bound clip and its tracks', async () => {
+    const avatar = await loadFixture();
+    const clip = walkClip();
+    const a = new AvatarAnimator(avatar);
+    const b = new AvatarAnimator(avatar.clone());
+    const c = new AvatarAnimator(await loadFixture()); // another load, the same bone names
+    const bound = a.play(clip).getClip();
+    expect(b.play(clip).getClip()).toBe(bound);
+    expect(c.bind(clip)).toBe(bound);
+    expect(b.bind(clip).tracks[0]).toBe(bound.tracks[0]);
+    // the in-place binding is shared too, and differs from the normal one
+    const held = a.bind(clip, true);
+    expect(b.bind(clip, true)).toBe(held);
+    expect(held).not.toBe(bound);
+    // each avatar still moves its own bones
+    a.update(0.5);
+    b.update(0.25);
+    expect(avatar.getBone('Bip01')?.position.x).toBeCloseTo(1);
+  });
+
+  it('clones turned and placed anywhere share their in-place bound clip', async () => {
+    const base = await loadFixture();
+    const clip = walkClip();
+    const held = new AvatarAnimator(base).bind(clip, true);
+    for (let i = 0; i < 50; i++) {
+      const avatar = base.clone();
+      avatar.scene.rotation.set(i * 0.01, i * 0.37, 0);
+      avatar.scene.position.set(i, 0, -i);
+      const parent = new Group();
+      parent.rotation.set(0.3 * i, 0.7 * i, 0);
+      parent.add(avatar.scene);
+      parent.updateMatrixWorld(true);
+      expect(new AvatarAnimator(avatar).bind(clip, true)).toBe(held);
+    }
+    // and the walk is still held in place, the bob kept
+    const values = [...(held.tracks[0]?.values ?? [])].map((v) => Math.round(v * 1e6) / 1e6 + 0);
+    expect(values).toEqual([0, 0, 1, 0, 0, 1.1, 0, 0, 1]);
+  });
+
+  it('keeps the shared bound clips bounded however many animators come and go', async () => {
+    const base = await loadFixture();
+    const clip = walkClip();
+    const plainRig = () => {
+      const root = new Group();
+      const armature = new Group();
+      armature.name = 'Armature';
+      const top = new Bone();
+      top.name = 'Bip01';
+      const spine = new Bone();
+      spine.name = 'Bip01 Spine';
+      root.add(armature);
+      armature.add(top);
+      top.add(spine);
+      return root;
+    };
+    // bones named with characters track paths reserve are bound by uuid: never shared
+    const uuidRig = () => {
+      const root = plainRig();
+      root.traverse((o) => (o.name = o.name && `rig:${o.name}`));
+      return root;
+    };
+    for (let i = 0; i < 1000; i++) {
+      const avatar = base.clone();
+      avatar.scene.rotation.y = i * 0.37;
+      avatar.scene.updateMatrixWorld(true);
+      for (const animator of [new AvatarAnimator(avatar), new AvatarAnimator(uuidRig())]) {
+        animator.play(clip, { fade: 0, inPlace: i % 2 === 0 });
+        animator.bind(clip, true);
+        animator.stop(0);
+        animator.release(clip);
+        animator.dispose();
+      }
+    }
+    expect(sharedBindingCount(clip)).toBe(2); // the fixture rig, normal and in place
+    // armatures turned for real: a cap, not one entry each
+    for (let i = 0; i < 1000; i++) {
+      const root = plainRig();
+      root.children[0]!.rotation.x = i * 0.001;
+      new AvatarAnimator(root).bind(clip, true);
+    }
+    expect(sharedBindingCount(clip)).toBe(32);
+  });
+
+  it('does not share between animators that would bind differently', async () => {
+    const clip = walkClip();
+    const plain = new AvatarAnimator(await loadFixture()).bind(clip);
+    const every = new AvatarAnimator(await loadFixture(), { rootPositionOnly: false }).bind(clip);
+    const armature = new AvatarAnimator(await loadFixture({ bip01AsArmature: true })).bind(clip);
+    expect(every).not.toBe(plain);
+    expect(armature).not.toBe(plain);
+    expect(every.tracks.map((t) => t.name)).toContain('Bip01_Pelvis.position');
+  });
+
+  it('releases a clip it no longer plays, and the mixer drops its action', async () => {
+    const animator = new AvatarAnimator(await loadFixture(), { fade: 0 });
+    const walk = walkClip();
+    const idle = idleClip();
+    animator.play(walk);
+    animator.play(idle);
+    expect(animator.mixer.stats.actions.total).toBe(2);
+    expect(animator.release(walk)).toBe(true);
+    expect(animator.mixer.stats.actions.total).toBe(1);
+    expect(animator.release(walk)).toBe(false); // nothing left of it
+    expect(animator.release(idle)).toBe(false); // it plays now
+    expect(animator.mixer.stats.actions.total).toBe(1);
+    animator.stop(0);
+    expect(animator.release(animator.bind(idle))).toBe(true); // by its bound clip
+    expect(animator.mixer.stats.actions.total).toBe(0);
+    // and it plays again
+    animator.play(walk);
+    animator.update(0.5);
+    expect(animator.mixer.stats.actions.total).toBe(1);
+  });
+
+  it('keeps a clip that fades out or holds its last frame', async () => {
+    const animator = new AvatarAnimator(await loadFixture(), { fade: 0.2 });
+    const walk = walkClip();
+    const wave = idleClip();
+    animator.play(wave, { loop: false });
+    animator.update(3); // finished, holding the last frame
+    expect(animator.release(wave)).toBe(false);
+    animator.play(walk);
+    animator.update(0.1); // the wave fades out
+    expect(animator.release(wave)).toBe(false);
+    animator.update(0.2);
+    expect(animator.releaseIdle()).toBe(1);
+    expect(animator.mixer.stats.actions.total).toBe(1);
+  });
+
+  it('releases a clip by the clip of a restarted action', async () => {
+    const animator = new AvatarAnimator(await loadFixture(), { fade: 0.3 });
+    const walk = walkClip();
+    animator.play(walk);
+    animator.update(0.5);
+    animator.play(walk, { restart: true });
+    const copy = animator.current!.getClip();
+    expect(copy).not.toBe(animator.bind(walk));
+    animator.update(1);
+    expect(animator.release(copy)).toBe(false); // it plays
+    animator.stop(0);
+    expect(animator.release(copy)).toBe(true);
+    expect(animator.mixer.stats.actions.total).toBe(0);
+  });
+
+  it('releaseIdle lets go of restart copies too', async () => {
+    const animator = new AvatarAnimator(await loadFixture(), { fade: 0.2 });
+    const walk = walkClip();
+    animator.play(walk);
+    animator.update(0.1);
+    animator.play(walk, { restart: true }); // a second action, on a copy
+    animator.update(0.1);
+    animator.play(walk, { restart: true });
+    animator.update(0.5);
+    animator.play(idleClip());
+    animator.update(0.5);
+    expect(animator.mixer.stats.actions.total).toBeGreaterThan(2);
+    expect(animator.releaseIdle()).toBe(1);
+    expect(animator.mixer.stats.actions.total).toBe(1);
+    expect(animator.mixer.stats.bindings.total).toBe(1);
   });
 });
