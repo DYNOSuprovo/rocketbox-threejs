@@ -241,7 +241,7 @@ if (walk) {
 }
 ```
 
-`direction` は地面上の単位 `Vector3` で、アバターは +Z を向いています。`clipSkeletonFor` は `'female'`、`'male'`、`null` のいずれかを返します。4 人の女性は男性用スケルトンで作られていますが、この関数は彼女たちにも正しいセットを見つけます。クリップファイルには meshopt デコーダーが必要です。`loadClipSet` はデコーダー付きの `GLTFLoader` を自動で作成しますが、`{ loader }` で独自のものを渡すこともできます。
+`direction` は地面上の単位 `Vector3` で、アバターは +Z を向いています。`clipSkeletonFor` は `'female'`、`'male'`、`null` のいずれかを返します。4 人の女性は男性用スケルトンで作られていますが、この関数は彼女たちにも正しいセットを見つけます。クリップファイルには meshopt デコーダーが必要です。`loadClipSet` はデコーダー付きの `GLTFLoader` を自動で作成しますが、`{ loader }` で独自のものを渡すこともできます。同じ URL とローダーでの呼び出しは 1 つのセットを共有するため、そのクリップは読み取り専用として扱ってください。キャッシュされたエントリを解放するには [`clearClipSetCache`](docs/api.md#clearclipsetcacheurl-options) を使います。
 
 `AvatarAnimator` は、トラックが Biped のボーン名（`Bip01 Pelvis` や `Bip01_Pelvis` など）を使っていれば、ほかの `AnimationClip` も再生できます。`Timer` は `Clock` の代わりです。`Clock` は three.js r183 で非推奨になりました（警告が出力されます）。`Timer` は r179 から `three` に含まれています。r160 から r178 では `three/addons/misc/Timer.js` からインポートしてください。r174 より前では `timer.connect(document)` も省きます（そのバージョンでは自動的に行われます）。
 

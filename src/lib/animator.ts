@@ -3,7 +3,6 @@ import {
   AnimationClip,
   AnimationMixer,
   type Bone,
-  type InterpolationModes,
   type KeyframeTrack,
   LoopOnce,
   LoopRepeat,
@@ -12,10 +11,11 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
-import { Avatar } from './avatar.js';
+import { avatarScene, type AvatarTarget } from './avatar-target.js';
 import { clipInfo } from './clips.js';
 import { boneKey } from './names.js';
 import { BodyBounds } from './skin-bounds.js';
+import { copyTrack, isGltfCubicSpline } from './tracks.js';
 
 export interface AvatarAnimatorOptions {
   /**
@@ -102,23 +102,6 @@ interface Ramp {
 /** The share of the pose (action weight) under which a fading run is not seen. */
 const FAINT = 0.05;
 
-type TrackConstructor = new (
-  name: string,
-  times: ArrayLike<number>,
-  values: ArrayLike<number>,
-  interpolation?: InterpolationModes,
-) => KeyframeTrack;
-
-/**
- * A track under a new name that shares the source's keyframe arrays (or
- * takes `values` of its own), so binding one clip for many avatars costs no
- * copies of the keyframes.
- */
-function retarget(track: KeyframeTrack, name: string, values: ArrayLike<number> = track.values): KeyframeTrack {
-  const Track = track.constructor as TrackConstructor;
-  return new Track(name, track.times, values, track.getInterpolation());
-}
-
 /** The name a track uses for this node: its own, or its uuid when the name holds characters track paths reserve. */
 function trackNodeName(node: Object3D): string {
   return /[[\].:/]/.test(node.name) ? node.uuid : node.name;
@@ -161,8 +144,8 @@ export class AvatarAnimator {
   private readonly ramps = new Map<AnimationAction, Ramp>();
   private active: AnimationAction | null = null;
 
-  constructor(target: Avatar | Object3D, options: AvatarAnimatorOptions = {}) {
-    this.root = target instanceof Avatar ? target.scene : target;
+  constructor(target: AvatarTarget, options: AvatarAnimatorOptions = {}) {
+    this.root = avatarScene(target);
     this.mixer = new AnimationMixer(this.root);
     this.options = {
       inPlace: options.inPlace ?? false,
@@ -235,13 +218,13 @@ export class AvatarAnimator {
       // `.morphTargetInfluences[…]` and the like have no node name: they target the root as they are.
       const nodeName: string = parsed.nodeName ?? '';
       if (nodeName === '') {
-        tracks.push(retarget(track, track.name));
+        tracks.push(copyTrack(track, track.name));
         continue;
       }
       const bone = this.nodes.get(boneKey(nodeName));
       if (!bone) {
         // Not a bone: keep it only when something of that name exists (a face-shape track on a mesh).
-        if (this.root.getObjectByName(nodeName)) tracks.push(retarget(track, track.name));
+        if (this.root.getObjectByName(nodeName)) tracks.push(copyTrack(track, track.name));
         continue;
       }
       const isRoot = this.motionNodes.has(bone);
@@ -250,11 +233,11 @@ export class AvatarAnimator {
       const name = `${trackNodeName(bone)}.${parsed.propertyName}${index}`;
       if (inPlace && isRoot && parsed.propertyName === 'position') {
         // The only rewrite: this track gets its own copy of the values.
-        const copy = retarget(track, name, track.values.slice());
+        const copy = copyTrack(track, name, track.values.slice());
         this.holdHorizontal(copy, bone);
         tracks.push(copy);
       } else {
-        tracks.push(retarget(track, name));
+        tracks.push(copyTrack(track, name));
       }
     }
     const out = new AnimationClip(clip.name, clip.duration, tracks, clip.blendMode);
@@ -330,15 +313,18 @@ export class AvatarAnimator {
    * Advances the animation; call once per frame with seconds since the last.
    * Runs the crossfades too, stops an action once it has faded out, and
    * moves the meshes' bounding spheres to where the pelvis is now (see the
-   * `bounds` option).
+   * `bounds` option). Fade durations use the magnitude of `mixer.timeScale`:
+   * zero pauses a fade, at half speed a fade takes twice as long, and reverse
+   * playback still fades toward the target weight.
    */
   update(delta: number): void {
     for (const action of this.superseded) {
       const next = action.time + delta * action.getEffectiveTimeScale() * this.mixer.timeScale;
       if (next >= action.getClip().duration || next < 0) action.paused = true;
     }
+    const fadeDelta = delta * Math.abs(this.mixer.timeScale);
     for (const [action, ramp] of this.ramps) {
-      ramp.elapsed += delta;
+      ramp.elapsed += fadeDelta;
       const t = ramp.duration > 0 ? Math.min(1, ramp.elapsed / ramp.duration) : 1;
       action.setEffectiveWeight(ramp.from + (ramp.to - ramp.from) * t);
       if (t < 1) continue;
@@ -451,17 +437,24 @@ export class AvatarAnimator {
     const values = track.values;
     if (values.length < 3) return;
     const up = this.restUp.get(bone) ?? new Vector3(0, 1, 0);
-    const x0 = values[0] ?? 0;
-    const y0 = values[1] ?? 0;
-    const z0 = values[2] ?? 0;
+    const cubic = isGltfCubicSpline(track);
+    const firstValue = cubic ? 3 : 0;
+    const x0 = values[firstValue] ?? 0;
+    const y0 = values[firstValue + 1] ?? 0;
+    const z0 = values[firstValue + 2] ?? 0;
     for (let i = 0; i + 2 < values.length; i += 3) {
-      const dx = (values[i] ?? 0) - x0;
-      const dy = (values[i + 1] ?? 0) - y0;
-      const dz = (values[i + 2] ?? 0) - z0;
+      // Cubic tangents are deltas, not positions: project them without an offset.
+      const tangent = cubic && i % 9 !== 3;
+      const x = tangent ? 0 : x0;
+      const y = tangent ? 0 : y0;
+      const z = tangent ? 0 : z0;
+      const dx = (values[i] ?? 0) - x;
+      const dy = (values[i + 1] ?? 0) - y;
+      const dz = (values[i + 2] ?? 0) - z;
       const rise = dx * up.x + dy * up.y + dz * up.z;
-      values[i] = x0 + rise * up.x;
-      values[i + 1] = y0 + rise * up.y;
-      values[i + 2] = z0 + rise * up.z;
+      values[i] = x + rise * up.x;
+      values[i + 1] = y + rise * up.y;
+      values[i + 2] = z + rise * up.z;
     }
   }
 }

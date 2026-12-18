@@ -83,7 +83,61 @@ function readCanvas(page) {
 }
 
 try {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  // The unenhanced document also has to work when script loading is blocked
+  // while the browser's JavaScript setting is still on.
+  for (const mode of ['JavaScript disabled', 'scripts blocked by CSP', 'external scripts blocked']) {
+    const fallback = await browser.newContext({ javaScriptEnabled: mode !== 'JavaScript disabled' });
+    try {
+      await fallback.route('**/*', async (route) => {
+        if (mode === 'scripts blocked by CSP' && route.request().isNavigationRequest()) {
+          const response = await route.fetch();
+          return route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "script-src 'none'" } });
+        }
+        return route.request().resourceType() === 'script' ? route.abort() : route.continue();
+      });
+      const page = await fallback.newPage();
+      await page.goto(base, { waitUntil: 'load' });
+      const notice = page.locator('#gallery-fallback');
+      check(`${mode}: gallery explains that it needs JavaScript`, await notice.isVisible() && /need JavaScript/i.test(await notice.innerText()));
+      check(`${mode}: filters are hidden`, !(await page.locator('#filters').isVisible()));
+      const destinations = await notice.getByRole('link').evaluateAll((links) => links.map((link) => link.href));
+      check(`${mode}: links lead to the repository, avatar list and release downloads`,
+        ['https://github.com/ch-bas/rocketbox-threejs', 'https://github.com/ch-bas/rocketbox-threejs#the-avatars',
+          'https://github.com/ch-bas/rocketbox-threejs/releases'].every((url) => destinations.includes(url)));
+      check(`${mode}: the header links to working example source`,
+        await page.getByRole('link', { name: 'Examples', exact: true }).getAttribute('href') ===
+          'https://github.com/ch-bas/rocketbox-threejs/tree/main/examples');
+    } finally {
+      await fallback.close();
+    }
+  }
+  // Keep the report request in flight until we inspect the actual rendered page.
+  const delayed = await browser.newContext();
+  try {
+    await delayed.route((url) => url.origin !== origin, (route) => route.fulfill({ body: '' }));
+    let resumeReport;
+    const pendingReport = new Promise((resolve) => { resumeReport = resolve; });
+    await delayed.route('**/report.json', async (route) => {
+      await pendingReport;
+      await route.continue();
+    });
+    try {
+      const page = await delayed.newPage();
+      const reportStarted = page.waitForRequest('**/report.json');
+      await page.goto(base, { waitUntil: 'domcontentloaded' });
+      await reportStarted;
+      check('with report.json pending, only the interactive gallery chrome is visible',
+        !(await page.locator('#gallery-fallback').isVisible()) &&
+        await page.locator('#gallery-hello').isVisible() && await page.locator('#filters').isVisible());
+      check('with report.json pending, Examples already points to the in-page view',
+        await page.locator('#examples-link').getAttribute('href') === './#examples');
+    } finally {
+      resumeReport();
+    }
+  } finally {
+    await delayed.close();
+  }
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   // Nothing leaves the machine: the analytics script and anything else from
   // another origin gets an empty answer.
   await context.route(
@@ -103,12 +157,40 @@ try {
   // ---------- the gallery ----------
   await page.goto(base, { waitUntil: 'load' });
   await page.waitForFunction(() => document.body.dataset.app === 'ready', null, { timeout: TIMEOUT });
+  check('the interactive gallery shows filters instead of the JavaScript notice',
+    await page.locator('#filters').isVisible() && !(await page.locator('#gallery-fallback').isVisible()));
+  check('the enhanced Examples link opens the in-page view',
+    await page.getByRole('link', { name: 'Examples', exact: true }).getAttribute('href') === './#examples');
   const cards = await page.evaluate(() => [...document.querySelectorAll('#grid a.avatar-card')].map((a) => a.dataset.id));
   const expected = site ? site.report.avatars.map((a) => a.name) : null;
   if (expected) check(`the gallery lists the fixture's avatars (${expected.join(', ')})`, expected.every((id) => cards.includes(id)) && cards.length === expected.length, `it lists ${cards.join(', ') || 'none'}`);
   else check(`the gallery lists avatars (${cards.length})`, cards.length > 0);
   if (cards.length === 0) throw new Error('no avatar card to open');
   const id = cards[0];
+  const direct = await browser.newContext();
+  try {
+    await direct.route((url) => url.origin !== origin, (route) => route.fulfill({ body: '' }));
+    let resumeModel;
+    const pendingModel = new Promise((resolve) => { resumeModel = resolve; });
+    await direct.route('**/*.glb', async (route) => {
+      await pendingModel;
+      await route.continue();
+    });
+    try {
+      const page = await direct.newPage();
+      const modelStarted = page.waitForRequest('**/*.glb');
+      await page.goto(new URL(`?avatar=${encodeURIComponent(id)}`, base).href, { waitUntil: 'domcontentloaded' });
+      await modelStarted;
+      await page.locator('#home-link').click();
+      await page.waitForFunction(() => document.body.dataset.view === 'gallery');
+      check('returning to the gallery while a direct-linked model loads keeps the interactive chrome',
+        !(await page.locator('#gallery-fallback').isVisible()) && await page.locator('#filters').isVisible());
+    } finally {
+      resumeModel();
+    }
+  } finally {
+    await direct.close();
+  }
   const card = page.locator(`#grid a.avatar-card[data-id="${id}"]`);
   const thumb = card.locator('img');
   await thumb.evaluate((img) => (img.complete ? null : new Promise((done) => {
@@ -158,6 +240,63 @@ try {
 
   await card.click();
   const opened = await shown(id);
+
+  // Use the actual sequential focus order, not a programmatic jump to Copy
+  // or a CSS ordering check. The fixture has both Viseme and ARKit sliders.
+  if (opened) {
+    await page.locator('#lods input:checked').focus();
+    let copyReached = false;
+    let crossedSlider = false;
+    let presses = 0;
+    while (presses < 30 && !copyReached) {
+      await page.keyboard.press('Tab');
+      presses += 1;
+      const focused = await page.evaluate(() => ({
+        copy: document.activeElement?.id === 'copy',
+        slider: document.activeElement?.matches('#morphs input[type="range"]'),
+      }));
+      copyReached = focused.copy;
+      crossedSlider ||= focused.slider;
+    }
+    check('Copy is within 30 Tabs of the level picker, before the face sliders',
+      copyReached && !crossedSlider,
+      `after ${presses} Tabs: Copy reached = ${copyReached}; passed a slider = ${crossedSlider}`);
+
+    const sliders = page.locator('#morphs input[type="range"]');
+    const total = await sliders.count();
+    if (site) check('the fixture supplies face sliders', total > 0);
+    if (total > 0) {
+      await page.locator('#face-card > summary').focus();
+      const reached = new Set();
+      const changed = new Set();
+      const groups = await page.locator('#morphs details').count();
+      for (let steps = 0; reached.size < total && steps < total + groups + 2; steps += 1) {
+        await page.keyboard.press('Tab');
+        const focused = await page.evaluate(() => {
+          const el = document.activeElement;
+          return {
+            slider: el?.matches('#morphs input[type="range"]') ? el.id : null,
+            closed: el?.matches('#morphs details:not([open]) > summary'),
+          };
+        });
+        if (focused.closed) await page.keyboard.press('Enter');
+        if (!focused.slider) continue;
+        reached.add(focused.slider);
+        const slider = page.locator('#morphs input:focus');
+        const before = Number(await slider.inputValue());
+        await page.keyboard.press('ArrowRight');
+        const after = Number(await slider.inputValue());
+        const output = await slider.evaluate((el) => el.nextElementSibling.textContent);
+        if (after > before) {
+          await page.keyboard.press('ArrowLeft');
+          if (Number(await slider.inputValue()) === before && output === after.toFixed(2)) changed.add(focused.slider);
+        }
+      }
+      check('all face sliders remain reachable and adjustable by keyboard',
+        reached.size === total && changed.size === total,
+        `reached ${reached.size}/${total}, adjusted ${changed.size}/${total}`);
+    }
+  }
 
   // The OS palette removes author colors unless selected controls deliberately
   // use the paired system colors. Check the actual built viewer and its toggles.

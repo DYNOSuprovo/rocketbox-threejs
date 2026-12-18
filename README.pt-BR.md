@@ -241,7 +241,7 @@ if (walk) {
 }
 ```
 
-`direction` é um `Vector3` unitário no plano do chão; os avatares ficam voltados para +Z. `clipSkeletonFor` retorna `'female'`, `'male'` ou `null`. Quatro mulheres foram construídas sobre o esqueleto masculino, e a função encontra o conjunto certo para elas. Os arquivos de clipes precisam do decoder meshopt: `loadClipSet` cria um `GLTFLoader` com ele ou aceita o seu como `{ loader }`.
+`direction` é um `Vector3` unitário no plano do chão; os avatares ficam voltados para +Z. `clipSkeletonFor` retorna `'female'`, `'male'` ou `null`. Quatro mulheres foram construídas sobre o esqueleto masculino, e a função encontra o conjunto certo para elas. Os arquivos de clipes precisam do decoder meshopt: `loadClipSet` cria um `GLTFLoader` com ele ou aceita o seu como `{ loader }`. Chamadas com a mesma URL e o mesmo loader compartilham um conjunto; trate os clipes dele como somente leitura. Use [`clearClipSetCache`](docs/api.md#clearclipsetcacheurl-options) para liberar uma entrada em cache.
 
 `AvatarAnimator` também reproduz qualquer outro `AnimationClip` cujas trilhas usem os nomes de ossos do Biped (`Bip01 Pelvis` ou `Bip01_Pelvis`, …). `Timer` substitui o `Clock`, que o three.js r183 marca como obsoleto (ele emite um aviso). O `Timer` faz parte do `three` desde o r179: do r160 ao r178, importe-o de `three/addons/misc/Timer.js`, e antes do r174 remova também `timer.connect(document)`, que essa versão faz sozinha.
 
