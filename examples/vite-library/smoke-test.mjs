@@ -2,8 +2,9 @@
 // Browser smoke test of this example's build under each renderer it offers:
 //
 //   webgl         WebGLRenderer (no ?renderer=)
-//   webgpu        WebGPURenderer (?renderer=webgpu): WebGPU when the browser
-//                 has an adapter, else three falls back to WebGL 2 by itself
+//   webgpu        WebGPURenderer (?renderer=webgpu): WebGPU when three gets
+//                 an adapter, else it falls back to WebGL 2 by itself; the
+//                 summary says which backend three chose
 //   webgpu-webgl  WebGPURenderer forced onto its WebGL 2 backend
 //                 (?renderer=webgpu-webgl): node materials, always testable
 //
@@ -16,8 +17,10 @@
 //   cd examples/vite-library && npm run build:source && node smoke-test.mjs
 //
 // Options:
-//   --require-webgpu   fail when the webgpu run gets no WebGPU adapter
-//                      (for a machine with a GPU; CI runners have none)
+//   --require-webgpu   fail when three chose its WebGL 2 fallback in the
+//                      webgpu run (for a machine with a GPU)
+//   --no-webgpu        hide navigator.gpu, as a browser without WebGPU:
+//                      the webgpu run must fall back to WebGL 2
 //   --avatars <dir>    serve the avatars from <dir> (out/'s layout) instead
 //   --shots <dir>      save a screenshot of each run there
 //   --port <n>         serve on this port (default: any free one)
@@ -26,16 +29,18 @@
 // macOS and SwiftShader elsewhere, as the demo's smoke test does; DEMO_GL
 // picks another ANGLE backend (demo/test-site.mjs). Exits 1 when a check fails.
 
-/* global document, window, navigator */
+/* global document, window */
 
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
-import { browserArgs, canvasVerdict, FIXTURE, serveStatic } from '../../demo/test-site.mjs';
+import { browserArgs, canvasVerdict, FIXTURE, resolveFile, serveStatic } from '../../demo/test-site.mjs';
 
 const HERE = import.meta.dirname;
 const DIST = join(HERE, 'dist');
+// The page links ../../favicon.svg: the site's icon, the demo's.
+const FAVICON = join(HERE, '..', '..', 'demo', 'favicon.svg');
 const TIMEOUT = 60_000;
 
 const argv = process.argv.slice(2);
@@ -44,6 +49,7 @@ const option = (name) => {
   return i < 0 ? null : (argv[i + 1] ?? null);
 };
 const requireWebGPU = argv.includes('--require-webgpu');
+const noWebGPU = argv.includes('--no-webgpu');
 const avatarDir = resolve(option('--avatars') ?? FIXTURE);
 const shots = option('--shots');
 if (shots) mkdirSync(shots, { recursive: true });
@@ -61,21 +67,15 @@ const fail = (what) => {
 const check = (what, passed, detail) =>
   passed ? console.log(`ok   ${what}`) : fail(detail === undefined ? what : `${what}: ${detail}`);
 
-// dist/ at the root, the avatar files under ./avatars/, where the page looks by default.
-const site = await serveStatic({
-  roots: [DIST],
-  port: Number(option('--port') ?? 0),
-  virtual: (path) => (path.startsWith('avatars/') ? { file: join(avatarDir, path.slice('avatars/'.length)) } : null),
-});
-const origin = new URL(site.url).origin;
-
-// The WebGL flags of the demo's checks, plus WebGPU, which Chromium keeps
-// behind a flag on Linux and in headless mode.
-const browser = await chromium.launch({
-  headless: true,
-  args: [...browserArgs(), '--enable-unsafe-webgpu'],
-  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
-});
+// dist/ at the root, the avatar files under ./avatars/, where the page looks
+// by default. A file that is not there (or outside the folder) is left to
+// dist/, which answers 404, and the page's response handler reports it.
+const virtual = (path) => {
+  if (path === 'favicon.svg') return { file: FAVICON };
+  if (!path.startsWith('avatars/')) return null;
+  const file = resolveFile([avatarDir], '/', `/${path.slice('avatars/'.length)}`);
+  return file ? { file } : null;
+};
 
 /** The page's pixels as RGBA, from a screenshot: the same way for a WebGL and a WebGPU canvas. */
 async function pixels(page) {
@@ -97,8 +97,14 @@ function changed(a, b) {
 
 const summary = [];
 
-async function run(mode) {
+async function run(browser, site, mode) {
+  const origin = new URL(site.url).origin;
   const context = await browser.newContext({ viewport: { width: 960, height: 600 } });
+  if (noWebGPU) {
+    await context.addInitScript(() => {
+      Object.defineProperty(window.Navigator.prototype, 'gpu', { get: () => undefined });
+    });
+  }
   // Nothing leaves the machine.
   await context.route(
     (url) => url.origin !== origin,
@@ -116,7 +122,7 @@ async function run(mode) {
   });
   try {
     await page.goto(mode === 'webgl' ? site.url : `${site.url}?renderer=${mode}`, { waitUntil: 'load' });
-    const adapter = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
+    const gpuApi = await page.evaluate(() => 'gpu' in window.navigator && Boolean(window.navigator.gpu));
     const ready = await page
       .waitForFunction(() => document.body.dataset.ready === 'true' && window.__exampleInfo?.mid >= 0, null, {
         timeout: TIMEOUT,
@@ -126,10 +132,14 @@ async function run(mode) {
     check(label('the crowd loaded'), ready, await page.locator('#status').innerText());
     if (!ready) return;
 
+    // The backend three chose, not a guess from navigator.gpu: three asks for
+    // its adapter with its own options, and falls back to WebGL 2 without one.
     const info = await page.evaluate(() => window.__exampleInfo);
-    const expected = mode === 'webgpu' ? (adapter ? 'webgpu' : 'webgpu-webgl') : mode;
-    check(label(`it draws with ${expected}`), info.renderer === expected, `it draws with ${info.renderer}`);
-    if (mode === 'webgpu' && requireWebGPU) check(label('the browser has a WebGPU adapter'), adapter);
+    const allowed = mode === 'webgpu' && !noWebGPU ? ['webgpu', 'webgpu-webgl'] : mode === 'webgpu' ? ['webgpu-webgl'] : [mode];
+    check(label(`it draws with ${allowed.join(' or ')}`), allowed.includes(info.renderer), `it draws with ${info.renderer}`);
+    if (mode === 'webgpu' && requireWebGPU) {
+      check(label('three chose its WebGPU backend'), info.renderer === 'webgpu', `it chose ${info.renderer}`);
+    }
     check(label('20 people show'), info.mid + info.low === 20, JSON.stringify(info));
 
     // The status line changes as the crowd animates: out of the shots.
@@ -160,24 +170,34 @@ async function run(mode) {
       JSON.stringify(after),
     );
     summary.push(
-      `| ${mode} | ${info.renderer} | ${adapter ? 'yes' : 'no'} | ${verdict.colours} | ${(moved * 100).toFixed(2)}% | ${info.geometries} to ${after.geometries} |`,
+      `| ${mode} | ${info.renderer} | ${gpuApi ? 'yes' : 'no'} | ${verdict.colours} | ${(moved * 100).toFixed(2)}% | ${info.geometries} to ${after.geometries} |`,
     );
   } finally {
     await context.close();
   }
 }
 
+let site = null;
+let browser = null;
 try {
-  for (const mode of ['webgl', 'webgpu', 'webgpu-webgl']) await run(mode);
+  site = await serveStatic({ roots: [DIST], port: Number(option('--port') ?? 0), virtual });
+  // The WebGL flags of the demo's checks, plus WebGPU, which Chromium keeps
+  // behind a flag on Linux and in headless mode.
+  browser = await chromium.launch({
+    headless: true,
+    args: [...browserArgs(), '--enable-unsafe-webgpu'],
+    ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  });
+  for (const mode of ['webgl', 'webgpu', 'webgpu-webgl']) await run(browser, site, mode);
 } catch (error) {
   fail(`the test stopped: ${error.stack ?? error}`);
 } finally {
-  await browser.close();
-  await site.close();
+  await browser?.close();
+  await site?.close();
 }
 
 const table = [
-  '| Run | Renderer used | WebGPU adapter | Colours | Pixels moved | Geometries |',
+  '| Run | Renderer used | navigator.gpu | Colours | Pixels moved | Geometries |',
   '| --- | --- | --- | --- | --- | --- |',
   ...summary,
 ].join('\n');

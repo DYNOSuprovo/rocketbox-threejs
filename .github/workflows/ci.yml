@@ -79,7 +79,11 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: examples/${{ matrix.example }}/package-lock.json
+          # The root lockfile too: the vite-library job installs the
+          # repository's tools for its renderer smoke test.
+          cache-dependency-path: |
+            examples/${{ matrix.example }}/package-lock.json
+            package-lock.json
 
       - name: Install
         run: npm ci --no-audit --no-fund
@@ -123,4 +127,5 @@ jobs:
 
       - name: Renderer smoke test (WebGLRenderer, WebGPURenderer)
         if: matrix.example == 'vite-library'
+        timeout-minutes: 10
         run: node smoke-test.mjs

@@ -152,7 +152,7 @@ test('vite-library: ?renderer=webgpu switches to WebGPURenderer, the WebGL path 
   assert.doesNotMatch(main, /^import .* from 'three\/webgpu';$/m);
   assert.match(main, /new GPU\.WebGPURenderer\(\{ antialias: true, forceWebGL: RENDERER === 'webgpu-webgl' \}\)/);
   assert.match(main, /: new THREE\.WebGLRenderer\(\{ antialias: true \}\);/);
-  assert.match(main, /if \(GPU\) await renderer\.init\(\);/);
+  assert.match(main, /await renderer\.init\(\)\.catch\(/);
   // each renderer's own PMREMGenerator
   assert.match(main, /GPU \? new GPU\.PMREMGenerator\(renderer\) : new THREE\.PMREMGenerator\(renderer\)/);
   // the smoke test reads which renderer drew
@@ -163,11 +163,15 @@ test('CI runs the renderer smoke test on the vite-library build', () => {
   const ci = read('..', '.github', 'workflows', 'ci.yml');
   const smoke = read('vite-library', 'smoke-test.mjs');
   for (const mode of ['webgl', 'webgpu', 'webgpu-webgl']) assert.ok(smoke.includes(`'${mode}'`), `the smoke test skips ${mode}`);
-  const step = ci.match(/- name: Renderer smoke test \(WebGLRenderer, WebGPURenderer\)\n\s+if: matrix\.example == 'vite-library'\n\s+run: node smoke-test\.mjs\n/);
+  const step = ci.match(
+    /- name: Renderer smoke test \(WebGLRenderer, WebGPURenderer\)\n\s+if: matrix\.example == 'vite-library'\n\s+timeout-minutes: \d+\n\s+run: node smoke-test\.mjs\n/,
+  );
   assert.ok(step, 'no smoke test step for vite-library');
   // after the source build, which the smoke test serves
   assert.ok(ci.indexOf(step[0]) > ci.indexOf('run: npm run build:source\n'));
   assert.match(ci, /npx playwright install chromium --only-shell/);
+  // the root install it needs is cached with the example's
+  assert.match(ci, /cache-dependency-path: \|\n\s+examples\/\$\{\{ matrix\.example \}\}\/package-lock\.json\n\s+package-lock\.json\n/);
 });
 
 test('Dependabot watches the three examples and leaves the rocketbox-threejs pin alone', () => {
