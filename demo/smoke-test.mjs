@@ -17,6 +17,7 @@
 
 /* global document, window, requestAnimationFrame */
 
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { browserArgs, canvasVerdict, serveFixtureSite, upperRows } from './test-site.mjs';
 
@@ -240,6 +241,63 @@ try {
 
   await card.click();
   const opened = await shown(id);
+
+  if (opened) {
+    const dimensions = () => page.locator('#scene').evaluate((canvas) => [canvas.width, canvas.height].join('x'));
+    const before = await dimensions();
+    const downloads = [];
+    const recordDownload = (file) => downloads.push(file);
+    page.on('download', recordDownload);
+    await page.locator('#picture').click();
+    check('As shown reports the drawing buffer size',
+      (await page.locator('#picture-size option').first().textContent()).includes(before.replace('x', ' × ')));
+    // Hold the first real PNG until the next dialog has finished its download.
+    await page.evaluate(() => {
+      const canvas = document.getElementById('scene');
+      const encode = canvas.toBlob.bind(canvas);
+      canvas.toBlob = (done, type) => {
+        delete canvas.toBlob;
+        const encoded = new Promise((resolve) => encode(resolve, type));
+        window.finishOldPicture = async () => done(await encoded);
+      };
+      document.getElementById('picture-size').value = '2048';
+      document.getElementById('save-png').click();
+      document.getElementById('picture-options').close();
+      document.getElementById('picture').click();
+    });
+    if (await page.locator('#save-png').isDisabled()) throw new Error('The old export blocked the reopened dialog');
+    await page.locator('#picture-size').selectOption('1024');
+    await page.locator('#transparent').check();
+    const pending = page.waitForEvent('download');
+    await page.locator('#save-png').click();
+    const download = await pending;
+    const png = await readFile(await download.path());
+    await page.evaluate(async () => {
+      await window.finishOldPicture();
+      delete window.finishOldPicture;
+    });
+    // Playwright receives download events asynchronously, after the encoder callback returns.
+    await page.waitForTimeout(500);
+    check('only the new export downloads', downloads.length === 1 && Math.max(png.readUInt32BE(16), png.readUInt32BE(20)) === 1024);
+    page.off('download', recordDownload);
+    check('PNG carries the avatar credit and software name',
+      png.includes('tEXtCopyright\0Microsoft Rocketbox, MIT License') && png.includes('tEXtSoftware\0rocketbox-threejs'));
+    const image = await page.locator('#open-png').evaluate(async (link) => {
+      const img = document.createElement('img');
+      img.src = link.href;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, 64, 64);
+      const alpha = ctx.getImageData(0, 0, 64, 64).data.filter((_, i) => i % 4 === 3);
+      return Math.max(img.width, img.height) === 1024 && alpha.includes(0) && alpha.some((a) => a > 0);
+    });
+    check('the 1024 px PNG contains an avatar and transparent pixels', image);
+    await page.keyboard.press('Escape');
+    check('Escape closes only the picture dialog', await page.locator('#picture').isVisible() && !await page.locator('#picture-options').isVisible());
+    check('saving restores the viewer size', await dimensions() === before);
+  }
 
   // Use the actual sequential focus order, not a programmatic jump to Copy
   // or a CSS ordering check. The fixture has both Viseme and ARKit sliders.

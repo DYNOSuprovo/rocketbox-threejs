@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The demo viewer can save the current pose as a PNG at three sizes, with the scene backdrop or a transparent background. Thanks to [@linyshdhhcb](https://github.com/linyshdhhcb) ([#220](https://github.com/ch-bas/rocketbox-threejs/pull/220), [#217](https://github.com/ch-bas/rocketbox-threejs/issues/217)).
 - The demo's level picker says what each level is (texture size, triangles, face shapes from `report.json`), with a sentence under the picker; `full` is spelled out as `mid` plus extra face shapes, not the highest detail. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#186](https://github.com/ch-bas/rocketbox-threejs/pull/186), [#180](https://github.com/ch-bas/rocketbox-threejs/issues/180)).
 - `AvatarAnimator.bindReport(clip)` lists the tracks a clip kept and dropped on an avatar, and `play` warns once per clip when a clip matches no bone at all (a clip made for another rig), instead of standing still in silence. Clips that only lack the face bones stay silent; the `warnUnmatched` option turns the warning off ([#58](https://github.com/ch-bas/rocketbox-threejs/issues/58)).
 - `AvatarAnimator.release(clip)` and `releaseIdle()` let an animator drop the clips it no longer plays, with their mixer actions ([#176](https://github.com/ch-bas/rocketbox-threejs/issues/176)).

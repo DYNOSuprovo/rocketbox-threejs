@@ -175,10 +175,29 @@
           <div class="stage-bar">
             <a class="btn btn-glass" href="./" id="back"><span aria-hidden="true">←</span> All avatars</a>
             <div class="stage-nav">
+              <button class="btn btn-glass" type="button" id="picture" aria-haspopup="dialog" disabled>Save picture</button>
               <a class="btn btn-glass btn-icon" id="prev" href="./" aria-label="Previous avatar"><span aria-hidden="true">‹</span></a>
               <a class="btn btn-glass btn-icon" id="next" href="./" aria-label="Next avatar"><span aria-hidden="true">›</span></a>
             </div>
           </div>
+          <dialog id="picture-options" aria-labelledby="picture-title">
+            <form method="dialog">
+              <strong id="picture-title">Save picture</strong>
+              <label class="inline-select">Size
+                <select id="picture-size">
+                  <option value="0">As shown</option>
+                  <option value="1024">1024 px long side</option>
+                  <option value="2048">2048 px long side</option>
+                </select>
+              </label>
+              <label><input type="checkbox" id="transparent"> Transparent background</label>
+              <div class="row-controls">
+                <button type="submit" class="btn btn-ghost">Close</button>
+                <button type="button" class="btn" id="save-png">Save PNG</button>
+              </div>
+              <div role="status"><span id="picture-status"></span> <a id="open-png" target="_blank" rel="noopener" hidden>Open image</a></div>
+            </form>
+          </dialog>
           <div class="loading" id="loading" hidden>
             <div class="progress" role="progressbar" aria-label="Loading avatar" aria-valuemin="0" aria-valuemax="100" id="progress">
               <span id="progress-bar"></span>

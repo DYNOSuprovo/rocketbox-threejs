@@ -5,6 +5,7 @@ import { AvatarAnimator, EXPRESSIONS, FaceExpression, clipSetUrl, clipSkeletonFo
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { picture } from './picture.js';
 import { TALK_SEQUENCE, animParams, faceWeights, fmtCount, groupMorphs, loadingFraction, lodNote, lodSummary, morphLabel, snippet } from './avatars.js';
 
 const $ = (id) => document.getElementById(id);
@@ -34,7 +35,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   let params = firstParams;
   let loadParams = firstParams; // the query of the load in progress or last shown
   const canvas = $('scene');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: firstParams.has('shot') });
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: firstParams.has('shot') });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
@@ -87,10 +88,15 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   controls.maxDistance = 8;
   controls.autoRotateSpeed = 1.2;
 
+  function showPictureSize() {
+    $('picture-size').options[0].textContent = `As shown (${canvas.width} × ${canvas.height} px)`;
+  }
+
   function resize() {
     const w = Math.max(1, canvas.clientWidth);
     const h = Math.max(1, canvas.clientHeight);
     renderer.setSize(w, h, false);
+    showPictureSize();
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -498,6 +504,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   }
 
   async function load(record, lod) {
+    $('picture').disabled = true;
     const token = ++loadToken;
     loadParams = params;
     document.body.dataset.ready = '';
@@ -583,6 +590,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     if (talking) setTalking(true);
     showStats(record, lod, avatar, performance.now() - t0);
     renderer.compile(scene, camera);
+    $('picture').disabled = false;
     setLoading(null);
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -591,12 +599,62 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     );
   }
 
+  const dialog = $('picture-options');
+  const link = $('open-png');
+  const status = $('picture-status');
+  const save = $('save-png');
+  let pictureSession = 0;
+  $('picture').onclick = () => {
+    // A previous encoder can still be running when the dialog reopens.
+    pictureSession++;
+    clearPicture();
+    save.removeAttribute('aria-disabled');
+    dialog.showModal();
+  };
+  function clearPicture() {
+    if (!link.hidden) URL.revokeObjectURL(link.href);
+    link.hidden = true;
+    link.removeAttribute('href');
+    status.textContent = '';
+  }
+  dialog.onclose = () => {
+    // The close event is queued and may arrive after a new showModal().
+    if (!dialog.open) clearPicture();
+  };
+  save.onclick = async () => {
+    if (save.getAttribute('aria-disabled') === 'true') return;
+    const session = pictureSession;
+    clearPicture();
+    save.setAttribute('aria-disabled', 'true');
+    status.textContent = 'Preparing PNG…';
+    const filename = `${current.record.id}-${current.animator ? anim.clip : 'pose'}.png`;
+    try {
+      const png = await picture(renderer, scene, camera, ground, Number($('picture-size').value), $('transparent').checked);
+      if (!dialog.open || session !== pictureSession) return;
+      link.href = URL.createObjectURL(png);
+      link.hidden = false;
+      status.textContent = 'PNG ready.';
+      // Keep a direct link for mobile browsers that block the download.
+      const download = document.createElement('a');
+      download.href = link.href;
+      download.download = filename;
+      download.click();
+    } catch {
+      if (dialog.open && session === pictureSession) status.textContent = 'Could not save the picture. Try a smaller size.';
+    } finally {
+      if (session === pictureSession) save.removeAttribute('aria-disabled');
+    }
+  };
+
   // ---------- loop ----------
 
   function tick() {
     // The display density can change without a resize event.
     const pixelRatio = Math.min(devicePixelRatio, 2);
-    if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
+    if (renderer.getPixelRatio() !== pixelRatio) {
+      renderer.setPixelRatio(pixelRatio);
+      showPictureSize();
+    }
     const now = seconds();
     current?.animator?.update(Math.min(0.1, now - lastTick));
     if (face?.fading) {
@@ -687,6 +745,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       await load(record, lod);
     },
     hide() {
+      dialog.close();
       renderer.setAnimationLoop(null);
       if (talking) setTalking(false);
     },
