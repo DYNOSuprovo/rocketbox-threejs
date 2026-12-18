@@ -44,9 +44,9 @@ export interface AvatarAnimatorOptions {
    */
   bounds?: boolean;
   /**
-   * Warn once per clip, with `console.warn`, when `play` is given a clip none
-   * of whose tracks names a node of this avatar, so it would play as nothing
-   * (a clip made for another rig). Default true. A clip that only lacks
+   * Warn once per clip, with `console.warn`, when `play` is given a clip
+   * that matches no bone of this avatar, so it would play as nothing (a clip
+   * made for another rig; see `BindReport.unmatched`). Default true. A clip that only lacks
    * some bones, such as the face bones on the 53- and 64-bone rigs, never
    * warns. `bindReport` tells the same without a warning.
    */
@@ -63,7 +63,11 @@ export interface BindReport {
   readonly missing: readonly string[];
   /** Position tracks dropped because their bone is not a root (see `rootPositionOnly`). */
   readonly positionsDropped: readonly string[];
-  /** True when tracks name nodes, but not one of them is on this avatar: the clip plays as nothing. */
+  /**
+   * True when tracks name nodes the avatar lacks and none matches a bone or a
+   * face shape on a mesh: the clip plays as nothing. A track on another
+   * node (`Armature.quaternion`) does not count as a match.
+   */
   readonly unmatched: boolean;
 }
 
@@ -119,9 +123,22 @@ interface Bound {
  * out every rewritten track (its new name, or why it was dropped, and the "up"
  * an in-place root track was held along). Two animators whose avatars name
  * their bones alike get one bound clip, so its track objects exist once per
- * rig kind and not once per avatar. Gone with the source clip.
+ * rig kind and not once per avatar. Gone with the source clip, which may live
+ * long (a shared ClipSet), so the entries per clip are capped and a binding
+ * that names a bone by its uuid is never shared.
  */
 const sharedBindings = new WeakMap<AnimationClip, Map<string, BindReport>>();
+
+/** At most this many rig kinds share bound clips of one source clip; more bind for themselves. */
+const MAX_SHARED = 32;
+
+/** For the tests: how many bound clips of a source clip are shared. @internal */
+export function sharedBindingCount(clip: AnimationClip): number {
+  return sharedBindings.get(clip)?.size ?? 0;
+}
+
+/** "Up" rounded, so float noise in the rest pose does not split shared bound clips. */
+const UP_STEP = 1e9;
 
 /** Source clips `play` has warned about, so a crowd warns once per clip. */
 const warnedClips = new WeakSet<AnimationClip>();
@@ -211,17 +228,19 @@ export class AvatarAnimator {
     // "Up" for in-place travel: the avatar's up axis in each motion node's
     // parent space, from the pose the avatar is in now (its rest pose when
     // the animator is made on a freshly loaded avatar). Never read again
-    // later, so a clip that turns the armature does not change it.
+    // later, so a clip that turns the armature does not change it. Built
+    // from the local rotations below the root, so where the avatar stands
+    // and how it is turned do not change it, and rounded, so clones share
+    // their in-place bound clips.
     this.root.updateWorldMatrix(true, true);
-    const rootQ = this.root.getWorldQuaternion(new Quaternion());
     for (const node of this.motionNodes) {
-      const up = new Vector3(0, 1, 0);
-      if (node.parent) {
-        const parentQ = node.parent.getWorldQuaternion(new Quaternion());
-        // parent orientation relative to the avatar root, inverted: avatar up -> parent space
-        const relative = rootQ.clone().invert().multiply(parentQ);
-        up.applyQuaternion(relative.invert()).normalize();
-      }
+      // the parent's orientation relative to the avatar root
+      const relative = new Quaternion();
+      if (node === this.root) relative.copy(node.quaternion).invert();
+      else for (let at = node.parent; at && at !== this.root; at = at.parent) relative.premultiply(at.quaternion);
+      // inverted: avatar up -> parent space
+      const up = new Vector3(0, 1, 0).applyQuaternion(relative.invert()).normalize();
+      up.set(...(up.toArray().map((v) => Math.round(v * UP_STEP) / UP_STEP + 0) as [number, number, number]));
       this.restUp.set(node, up);
     }
 
@@ -251,7 +270,7 @@ export class AvatarAnimator {
 
   /**
    * What `bind` makes of a clip, with the source track names it kept and
-   * dropped, and `unmatched` when no track names a node of this avatar (the
+   * dropped, and `unmatched` when it matches no bone of this avatar (the
    * clip plays as nothing). Binds the clip as `bind` does; never warns.
    */
   bindReport(clip: AnimationClip, inPlace = this.options.inPlace): BindReport {
@@ -266,7 +285,7 @@ export class AvatarAnimator {
    * Lets go of a clip this animator has played or bound: its bound clips,
    * its restart copies and the mixer's actions and bindings for them, so
    * `mixer.stats.actions.total` goes down. Give the clip passed to `play` or
-   * `bind`, or the bound clip. A clip that holds part of the pose now
+   * `bind`, the bound clip, or the clip of an action `play` returned. A clip that holds part of the pose now
    * (playing, fading, or holding its last frame) is not released: `stop` it
    * first. True when something was released. Playing the clip again later
    * binds it again (from the shared bound clip, so that costs little).
@@ -274,8 +293,11 @@ export class AvatarAnimator {
   release(clip: AnimationClip): boolean {
     let source: AnimationClip | undefined = this.bound.has(clip) ? clip : undefined;
     if (!source) {
+      // a bound clip, or a restart copy of one
+      let bound = clip;
+      for (const [key, list] of this.copies) if (list.includes(clip)) bound = key;
       for (const [key, entry] of this.bound) {
-        if (entry.normal?.clip === clip || entry.inPlace?.clip === clip) source = key;
+        if (entry.normal?.clip === bound || entry.inPlace?.clip === bound) source = key;
       }
     }
     const entry = source && this.bound.get(source);
@@ -423,8 +445,10 @@ export class AvatarAnimator {
     const missing: string[] = [];
     const positionsDropped: string[] = [];
     const key: string[] = [];
-    let named = 0;
-    let found = 0;
+    // bones, and face shapes on a mesh: what makes a clip play on this avatar
+    let matched = 0;
+    // a bone named by its uuid: the binding fits this avatar only, and is not shared
+    let own = false;
     for (const track of clip.tracks) {
       const parsed = PropertyBinding.parseTrackName(track.name);
       // `.morphTargetInfluences[…]` and the like have no node name: they target the root as they are.
@@ -435,12 +459,11 @@ export class AvatarAnimator {
         key.push(track.name);
         continue;
       }
-      named++;
       const bone = this.nodes.get(boneKey(nodeName));
       if (!bone) {
         // Not a bone: keep it only when something of that name exists (a face-shape track on a mesh).
         if (this.root.getObjectByName(nodeName)) {
-          found++;
+          if (parsed.propertyName === 'morphTargetInfluences') matched++;
           steps.push({ track, name: track.name, bone: null, hold: false });
           kept.push(track.name);
           key.push(track.name);
@@ -450,7 +473,8 @@ export class AvatarAnimator {
         }
         continue;
       }
-      found++;
+      matched++;
+      own ||= trackNodeName(bone) !== bone.name;
       const isRoot = this.motionNodes.has(bone);
       if (parsed.propertyName === 'position' && !isRoot && this.options.rootPositionOnly) {
         positionsDropped.push(track.name);
@@ -486,9 +510,9 @@ export class AvatarAnimator {
       kept: Object.freeze(kept),
       missing: Object.freeze(missing),
       positionsDropped: Object.freeze(positionsDropped),
-      unmatched: named > 0 && found === 0,
+      unmatched: matched === 0 && missing.length > 0,
     };
-    shared.set(id, report);
+    if (!own && shared.size < MAX_SHARED) shared.set(id, report);
     return report;
   }
 
@@ -620,20 +644,19 @@ export class AvatarAnimator {
 }
 
 /**
- * Says once per clip that it matched no node of the avatar, and why: the
+ * Says once per clip that it matched no bone of the avatar, and why: the
  * first few track names next to a bone name of this rig, so a clip from
  * another rig (`mixamorig:Hips`) is told apart at a glance.
  */
 function warnUnmatched(clip: AnimationClip, report: BindReport, nodes: ReadonlyMap<string, Object3D>): void {
   if (warnedClips.has(clip)) return;
   warnedClips.add(clip);
-  const shown = report.missing.slice(0, WARN_NAMES).map((name) => `"${name}"`);
-  const more = report.missing.length > WARN_NAMES ? ` and ${report.missing.length - WARN_NAMES} more` : '';
-  const sample = nodes.get(boneKey('Bip01 Pelvis'))?.name ?? nodes.values().next().value?.name;
-  const rig = sample ? `this avatar's bones are named like "${sample}"` : 'this avatar has no bones';
+  const { missing } = report;
+  const more = missing.length > WARN_NAMES ? ` (+${missing.length - WARN_NAMES})` : '';
+  const bone = nodes.get(boneKey('Bip01 Pelvis'))?.name ?? nodes.values().next().value?.name ?? '';
   console.warn(
-    `rocketbox-threejs: clip "${clip.name}" matches no node of this avatar, so it plays as nothing. ` +
-      `Its tracks name ${shown.join(', ')}${more}; ${rig}. ` +
-      'animator.bindReport(clip) lists what was kept and dropped; the warnUnmatched option turns this warning off.',
+    `rocketbox-threejs: clip "${clip.name}" matches no bone and plays as nothing. It names ` +
+      `${missing.slice(0, WARN_NAMES).join(', ')}${more}; the avatar has bones like "${bone}". ` +
+      'See bindReport(clip); warnUnmatched: false silences this.',
   );
 }
