@@ -1,7 +1,7 @@
 import { AnimationClip, Matrix4, type Object3D, PropertyBinding, Quaternion, type SkinnedMesh, Vector3 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { loadFailure } from './avatar.js';
+import { loadGltf, untilAborted } from './avatar.js';
 import { avatarScene, type AvatarTarget } from './avatar-target.js';
 import { boneKey } from './names.js';
 import { joinAssetUrl } from './asset-url.js';
@@ -32,6 +32,12 @@ export interface ClipInfo {
 export interface LoadClipSetOptions {
   /** Your own GLTFLoader; it needs the meshopt decoder. One with it is made when left out. */
   loader?: GLTFLoader;
+  /**
+   * Cancels this call: it rejects with the signal's reason (an `AbortError`
+   * unless you gave `abort()` one). The shared download stops only when
+   * every call waiting on it was cancelled; the others still get the set.
+   */
+  signal?: AbortSignal;
 }
 
 const PELVIS = boneKey('Bip01 Pelvis');
@@ -290,7 +296,17 @@ export function clipSetFromGltf(gltf: ClipSetSource | GLTF): ClipSet {
 }
 
 let sharedLoader: GLTFLoader | undefined;
-const clipSets = new WeakMap<GLTFLoader, Map<string, Promise<ClipSet>>>();
+
+/** One shared load, and how to stop it when no call waits on it any more. */
+interface SharedLoad {
+  readonly promise: Promise<ClipSet>;
+  /** Stops the download; null once the load settled or a call without a signal pinned it. */
+  controller: AbortController | null;
+  /** Calls with a signal still waiting, while the load can be stopped. */
+  waiting: number;
+}
+
+const clipSets = new WeakMap<GLTFLoader, Map<string, SharedLoad>>();
 
 /**
  * Drop a shared set so the next load uses the loader again. Existing callers
@@ -307,26 +323,40 @@ export async function loadClipSet(url: string, options: LoadClipSetOptions = {})
   const loader = options.loader ?? (sharedLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
   let cache = clipSets.get(loader);
   if (!cache) clipSets.set(loader, (cache = new Map()));
-  const existing = cache.get(url);
-  if (existing) return existing;
+  const { signal } = options;
+  if (signal?.aborted) throw signal.reason;
 
-  const pending = parseClipSet(url, loader);
-  cache.set(url, pending);
-  try {
-    return await pending;
-  } catch (cause) {
-    if (cache.get(url) === pending) cache.delete(url);
-    throw cause;
+  let load = cache.get(url);
+  if (!load) {
+    // a first call without a signal can never cancel the load: load as usual
+    const controller = signal ? new AbortController() : null;
+    const entry: SharedLoad = { promise: parseClipSet(url, loader, controller?.signal), controller, waiting: 0 };
+    entry.promise.then(
+      () => (entry.controller = null),
+      () => {
+        entry.controller = null;
+        if (cache.get(url) === entry) cache.delete(url);
+      },
+    );
+    cache.set(url, (load = entry));
   }
+  const shared = load;
+  if (!signal || !shared.controller) {
+    if (!signal) shared.controller = null;
+    return signal ? untilAborted(shared.promise, signal, () => {}) : shared.promise;
+  }
+  shared.waiting += 1;
+  return untilAborted(shared.promise, signal, () => {
+    shared.waiting -= 1;
+    if (shared.waiting > 0 || !shared.controller) return;
+    // nobody wants it any more: stop the download and let the next call start afresh
+    if (cache.get(url) === shared) cache.delete(url);
+    shared.controller.abort();
+  });
 }
 
-async function parseClipSet(url: string, loader: GLTFLoader): Promise<ClipSet> {
-  let gltf: GLTF;
-  try {
-    gltf = await loader.loadAsync(url);
-  } catch (cause) {
-    throw loadFailure(url, cause);
-  }
+async function parseClipSet(url: string, loader: GLTFLoader, signal: AbortSignal | undefined): Promise<ClipSet> {
+  const gltf: GLTF = await loadGltf(url, loader, signal);
   if (!gltf.animations?.length) {
     throw new Error(
       `rocketbox-threejs: ${url} contains no clips, so it is not a clip set. Check the path: it may be an avatar file.`,

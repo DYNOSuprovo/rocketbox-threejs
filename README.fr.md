@@ -190,6 +190,26 @@ scene.add(avatar.scene);
 
 `lod` vaut `'high'`, `'mid'` (par défaut), `'low'` ou `'full'`. Utilisez un `id` non vide. Une chaîne de requête dans `baseUrl` reste à la fin de l’URL du fichier. `loadAvatar` accepte aussi une URL simple (`'/avatars/Female_Adult_01.full.glb'`) et, en option, votre propre `GLTFLoader`, sur lequel le décodeur meshopt doit être défini.
 
+Quand un choix plus récent dépasse un chargement (dans un sélecteur d’avatars, par exemple), annulez-le avec un `AbortSignal` : le chargement est rejeté avec une `AbortError`, le téléchargement s’arrête et la bibliothèque libère ce qu’elle avait déjà chargé. `loadClipSet` accepte aussi un `signal`.
+
+```ts
+let latest: AbortController | undefined;
+let shown: Avatar | undefined;
+
+async function show(id: string) {
+  latest?.abort(); // le chargement dépassé s'arrête, et ce qu'il avait chargé est libéré
+  latest = new AbortController();
+  try {
+    const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    shown?.dispose(); // le retire aussi de la scène
+    shown = avatar;
+    scene.add(avatar.scene);
+  } catch (error) {
+    if ((error as Error).name !== 'AbortError') throw error;
+  }
+}
+```
+
 ### Appliquer une blendshape
 
 ```ts

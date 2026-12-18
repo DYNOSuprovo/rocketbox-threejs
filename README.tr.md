@@ -190,6 +190,26 @@ scene.add(avatar.scene);
 
 `lod` değeri `'high'`, `'mid'` (varsayılan), `'low'` veya `'full'` olabilir. Boş olmayan bir `id` kullanın. `baseUrl` içindeki sorgu dizesi dosya URL'sinin sonunda kalır. `loadAvatar` düz bir URL'yi de (`'/avatars/Female_Adult_01.full.glb'`) ve isteğe bağlı olarak kendi `GLTFLoader` örneğinizi de kabul eder; bu örnekte meshopt çözücüsünün ayarlanmış olması gerekir.
 
+Daha yeni bir seçim bir yüklemenin önüne geçtiğinde (örneğin bir avatar seçicide), onu bir `AbortSignal` ile iptal edin: yükleme bir `AbortError` ile reddedilir, indirme durur ve kütüphane o ana kadar yüklediklerini serbest bırakır. `loadClipSet` de bir `signal` alır.
+
+```ts
+let latest: AbortController | undefined;
+let shown: Avatar | undefined;
+
+async function show(id: string) {
+  latest?.abort(); // geride kalan yükleme durur, yüklediği her şey serbest bırakılır
+  latest = new AbortController();
+  try {
+    const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    shown?.dispose(); // onu sahneden de çıkarır
+    shown = avatar;
+    scene.add(avatar.scene);
+  } catch (error) {
+    if ((error as Error).name !== 'AbortError') throw error;
+  }
+}
+```
+
 ### Yüz şekli ayarlama
 
 ```ts

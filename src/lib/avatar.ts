@@ -1,8 +1,16 @@
-import type { AnimationClip, Bone, Mesh, Object3D, Skeleton, SkinnedMesh } from 'three';
+import {
+  type AnimationClip,
+  type Bone,
+  LoaderUtils,
+  type Mesh,
+  type Object3D,
+  type Skeleton,
+  type SkinnedMesh,
+} from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { SharedResources } from './dispose.js';
+import { disposeLoaded, SharedResources } from './dispose.js';
 import { boneKey } from './names.js';
 import { joinAssetUrl } from './asset-url.js';
 
@@ -75,12 +83,21 @@ export interface LoadAvatarOptions extends AvatarOptions {
   /** A loader of your own (say, with a LoadingManager or KTX2 support). The default has the meshopt decoder set. */
   loader?: GLTFLoader;
   /**
-   * Passed to `GLTFLoader.loadAsync`. On a compressed response `event.total`
-   * is the compressed Content-Length while `event.loaded` counts decoded
-   * bytes, so `loaded / total` can reach 1 early; divide by the decoded
-   * size when you know it.
+   * Passed to `GLTFLoader.loadAsync`; with a `signal`, called as the bytes
+   * arrive. On a compressed response `event.total` is the compressed
+   * Content-Length while `event.loaded` counts decoded bytes, so
+   * `loaded / total` can reach 1 early; divide by the decoded size when you
+   * know it.
    */
   onProgress?: (event: ProgressEvent) => void;
+  /**
+   * Cancels the load: the promise rejects with the signal's reason (an
+   * `AbortError` unless you gave `abort()` one), the download stops, and a
+   * file that was already being parsed is freed. A subclass of GLTFLoader
+   * with its own `load` or `loadAsync` keeps them: the call still rejects at
+   * once, but the download runs to the end and its result is freed.
+   */
+  signal?: AbortSignal;
 }
 
 /** Where one face shape lives: a mesh and its morph target index. */
@@ -131,16 +148,132 @@ export function loadFailure(url: string, cause: unknown): Error {
   return new Error(`rocketbox-threejs: could not load ${url}.${hint}`, { cause });
 }
 
+/**
+ * The promise's result, or the signal's reason as soon as it aborts. On the
+ * abort, `aborted` gets the promise, to free a result that arrives later.
+ */
+export function untilAborted<T>(
+  promise: Promise<T>,
+  signal: AbortSignal,
+  aborted: (late: Promise<T>) => void,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      reject(signal.reason);
+      aborted(promise);
+    };
+    const settle =
+      <V>(next: (value: V) => void) =>
+      (value: V) => {
+        settled = true;
+        signal.removeEventListener('abort', onAbort);
+        next(value);
+      };
+    if (signal.aborted) return onAbort();
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(settle(resolve), settle(reject));
+  });
+}
+
+/** Frees a glTF that arrives after its load was cancelled. */
+const freeLate = (late: Promise<GLTF>) =>
+  late.then(
+    (gltf) => gltf?.scene && disposeLoaded(gltf.scene),
+    () => {},
+  );
+
+/**
+ * GLTFLoader.load with the fetch under the caller's signal. Three's own
+ * FileLoader cannot cancel one load (r160 has no abort, later releases abort
+ * every load of the loader, and loads of one URL share a request), so the
+ * file is fetched here with the loader's settings (path, URL modifier,
+ * request headers, credentials, the manager's abort) and parsed by the loader.
+ */
+async function fetchGltf(
+  url: string,
+  loader: GLTFLoader,
+  signal: AbortSignal,
+  onProgress?: (event: ProgressEvent) => void,
+): Promise<GLTF> {
+  const { manager } = loader;
+  const resolved = manager.resolveURL((loader.path || '') + url);
+  const base = LoaderUtils.extractUrlBase(url);
+  const resourcePath = loader.resourcePath || (loader.path ? LoaderUtils.resolveURL(base, loader.path) : base);
+  // three r179+ lets LoadingManager.abort() cancel its loads; r160 has no abortController
+  const managerSignal = (manager as { abortController?: AbortController }).abortController?.signal;
+  manager.itemStart(resolved);
+  try {
+    let response = await fetch(resolved, {
+      headers: new Headers(loader.requestHeader),
+      credentials: loader.withCredentials ? 'include' : 'same-origin',
+      signal: managerSignal && AbortSignal.any ? AbortSignal.any([signal, managerSignal]) : signal,
+    });
+    if (response.status !== 200 && response.status !== 0) {
+      // the shape of three's HttpError
+      throw Object.assign(
+        new Error(`fetch for "${response.url}" responded with ${response.status}: ${response.statusText}`),
+        { response },
+      );
+    }
+    if (onProgress && response.body) {
+      const total = Number(response.headers.get('X-File-Size') ?? response.headers.get('Content-Length')) || 0;
+      let loaded = 0;
+      const counter = new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          loaded += chunk.byteLength;
+          onProgress(new ProgressEvent('progress', { lengthComputable: total > 0, loaded, total }));
+          controller.enqueue(chunk);
+        },
+      });
+      response = new Response(response.body.pipeThrough(counter));
+    }
+    const data = await response.arrayBuffer();
+    if (signal.aborted) throw signal.reason;
+    return await loader.parseAsync(data, resourcePath);
+  } catch (cause) {
+    if (!signal.aborted) manager.itemError(resolved);
+    throw cause;
+  } finally {
+    manager.itemEnd(resolved);
+  }
+}
+
+/**
+ * Loads a glTF. With a signal, a stock GLTFLoader's file is fetched so the
+ * download can stop; any other loader (a subclass with its own load, or
+ * another shape) loads as usual and its late result is freed. Shared by
+ * `loadAvatar` and `loadClipSet`.
+ */
+export async function loadGltf(
+  url: string,
+  loader: GLTFLoader,
+  signal?: AbortSignal,
+  onProgress?: (event: ProgressEvent) => void,
+): Promise<GLTF> {
+  if (signal?.aborted) throw signal.reason;
+  try {
+    if (!signal) return await loader.loadAsync(url, onProgress);
+    const stock = loader.load === GLTFLoader.prototype.load && loader.loadAsync === GLTFLoader.prototype.loadAsync;
+    const loading = stock ? fetchGltf(url, loader, signal, onProgress) : loader.loadAsync(url, onProgress);
+    return await untilAborted(loading, signal, freeLate);
+  } catch (cause) {
+    if (signal?.aborted) throw signal.reason;
+    throw loadFailure(url, cause);
+  }
+}
+
 /** Loads an avatar by URL or by name and detail level. */
 export async function loadAvatar(source: string | AvatarRef, options: LoadAvatarOptions = {}): Promise<Avatar> {
   const url = typeof source === 'string' ? source : avatarUrl(source);
   if (!url) throw new Error('rocketbox-threejs: avatar URL must not be empty');
   const loader = options.loader ?? defaultAvatarLoader();
-  let gltf: GLTF;
-  try {
-    gltf = await loader.loadAsync(url, options.onProgress);
-  } catch (cause) {
-    throw loadFailure(url, cause);
+  const { signal } = options;
+  const gltf = await loadGltf(url, loader, signal, options.onProgress);
+  if (signal?.aborted) {
+    if (gltf.scene) disposeLoaded(gltf.scene);
+    throw signal.reason;
   }
   let hasMesh = false;
   gltf.scene?.traverse((object) => {
@@ -195,13 +328,25 @@ const sceneHandles = new WeakMap<Object3D, number>();
 /**
  * Wraps a glTF you loaded yourself. The handle owns its GPU resources from
  * here on. A second handle on the same scene shares them: they are freed when
- * the last handle (or clone) is disposed.
+ * the last handle (or clone) is disposed. That consumes the glTF (its images
+ * are closed), so wrapping it again throws, unless the last handle was
+ * disposed with `{ keepImages: true }`.
  */
 export function avatarFromGltf(
   gltf: { scene: Object3D; animations?: readonly AnimationClip[] } | GLTF,
   options: AvatarOptions = {},
 ): Avatar {
   const { scene } = gltf;
+  let resources = owners.get(scene);
+  if (!resources || resources.disposed) {
+    resources = SharedResources.collect(scene);
+    if (resources.consumed) {
+      throw new Error(
+        'rocketbox-threejs: this glTF was consumed (its images were closed); see dispose({ keepImages })',
+      );
+    }
+    owners.set(scene, resources);
+  }
   if (options.castShadow !== undefined || options.receiveShadow !== undefined) {
     scene.traverse((object) => {
       if (!(object as Mesh).isMesh) return;
@@ -210,11 +355,6 @@ export function avatarFromGltf(
     });
   }
   if (options.hair !== false) applyHair(scene, options.hair ?? {});
-  let resources = owners.get(scene);
-  if (!resources || resources.disposed) {
-    resources = SharedResources.collect(scene);
-    owners.set(scene, resources);
-  }
   return createAvatar(scene, gltf.animations ?? [], resources.retain());
 }
 
@@ -326,8 +466,12 @@ export class Avatar {
    * uses them. When another handle shares this scene, the scene stays in
    * place with its skeletons until that handle is disposed too. Safe to
    * call twice.
+   *
+   * Disposing the last handle closes the decoded images, which consumes the
+   * glTF: `avatarFromGltf` on it throws. With `keepImages` they stay open, so
+   * a cached glTF can be wrapped again (React StrictMode, `useLoader`).
    */
-  dispose(): void {
+  dispose(options: { keepImages?: boolean } = {}): void {
     if (this.released) return;
     this.released = true;
     const handles = (sceneHandles.get(this.scene) ?? 1) - 1;
@@ -338,7 +482,7 @@ export class Avatar {
       for (const mesh of this.skinnedMeshes) skeletons.add(mesh.skeleton);
       for (const skeleton of skeletons) skeleton.dispose();
     }
-    this.resources.release();
+    this.resources.release(options.keepImages);
   }
 
   get disposed(): boolean {
