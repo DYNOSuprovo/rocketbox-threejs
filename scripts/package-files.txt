@@ -27,6 +27,10 @@ dist/dispose.d.ts
 dist/dispose.d.ts.map
 dist/dispose.js
 dist/dispose.js.map
+dist/expressions.d.ts
+dist/expressions.d.ts.map
+dist/expressions.js
+dist/expressions.js.map
 dist/index.d.ts
 dist/index.d.ts.map
 dist/index.js
@@ -53,6 +57,7 @@ lib/avatar-target.ts
 lib/avatar.ts
 lib/clips.ts
 lib/dispose.ts
+lib/expressions.ts
 lib/index.ts
 lib/lod.ts
 lib/names.ts
