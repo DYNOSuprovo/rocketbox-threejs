@@ -30,8 +30,8 @@
       "gzip": 1072
     },
     "dist/expressions.js": {
-      "raw": 5995,
-      "gzip": 2104
+      "raw": 5731,
+      "gzip": 2098
     },
     "dist/index.js": {
       "raw": 284,

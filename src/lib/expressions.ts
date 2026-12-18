@@ -12,16 +12,17 @@ export interface ExpressionSetOptions {
 }
 
 /** One weight on both sides of an ARKit left/right pair: `both(44, 'MouthSmile', 1)` is `AK_44_MouthSmileLeft` and `AK_45_MouthSmileRight`. */
-const both = (number: number, shape: string, weight: number): Record<string, number> => {
-  const name = (n: number, side: string): string => `AK_${String(n).padStart(2, '0')}_${shape}${side}`;
-  return { [name(number, 'Left')]: weight, [name(number + 1, 'Right')]: weight };
-};
+const both = (n: number, shape: string, weight: number): Record<string, number> => ({
+  [`AK_${n < 10 ? '0' : ''}${n}_${shape}Left`]: weight,
+  [`AK_${n < 9 ? '0' : ''}${n + 1}_${shape}Right`]: weight,
+});
 
 /**
  * Seven expressions as ARKit face-shape weights (the `AK_` set every level
  * carries). Tuned by side-by-side renders on a woman, a man and a child at
  * `mid` (docs/images/expressions.webp). `neutral` holds no shapes: setting it
- * fades the last expression out.
+ * fades the last expression out. None uses the blink or gaze shapes
+ * (`EyeBlink`, `EyeLook…`), so a blinker and a look-at can run on top.
  */
 export const EXPRESSIONS: Readonly<Record<ExpressionName, Readonly<Record<string, number>>>> = {
   neutral: {},
@@ -31,18 +32,17 @@ export const EXPRESSIONS: Readonly<Record<ExpressionName, Readonly<Record<string
     ...both(48, 'MouthUpperUp', 0.3),
     ...both(34, 'MouthLowerDown', 0.25),
     AK_25_JawOpen: 0.08,
-    ...both(9, 'EyeBlink', 0.35),
+    ...both(19, 'EyeSquint', 1),
     ...both(7, 'CheekSquint', 1),
     AK_03_BrowInnerUp: 0.15,
     ...both(4, 'BrowOuterUp', 0.35),
   },
   sad: {
-    AK_03_BrowInnerUp: 0.9,
+    AK_03_BrowInnerUp: 1,
     ...both(1, 'BrowDown', 0.3),
-    ...both(30, 'MouthFrown', 0.8),
-    AK_42_MouthShrugLower: 0.4,
-    ...both(11, 'EyeLookDown', 0.3),
-    ...both(9, 'EyeBlink', 0.15),
+    ...both(30, 'MouthFrown', 0.9),
+    AK_42_MouthShrugLower: 0.5,
+    ...both(19, 'EyeSquint', 0.5),
   },
   angry: {
     ...both(1, 'BrowDown', 1),
@@ -83,9 +83,6 @@ export const EXPRESSIONS: Readonly<Record<ExpressionName, Readonly<Record<string
   },
 };
 
-/** 0 to 1; NaN is 0. */
-const clamp01 = (value: number): number => (value > 0 ? Math.min(1, value) : 0);
-
 /**
  * Sets a named expression (or any table of face-shape weights) on one
  * avatar and fades to it. Only the shapes the expression uses are written,
@@ -96,13 +93,16 @@ const clamp01 = (value: number): number => (value > 0 ? Math.min(1, value) : 0);
  */
 export class FaceExpression {
   readonly avatar: Avatar;
-  /** The shapes of the expression set last (and of one still fading out). */
-  private readonly owned = new Set<string>();
-  /** Each shape of the running fade: [start, target]. Empty between fades. */
-  private fade = new Map<string, [number, number]>();
-  private elapsed = 0;
-  private duration = 0;
-  private released = false;
+  /** The shapes it holds, each with [start, target] of the last fade; null after `dispose`. */
+  #shapes: Map<string, [number, number]> | null = new Map();
+  #time = 0;
+  #duration = 0;
+  #ease = 0;
+  /** Writes one shape at `#ease`: made once, so a fade step allocates nothing. */
+  readonly #write = ([start, target]: [number, number], name: string): void => {
+    this.avatar.setMorph(name, start + (target - start) * this.#ease);
+    if (this.#ease === 1 && target === 0) this.#shapes!.delete(name);
+  };
 
   constructor(avatar: Avatar) {
     this.avatar = avatar;
@@ -110,7 +110,7 @@ export class FaceExpression {
 
   /** True while a fade is running. */
   get fading(): boolean {
-    return this.fade.size > 0;
+    return this.#time < this.#duration;
   }
 
   /**
@@ -122,49 +122,47 @@ export class FaceExpression {
    * `RangeError` for an unknown name.
    */
   set(expression: ExpressionName | Readonly<Record<string, number>>, options: ExpressionSetOptions = {}): void {
-    if (typeof expression === 'string' && !Object.hasOwn(EXPRESSIONS, expression)) {
-      throw new RangeError(`rocketbox-threejs: unknown expression "${expression}"`);
-    }
-    if (this.released) return;
-    const table = typeof expression === 'string' ? EXPRESSIONS[expression] : expression;
+    const table =
+      typeof expression === 'string'
+        ? Object.hasOwn(EXPRESSIONS, expression)
+          ? EXPRESSIONS[expression]
+          : null
+        : expression;
+    if (!table) throw new RangeError(`rocketbox-threejs: unknown expression "${String(expression)}"`);
+    const { avatar } = this;
     const { weight = 1, fade = 0.3 } = options;
-    const targets = new Map<string, number>();
-    for (const name of this.owned) targets.set(name, 0);
-    for (const [name, value] of Object.entries(table)) {
-      if (this.avatar.morphs.has(name)) targets.set(name, clamp01(value * weight));
+    const shapes = new Map<string, [number, number]>();
+    if (!this.#shapes) return;
+    for (const name of this.#shapes.keys()) shapes.set(name, [avatar.getMorph(name) ?? 0, 0]);
+    for (const name in table) {
+      // 0 to 1, NaN as 0
+      if (avatar.morphs.has(name))
+        shapes.set(name, [avatar.getMorph(name) ?? 0, Math.max(0, Math.min(1, table[name]! * weight)) || 0]);
     }
-    this.fade = new Map();
-    for (const [name, target] of targets) this.fade.set(name, [this.avatar.getMorph(name) ?? 0, target]);
-    this.owned.clear();
-    for (const name of targets.keys()) this.owned.add(name);
-    this.elapsed = 0;
-    this.duration = fade > 0 ? fade : 0;
-    this.write();
+    this.#shapes = shapes;
+    this.#time = 0;
+    this.#duration = fade > 0 && fade < Infinity ? fade : 0;
+    this.#step();
   }
 
   /** Moves the fade on by `delta` seconds. Call it each frame; it does nothing between fades. */
   update(delta: number): void {
-    if (this.released || !this.fading || !(delta > 0)) return;
-    this.elapsed += delta;
-    this.write();
+    if (this.fading && delta > 0) {
+      this.#time += delta;
+      this.#step();
+    }
   }
 
   /** Sets the shapes this expression holds back to 0 at once and stops. `set` and `update` do nothing after it. */
   dispose(): void {
-    if (this.released) return;
-    for (const name of this.owned) this.avatar.setMorph(name, 0);
-    this.owned.clear();
-    this.fade.clear();
-    this.released = true;
+    this.#shapes?.forEach((_, name) => this.avatar.setMorph(name, 0));
+    this.#shapes = null;
+    this.#duration = 0;
   }
 
-  private write(): void {
-    const t = this.elapsed < this.duration ? this.elapsed / this.duration : 1;
-    const ease = t * t * (3 - 2 * t);
-    for (const [name, [start, target]] of this.fade) {
-      this.avatar.setMorph(name, start + (target - start) * ease);
-      if (t === 1 && target === 0) this.owned.delete(name);
-    }
-    if (t === 1) this.fade.clear();
+  #step(): void {
+    const t = this.fading ? this.#time / this.#duration : 1;
+    this.#ease = t * t * (3 - 2 * t);
+    this.#shapes!.forEach(this.#write);
   }
 }

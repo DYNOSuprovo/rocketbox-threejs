@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type Avatar, EXPRESSIONS, type ExpressionName, FaceExpression } from '../lib/index.js';
 import { loadFixture } from './fixture.js';
 
@@ -207,8 +207,104 @@ describe('FaceExpression', () => {
     // a named expression sets the shapes the file has and skips the others
     face.set('happy', { fade: 0 });
     expect(avatar.getMorph('AK_25_JawOpen')).toBeCloseTo(EXPRESSIONS.happy.AK_25_JawOpen!, 6);
-    expect(avatar.getMorph('AK_09_EyeBlinkLeft')).toBeCloseTo(EXPRESSIONS.happy.AK_09_EyeBlinkLeft!, 6);
+    expect(avatar.getMorph('AK_09_EyeBlinkLeft')).toBe(0); // the custom table's blink fades out, happy has none
     expect(avatar.getMorph('Body_Only')).toBe(0.25);
     face.dispose();
+  });
+  it('uses no blink or gaze shapes, so a blinker and a look-at run on top', () => {
+    for (const name of NAMES) {
+      for (const shape of Object.keys(EXPRESSIONS[name])) expect(shape, name).not.toMatch(/EyeBlink|EyeLook/);
+    }
+    const avatar = midFace();
+    const face = new FaceExpression(avatar);
+    face.set('happy', { fade: 0 });
+    avatar.setMorph('AK_09_EyeBlinkLeft', 1); // a blink closes the lids
+    avatar.setMorph('AK_09_EyeBlinkLeft', 0); // and opens them
+    face.set('sad', { fade: 1 });
+    face.update(0.2);
+    avatar.setMorph('AK_09_EyeBlinkLeft', 1);
+    avatar.setMorph('AK_11_EyeLookDownLeft', 0.5);
+    face.update(0.016);
+    expect(avatar.getMorph('AK_09_EyeBlinkLeft')).toBe(1);
+    expect(avatar.getMorph('AK_11_EyeLookDownLeft')).toBe(0.5);
+  });
+
+  it('treats a fade that is not a positive finite number as 0', () => {
+    for (const fade of [Infinity, NaN, -1, 0]) {
+      const avatar = midFace();
+      const face = new FaceExpression(avatar);
+      face.set('happy', { fade });
+      expect(face.fading, String(fade)).toBe(false);
+      expect(avatar.getMorph('AK_44_MouthSmileLeft'), String(fade)).toBe(1);
+    }
+  });
+
+  it('ignores a delta that is not positive', () => {
+    const avatar = midFace();
+    const face = new FaceExpression(avatar);
+    face.set('sad', { fade: 0.1 });
+    face.update(NaN);
+    face.update(-1);
+    expect(face.fading).toBe(true);
+    face.update(5);
+    expect(face.fading).toBe(false);
+    expect(avatar.getMorph('AK_03_BrowInnerUp')).toBe(EXPRESSIONS.sad.AK_03_BrowInnerUp);
+  });
+
+  it('clamps every weight to 0 to 1, a negative or NaN weight included', () => {
+    for (const [weight, smile] of [
+      [-2, 0],
+      [NaN, 0],
+      [5, 1],
+    ] as const) {
+      const avatar = midFace();
+      avatar.setMorph('AK_44_MouthSmileLeft', 0.5);
+      new FaceExpression(avatar).set('happy', { weight, fade: 0 });
+      expect(avatar.getMorph('AK_44_MouthSmileLeft'), String(weight)).toBe(smile);
+    }
+  });
+
+  it('skips inherited and unknown keys of a table, and throws on inherited names', () => {
+    const avatar = midFace();
+    const face = new FaceExpression(avatar);
+    face.set(
+      JSON.parse('{"__proto__": 1, "constructor": 1, "AK_99_Nope": 1, "AK_25_JawOpen": 0.4}') as Record<string, number>,
+      {
+        fade: 0,
+      },
+    );
+    expect(avatar.getMorph('AK_25_JawOpen')).toBe(0.4);
+    for (const name of ['toString', '__proto__', 'hasOwnProperty']) {
+      expect(() => face.set(name as ExpressionName), name).toThrow(RangeError);
+    }
+  });
+
+  it('dispose in the middle of a cross-fade zeroes both expressions', () => {
+    const avatar = midFace();
+    const face = new FaceExpression(avatar);
+    face.set('happy', { fade: 1 });
+    face.update(0.5);
+    face.set('sad', { fade: 1 });
+    face.update(0.5);
+    face.dispose();
+    for (const shape of [...Object.keys(EXPRESSIONS.happy), ...Object.keys(EXPRESSIONS.sad)]) {
+      expect(avatar.getMorph(shape), shape).toBe(0);
+    }
+  });
+
+  it('does not allocate in update while a fade runs', () => {
+    const avatar = midFace();
+    const face = new FaceExpression(avatar);
+    face.set('disgusted', { fade: 1e9 });
+    // A fade step must not build arrays or closures: count what forEach and
+    // entries hand out by wrapping the Map the class iterates.
+    const mapEntries = vi.spyOn(Map.prototype, 'entries');
+    const mapIterator = vi.spyOn(Map.prototype, Symbol.iterator);
+    const mapKeys = vi.spyOn(Map.prototype, 'keys');
+    for (let i = 0; i < 100; i++) face.update(0.001);
+    expect(mapEntries).not.toHaveBeenCalled();
+    expect(mapIterator).not.toHaveBeenCalled();
+    expect(mapKeys).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 });
