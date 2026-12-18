@@ -82,13 +82,31 @@ async function fillCache(root, name) {
 // A stand-in for Blender: answers --version, then "converts" by copying
 // $FAKE_GLB to --output and writing an empty --report, fails when
 // $FAKE_BLENDER_FAILS is set, or writes its pid to the file $FAKE_BLENDER_HANGS
-// and waits.
-async function fakeBlender(root) {
+// and waits. With `textures`, the export's material carries a colour and a
+// normal map, so the optimise step has images to encode.
+async function fakeBlender(root, { textures = false } = {}) {
   const doc = new Document();
   const buffer = doc.createBuffer();
   const position = doc.createAccessor().setType('VEC3').setArray(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])).setBuffer(buffer);
   const indices = doc.createAccessor().setType('SCALAR').setArray(new Uint16Array([0, 1, 2])).setBuffer(buffer);
-  const prim = doc.createPrimitive().setAttribute('POSITION', position).setIndices(indices).setMaterial(doc.createMaterial('body'));
+  const material = doc.createMaterial('body');
+  if (textures) {
+    // Noisy maps of different sizes, so the two encode to different images
+    // and a swap between them cannot hide behind equal byte counts (a flat
+    // colour map is pruned away as a no-op, which is how this went unnoticed).
+    const png = (seed, width, height) => {
+      const raw = Buffer.alloc(width * height * 3);
+      for (let i = 0; i < raw.length; i++) raw[i] = (i * seed + (i >> 3)) % 256;
+      return sharp(raw, { raw: { width, height, channels: 3 } }).png().toBuffer();
+    };
+    material
+      .setBaseColorTexture(doc.createTexture('body_color').setImage(await png(40, 64, 64)).setMimeType('image/png'))
+      .setNormalTexture(doc.createTexture('body_normal').setImage(await png(80, 96, 32)).setMimeType('image/png'));
+  }
+  // TEXCOORD_0 as well, or prune drops the colour map as unused.
+  const uv = doc.createAccessor().setType('VEC2').setArray(new Float32Array([0, 0, 1, 0, 0, 1])).setBuffer(buffer);
+  const prim = doc.createPrimitive().setAttribute('POSITION', position).setAttribute('TEXCOORD_0', uv)
+    .setIndices(indices).setMaterial(material);
   doc.createScene().addChild(doc.createNode('avatar').setMesh(doc.createMesh('avatar').addPrimitive(prim)));
   const glb = join(root, 'fake.glb');
   writeFileSync(glb, await new NodeIO().writeBinary(doc));
@@ -130,6 +148,24 @@ const levelFiles = (root, name) => Object.fromEntries(
 );
 const oldLevels = (name) => Object.fromEntries(LEVELS.map((lod) => [lod, `old ${name}.${lod}.glb`]));
 const report = (root) => JSON.parse(readFileSync(join(root, 'out', 'report.json'), 'utf8'));
+
+// The image bytes of every texture in a .glb, by texture name, read straight
+// from the JSON and binary chunks (the files require meshopt, which a plain
+// NodeIO read would need a decoder for).
+function glbImages(file) {
+  const data = readFileSync(file);
+  const jsonLength = data.readUInt32LE(12);
+  const json = JSON.parse(data.subarray(20, 20 + jsonLength).toString('utf8'));
+  const binStart = 20 + jsonLength + 8;
+  const images = {};
+  for (const texture of json.textures ?? []) {
+    const image = json.images[texture.extensions?.EXT_texture_webp?.source ?? texture.source];
+    const view = json.bufferViews[image.bufferView];
+    const start = binStart + (view.byteOffset ?? 0);
+    images[texture.name ?? image.name] = data.subarray(start, start + view.byteLength);
+  }
+  return images;
+}
 
 test('--skip-blender without out/raw/ leaves out/ as it was', (t) => {
   const root = sandbox(t);
@@ -235,6 +271,31 @@ test('a build of some avatars keeps the files and report entries of the others',
   assert.deepEqual(after.stale, []);
   assert.equal(after.failed.length, 38);
   assert.ok(after.failed.every((f) => f.stage === 'inputs' && ![A, B, C].includes(f.name)));
+});
+
+test('the raw entry carries no gzip size, and mid and full share their encoded textures', async (t) => {
+  const root = sandbox(t);
+  await fillCache(root, A);
+  const res = build(root, ['--only', A], await fakeBlender(root, { textures: true }));
+  assert.equal(res.status, 0, res.stderr);
+  const entry = report(root).avatars.find((a) => a.name === A);
+  // Nothing reads the raw export's gzip size, so it is not measured.
+  assert.ok(!('gzipBytes' in entry.raw), 'raw.gzipBytes should be absent');
+  assert.match(res.stdout, new RegExp(`${A}\\s+raw\\s+\\S+ MB\\s+-\\s`));
+  for (const lod of LEVELS) assert.ok(entry.lods[lod].gzipBytes > 0, `${lod} keeps its gzip size`);
+  // `full` reuses the images `mid` encoded at the same 1024 size: same
+  // textures, WebP, and the extension that declares them.
+  assert.deepEqual(entry.lods.full.textures, entry.lods.mid.textures);
+  assert.ok(entry.lods.full.textures.every((texture) => texture.mimeType === 'image/webp'));
+  assert.ok(entry.lods.full.extensions.includes('EXT_texture_webp'));
+  assert.deepEqual(entry.lods.full.extensions, entry.lods.mid.extensions);
+  // The reuse itself: each texture in `full` carries the very image bytes
+  // `mid` encoded for that name (the two maps differ, so a swap would show).
+  const mid = glbImages(join(root, 'out', `${A}.mid.glb`));
+  const full = glbImages(join(root, 'out', `${A}.full.glb`));
+  assert.deepEqual(Object.keys(full).sort(), ['body_color', 'body_normal']);
+  assert.notDeepEqual(mid.body_color, mid.body_normal);
+  for (const name of Object.keys(mid)) assert.deepEqual(full[name], mid[name], name);
 });
 
 test('findBlender takes $BLENDER as given, else the first install path that exists', () => {

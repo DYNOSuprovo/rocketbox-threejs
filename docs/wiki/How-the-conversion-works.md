@@ -165,7 +165,7 @@ Every output file uses three extensions: `EXT_meshopt_compression`, `EXT_texture
 
 `out/report.json` records, for each avatar, what was found in the FBX and, for the raw file and each level:
 
-- `bytes` and `gzipBytes` (gzip level 9, what a server that gzips `.glb` sends);
+- `bytes`, and for each level `gzipBytes` (gzip level 9, what a server that gzips `.glb` sends; the raw file is never served, so its gzip size is not measured);
 - `textureBytes` and `otherBytes` (geometry and JSON);
 - `triangles`, `vertices`, `bones`, `morphTargets` and `morphTargetNames`;
 - every texture with its name, format, size in pixels and bytes;
@@ -175,4 +175,4 @@ Each entry also has the avatar's category, gender, age and profession, its thumb
 
 ## Time
 
-Per avatar, from `out/report.json` (the last run of each step, on an Apple M3 Pro): Blender 6.8 s on average (at most 13.5 s), and 4.9 s (at most 8.7 s) to optimise all four levels, make the thumbnail and measure the gzip sizes. A clean build of all 115 avatars with `--jobs 4` took 216 s of wall time.
+Per avatar, from `out/report.json` (the last run of each step, on an Apple M3 Pro): Blender 6.8 s on average (at most 13.5 s), and 4.9 s (at most 8.7 s) to optimise all four levels, make the thumbnail and measure the gzip sizes. That optimise figure predates the raw export's gzip measurement being dropped and `full` reusing the textures `mid` encoded at the same size, so current runs are faster. A clean build of all 115 avatars with `--jobs 4` took 216 s of wall time.
