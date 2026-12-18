@@ -1,19 +1,11 @@
-import {
-  AnimationClip,
-  type InterpolationModes,
-  type KeyframeTrack,
-  Matrix4,
-  type Object3D,
-  PropertyBinding,
-  Quaternion,
-  type SkinnedMesh,
-  Vector3,
-} from 'three';
+import { AnimationClip, Matrix4, type Object3D, PropertyBinding, Quaternion, type SkinnedMesh, Vector3 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Avatar, loadFailure } from './avatar.js';
+import { loadFailure } from './avatar.js';
+import { avatarScene, type AvatarTarget } from './avatar-target.js';
 import { boneKey } from './names.js';
 import { joinAssetUrl } from './asset-url.js';
+import { copyTrack } from './tracks.js';
 
 /** The two skeletons the Rocketbox clips were made on. */
 export type ClipSkeleton = 'female' | 'male';
@@ -92,8 +84,8 @@ function measure(pelvisRotation: Quaternion, footInPelvis: Vector3, toeInPelvis:
  * build's quantization folds a scale and offset into them). Null without
  * `Bip01 Pelvis`, `Bip01 L Foot` and `Bip01 L Toe0`.
  */
-export function restMeasures(target: Avatar | Object3D): RestMeasures | null {
-  const root = target instanceof Avatar ? target.scene : target;
+export function restMeasures(target: AvatarTarget): RestMeasures | null {
+  const root = avatarScene(target);
   let found: RestMeasures | null = null;
   root.traverse((object) => {
     if (found) return;
@@ -143,7 +135,7 @@ export const CLIP_RIG_LEG_LENGTHS: Readonly<Record<ClipSkeleton, number>> = { fe
  * scale the pelvis). A few women use the male skeleton (Police_Female_01,
  * for one); the male set fits them exactly.
  */
-export function clipSkeletonFor(avatar: Avatar | Object3D): ClipSkeleton | null {
+export function clipSkeletonFor(avatar: AvatarTarget): ClipSkeleton | null {
   const legs = restMeasures(avatar)?.legLength;
   if (!legs) return null;
   for (const skeleton of ['female', 'male'] as const) {
@@ -151,13 +143,6 @@ export function clipSkeletonFor(avatar: Avatar | Object3D): ClipSkeleton | null 
   }
   return null;
 }
-
-type TrackConstructor = new (
-  name: string,
-  times: ArrayLike<number>,
-  values: ArrayLike<number>,
-  interpolation?: InterpolationModes,
-) => KeyframeTrack;
 
 /**
  * A clip with the pelvis translation scaled by `scale`, so the hips ride at
@@ -171,12 +156,10 @@ export function scaleRootMotion(clip: AnimationClip, scale: number): AnimationCl
   const tracks = clip.tracks.map((track) => {
     const parsed = PropertyBinding.parseTrackName(track.name);
     if (parsed.propertyName !== 'position' || boneKey(parsed.nodeName) !== PELVIS) return track;
-    const Track = track.constructor as TrackConstructor;
-    return new Track(
+    return copyTrack(
+      track,
       track.name,
-      track.times,
       track.values.map((v) => v * scale),
-      track.getInterpolation(),
     );
   });
   const copy = new AnimationClip(clip.name, clip.duration, tracks, clip.blendMode);
@@ -231,7 +214,7 @@ export class ClipSet {
    * (pelvis above the toes) over the clips' rig's, so the feet meet the
    * ground as they did on the rig. 1 when either is unknown.
    */
-  scaleFor(avatar: Avatar | Object3D): number {
+  scaleFor(avatar: AvatarTarget): number {
     const hips = restMeasures(avatar)?.hipHeight;
     const own = this.rest?.hipHeight;
     if (!hips || !own) return 1;
@@ -245,7 +228,7 @@ export class ClipSet {
    * (see `scaleFor`), so a child's hips are not lifted to an adult's height.
    * Cached per clip and scale, so `AvatarAnimator`'s own cache keeps working.
    */
-  clipFor(name: string, avatar: Avatar | Object3D): AnimationClip | undefined {
+  clipFor(name: string, avatar: AvatarTarget): AnimationClip | undefined {
     const clip = this.clips.get(name);
     if (!clip) return undefined;
     const scale = this.scaleFor(avatar);
@@ -307,11 +290,37 @@ export function clipSetFromGltf(gltf: ClipSetSource | GLTF): ClipSet {
 }
 
 let sharedLoader: GLTFLoader | undefined;
+const clipSets = new WeakMap<GLTFLoader, Map<string, Promise<ClipSet>>>();
 
-/** Loads a clip set: `loadClipSet(clipSetUrl('female', './animations/'))`. */
+/**
+ * Drop a shared set so the next load uses the loader again. Existing callers
+ * keep their set, and a pending load is not cancelled.
+ */
+export function clearClipSetCache(url: string, options: LoadClipSetOptions = {}): void {
+  const loader = options.loader ?? sharedLoader;
+  if (loader) clipSets.get(loader)?.delete(url);
+}
+
+/** Loads and shares a clip set per loader and URL. Treat shared clips as read-only. */
 export async function loadClipSet(url: string, options: LoadClipSetOptions = {}): Promise<ClipSet> {
   if (!url) throw new Error('rocketbox-threejs: clip set URL must not be empty');
   const loader = options.loader ?? (sharedLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
+  let cache = clipSets.get(loader);
+  if (!cache) clipSets.set(loader, (cache = new Map()));
+  const existing = cache.get(url);
+  if (existing) return existing;
+
+  const pending = parseClipSet(url, loader);
+  cache.set(url, pending);
+  try {
+    return await pending;
+  } catch (cause) {
+    if (cache.get(url) === pending) cache.delete(url);
+    throw cause;
+  }
+}
+
+async function parseClipSet(url: string, loader: GLTFLoader): Promise<ClipSet> {
   let gltf: GLTF;
   try {
     gltf = await loader.loadAsync(url);

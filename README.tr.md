@@ -241,7 +241,7 @@ if (walk) {
 }
 ```
 
-`direction`, zemin üzerinde birim uzunlukta bir `Vector3`'tür; avatarlar +Z yönüne bakar. `clipSkeletonFor`, `'female'`, `'male'` veya `null` döndürür. Dört kadın avatar erkek iskeleti üzerine kurulmuştur ve fonksiyon onlar için de doğru seti bulur. Klip dosyaları meshopt çözücüsüne ihtiyaç duyar: `loadClipSet` bu çözücüyle bir `GLTFLoader` oluşturur ya da sizinkini `{ loader }` olarak alır.
+`direction`, zemin üzerinde birim uzunlukta bir `Vector3`'tür; avatarlar +Z yönüne bakar. `clipSkeletonFor`, `'female'`, `'male'` veya `null` döndürür. Dört kadın avatar erkek iskeleti üzerine kurulmuştur ve fonksiyon onlar için de doğru seti bulur. Klip dosyaları meshopt çözücüsüne ihtiyaç duyar: `loadClipSet` bu çözücüyle bir `GLTFLoader` oluşturur ya da sizinkini `{ loader }` olarak alır. Aynı URL ve yükleyiciyle yapılan çağrılar tek bir seti paylaşır; kliplerini salt okunur kabul edin. Önbellekteki bir girdiyi bırakmak için [`clearClipSetCache`](docs/api.md#clearclipsetcacheurl-options) kullanın.
 
 `AvatarAnimator`, izleri Biped kemik adlarını (`Bip01 Pelvis` veya `Bip01_Pelvis`, …) kullanan başka herhangi bir `AnimationClip`'i de oynatır. `Timer`, three.js r183'te kullanımdan kaldırılan (uyarı loglayan) `Clock`'un yerini alır. `Timer`, r179'dan beri `three` paketinin parçasıdır: r160 ile r178 arasında onu `three/addons/misc/Timer.js` dosyasından içe aktarın; r174'ten önce `timer.connect(document)` satırını da çıkarın, çünkü o sürüm bunu kendisi yapar.
 

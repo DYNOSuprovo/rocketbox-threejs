@@ -6,9 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The demo's level picker says what each level is (texture size, triangles, face shapes from `report.json`), with a sentence under the picker; `full` is spelled out as `mid` plus extra face shapes, not the highest detail. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#186](https://github.com/ch-bas/rocketbox-threejs/pull/186), [#180](https://github.com/ch-bas/rocketbox-threejs/issues/180)).
+
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.4.
+- Repeated calls to `loadClipSet` with the same URL and loader now share the parsed clips. Unlike in 0.1.4, editing a loaded clip in place (for example with `AnimationUtils.makeClipAdditive`, `clip.optimize()`, or by replacing `clip.tracks`) affects every other caller sharing that entry. Clone the clip before editing it. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#207](https://github.com/ch-bas/rocketbox-threejs/pull/207), [#175](https://github.com/ch-bas/rocketbox-threejs/issues/175)).
+
+### Fixed
+
+- Face tracking example: on a phone the face is centred below the panel instead of half off the right edge; the desktop framing is unchanged. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#195](https://github.com/ch-bas/rocketbox-threejs/pull/195), [#38](https://github.com/ch-bas/rocketbox-threejs/issues/38)).
+- The catalogue script rejects unknown arguments before contacting GitHub or writing files. It offers offline help and a read-only `--check` for comparing both catalogues with upstream. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#199](https://github.com/ch-bas/rocketbox-threejs/pull/199), [#171](https://github.com/ch-bas/rocketbox-threejs/issues/171)).
+- The demo's Copy button now comes before the face sliders in the keyboard order, while every slider still works with the keyboard. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#205](https://github.com/ch-bas/rocketbox-threejs/pull/205), [#179](https://github.com/ch-bas/rocketbox-threejs/issues/179)).
+- Animator fades pause and scale with the mixer, including during reverse playback. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#202](https://github.com/ch-bas/rocketbox-threejs/pull/202), [#168](https://github.com/ch-bas/rocketbox-threejs/issues/168)).
+- A clip with glTF cubic-spline keys keeps its pose through `AvatarAnimator`, `scaleRootMotion` and `inPlace`. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#204](https://github.com/ch-bas/rocketbox-threejs/pull/204), [#165](https://github.com/ch-bas/rocketbox-threejs/issues/165)).
+- The animator and clip helpers accept scene handles from another copy of the package, like the LOD helper. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#208](https://github.com/ch-bas/rocketbox-threejs/pull/208), [#55](https://github.com/ch-bas/rocketbox-threejs/issues/55)).
+- Gallery search recognises plural terms, common job names, and unpadded avatar numbers. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#203](https://github.com/ch-bas/rocketbox-threejs/pull/203), [#173](https://github.com/ch-bas/rocketbox-threejs/issues/173)).
+- The demo explains when JavaScript is unavailable, hides its inactive filters and links directly to the avatar list, downloads and example source. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#206](https://github.com/ch-bas/rocketbox-threejs/pull/206), [#181](https://github.com/ch-bas/rocketbox-threejs/issues/181)).
 
 ## [0.1.4] - 2026-12-15
 

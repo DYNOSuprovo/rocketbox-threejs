@@ -155,6 +155,38 @@ describe('AvatarAnimator.play', () => {
     expect(idle.getEffectiveWeight()).toBe(1);
   });
 
+  it('holds a crossfade while the mixer is paused and resumes from the same weights', async () => {
+    const animator = new AvatarAnimator(await loadFixture());
+    const walk = animator.play(walkClip(), { fade: 0 });
+    animator.update(0.1);
+    const idle = animator.play(idleClip(), { fade: 0.4 });
+    animator.update(0.1);
+    const time = walk.time;
+    animator.mixer.timeScale = 0;
+    animator.update(0.5);
+    expect(walk.time).toBe(time);
+    expect(walk.getEffectiveWeight()).toBeCloseTo(0.75);
+    expect(idle.getEffectiveWeight()).toBeCloseTo(0.25);
+    animator.mixer.timeScale = 1;
+    animator.update(0.1);
+    expect(walk.getEffectiveWeight()).toBeCloseTo(0.5);
+    expect(idle.getEffectiveWeight()).toBeCloseTo(0.5);
+  });
+
+  it.each([0.5, -0.5])('uses mixer speed %s for the crossfade duration', async (speed) => {
+    const animator = new AvatarAnimator(await loadFixture());
+    const walk = animator.play(walkClip(), { fade: 0 });
+    animator.update(0.1);
+    const idle = animator.play(idleClip(), { fade: 0.4 });
+    animator.mixer.timeScale = speed;
+    animator.update(0.4);
+    expect(walk.getEffectiveWeight()).toBeCloseTo(0.5);
+    expect(idle.getEffectiveWeight()).toBeCloseTo(0.5);
+    animator.update(0.4);
+    expect(walk.isScheduled()).toBe(false);
+    expect(idle.getEffectiveWeight()).toBe(1);
+  });
+
   it('replaying the current clip is a no-op unless restarted', async () => {
     const animator = new AvatarAnimator(await loadFixture());
     const clip = walkClip();

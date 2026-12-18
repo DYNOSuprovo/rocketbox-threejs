@@ -12,6 +12,7 @@ import {
   avatarLod,
   avatarUrl,
   boneKey,
+  clearClipSetCache,
   clipInfo,
   clipSetFromGltf,
   clipSetUrl,
@@ -31,7 +32,7 @@ import {
 - [`AvatarAnimator`](#avataranimator)
 - [`avatarLod`](#avatarlod)
 - [`boneKey`](#bonekey)
-- [Clip sets](#clip-sets): `loadClipSet`, `clipSetFromGltf`, `clipSetUrl`, `clipSkeletonFor`, `ClipSet`, `clipInfo`, `restMeasures`, `scaleRootMotion`, `CLIP_RIG_LEG_LENGTHS`
+- [Clip sets](#clip-sets): `loadClipSet`, `clearClipSetCache`, `clipSetFromGltf`, `clipSetUrl`, `clipSkeletonFor`, `ClipSet`, `clipInfo`, `restMeasures`, `scaleRootMotion`, `CLIP_RIG_LEG_LENGTHS`
 - [Types](#types)
 
 ## Loading
@@ -168,10 +169,10 @@ Removes `scene` from its parent and disposes the skeletons' bone textures. The g
 Plays clips on one avatar with crossfades. Tracks are matched to bones by [`boneKey`](#bonekey), so a clip whose tracks say `Bip01 L Thigh` (3ds Max, FBXLoader) plays on the `Bip01_L_Thigh` node GLTFLoader created.
 
 ```ts
-new AvatarAnimator(target: Avatar | Object3D, options?: AvatarAnimatorOptions);
+new AvatarAnimator(target: AvatarTarget, options?: AvatarAnimatorOptions);
 ```
 
-`target` is an `Avatar` or any object whose descendants are the bones.
+`target` is a scene handle (see [`AvatarTarget`](#avatartarget)) or a three.js object whose descendants are the bones.
 
 Quaternion tracks set a bone's rotation outright; they are not added to the rest pose. A hand-made clip must therefore start from the bones' rest quaternions and turn them from there (for example `bone.quaternion.clone().multiply(turn)`, read before anything plays), or the bones snap to the identity rotation, which on a Biped rig twists the limbs. Clips converted from the Rocketbox animation files already hold full rotations. A rig that lacks some bones (the face bones on Female_Adult_16, Police_Female_01 and Police_Male_02) works too: tracks for the missing bones are dropped (see `bind`), and a `rootBone` the rig does not have is ignored.
 
@@ -231,7 +232,7 @@ Fades the current action out over `fade` seconds (the animator's `fade` when lef
 update(delta: number): void;
 ```
 
-Runs the crossfades, advances the mixer and moves the meshes' bounding spheres to the pelvis (see [Bounds and culling](#bounds-and-culling)). Call it once per frame with the seconds since the last. three's `Timer` measures them (`Clock` is deprecated since r183):
+Runs the crossfades, advances the mixer and moves the meshes' bounding spheres to the pelvis (see [Bounds and culling](#bounds-and-culling)). Fade durations use the magnitude of `mixer.timeScale`: zero pauses a fade, at half speed a fade takes twice as long, and reverse playback still fades toward the target weight. Call it once per frame with the seconds since the last. three's `Timer` measures them (`Clock` is deprecated since r183):
 
 ```ts
 import { Timer } from 'three'; // r179 or later, see below
@@ -281,12 +282,10 @@ The first column of numbers is the cost of keeping the bounds; a whole frame (up
 ## `avatarLod`
 
 ```ts
-type LodTarget = Object3D | { readonly scene: Object3D };
-
 function avatarLod(
   camera: Camera,
-  avatar: LodTarget,
-  levels: { mid: LodTarget; low: LodTarget },
+  avatar: AvatarTarget,
+  levels: { mid: AvatarTarget; low: AvatarTarget },
   distances: AvatarLodDistances | number,
 ): 'mid' | 'low';
 ```
@@ -335,6 +334,16 @@ function loadClipSet(url: string, options?: LoadClipSetOptions): Promise<ClipSet
 
 Loads a clip file and returns a [`ClipSet`](#clipset). `options.loader` is your own `GLTFLoader`; it must have the meshopt decoder set, because the clip files use `EXT_meshopt_compression`. When left out, one shared loader with the decoder is made on first use. See [`LoadClipSetOptions`](#loadclipsetoptions). A failed load throws as `loadAvatar` does: the error names the URL, keeps the loader's error as `cause`, and hints at the path or at the missing decoder, as the cause says. An empty URL is refused before loading, and a file with no clips (an avatar, say) is refused instead of giving an empty set.
 
+Calls with the same URL string and loader share one set, including concurrent calls. Different loaders do not share sets. Treat the shared set and its clips as read-only; clone a clip before editing it. Failed loads are not cached. The cache key is the exact URL string passed in: `'./x.glb'` and `'x.glb'` are separate entries, and a cached relative URL is not resolved again if the page address changes. Sets loaded by the default loader stay cached for the life of the page unless cleared with [`clearClipSetCache`](#clearclipsetcacheurl-options); a load that never settles also stays cached until cleared.
+
+### `clearClipSetCache(url, options?)`
+
+```ts
+function clearClipSetCache(url: string, options?: LoadClipSetOptions): void;
+```
+
+Drops one cache entry. Pass the same URL and, if applicable, the same custom loader. The next load parses a new set. This does not mutate sets already held by callers or cancel a pending load. Clear an entry before reloading if you changed the custom loader's settings for the same URL.
+
 ### `clipSetFromGltf(gltf)`
 
 ```ts
@@ -361,7 +370,7 @@ clipSetUrl('male', '/animations/?v=2'); // '/animations/rocketbox-anims-male.glb
 ### `clipSkeletonFor(avatar)`
 
 ```ts
-function clipSkeletonFor(avatar: Avatar | Object3D): ClipSkeleton | null;
+function clipSkeletonFor(avatar: AvatarTarget): ClipSkeleton | null;
 ```
 
 `'female'` or `'male'` when the avatar is built on that clip set's skeleton (leg length within 0.5 % of the reference rig's, see [`CLIP_RIG_LEG_LENGTHS`](#clip_rig_leg_lengths)), else `null` (children: choose by gender, as in the example above). Four women use the male skeleton (`Police_Female_01`, `Fire_Female_01` to `03`), and this finds the male set for them.
@@ -408,7 +417,7 @@ The clip's [`ClipInfo`](#clipinfo), or `null` when there is no such clip or it c
 #### `scaleFor(avatar)`
 
 ```ts
-scaleFor(avatar: Avatar | Object3D): number;
+scaleFor(avatar: AvatarTarget): number;
 ```
 
 How much the pelvis track must be scaled for this avatar: its hip height over the clips' rig's, so the feet meet the ground as they did on the rig. `1` when either height is unknown, and also when the scale is within 0.5 % of 1 (the same skeleton plays as stored).
@@ -416,7 +425,7 @@ How much the pelvis track must be scaled for this avatar: its hip height over th
 #### `clipFor(name, avatar)`
 
 ```ts
-clipFor(name: string, avatar: Avatar | Object3D): AnimationClip | undefined;
+clipFor(name: string, avatar: AvatarTarget): AnimationClip | undefined;
 ```
 
 The clip with its pelvis track scaled to the avatar (see `scaleFor`), cached per clip and scale; the stored clip itself when no scaling is needed, and `undefined` when there is no clip of that name.
@@ -434,10 +443,10 @@ The info is in the file as glTF extras. GLTFLoader copies them to `clip.userData
 ### `restMeasures(avatar)`
 
 ```ts
-function restMeasures(target: Avatar | Object3D): RestMeasures | null;
+function restMeasures(target: AvatarTarget): RestMeasures | null;
 ```
 
-The [`RestMeasures`](#restmeasures) of the bind pose, in metres, read from the skin (unchanged while the avatar plays), or `null` without `Bip01 Pelvis`, `Bip01 L Foot` and `Bip01 L Toe0`. `target` is an `Avatar` or any object whose descendants hold the skinned mesh.
+The [`RestMeasures`](#restmeasures) of the bind pose, in metres, read from the skin (unchanged while the avatar plays), or `null` without `Bip01 Pelvis`, `Bip01 L Foot` and `Bip01 L Toe0`. `target` is a scene handle (see [`AvatarTarget`](#avatartarget)) or a three.js object whose descendants hold the skinned mesh.
 
 ### `scaleRootMotion(clip, scale)`
 
@@ -536,6 +545,14 @@ The levels the pipeline writes for every avatar, as `<id>.<lod>.glb`:
 | `full` | 1024 px | full | 175 |
 
 `AvatarRef.lod` takes any of them; `mid` is the default.
+
+### `AvatarTarget`
+
+```ts
+type AvatarTarget = Object3D | { readonly scene: Object3D };
+```
+
+The animator, clip helpers and LOD accept a bare three.js object or a scene handle, including an avatar from another copy of the package.
 
 ### `AvatarRef`
 
