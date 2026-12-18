@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - The demo's level picker says what each level is (texture size, triangles, face shapes from `report.json`), with a sentence under the picker; `full` is spelled out as `mid` plus extra face shapes, not the highest detail. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#186](https://github.com/ch-bas/rocketbox-threejs/pull/186), [#180](https://github.com/ch-bas/rocketbox-threejs/issues/180)).
+- `FaceExpression` sets seven named facial expressions (neutral, happy, sad, angry, surprised, afraid, disgusted) and fades between them, writing only the face shapes it uses, so lip sync and blinks run on top. The weights are in `EXPRESSIONS`, tuned on a woman, a man and a child; the demo's Face shapes card has an Expression picker ([#211](https://github.com/ch-bas/rocketbox-threejs/issues/211)).
 
 ### Changed
 
