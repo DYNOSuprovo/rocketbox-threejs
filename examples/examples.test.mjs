@@ -164,7 +164,7 @@ test('CI runs the renderer smoke test on the vite-library build', () => {
   const smoke = read('vite-library', 'smoke-test.mjs');
   for (const mode of ['webgl', 'webgpu', 'webgpu-webgl']) assert.ok(smoke.includes(`'${mode}'`), `the smoke test skips ${mode}`);
   const step = ci.match(
-    /- name: Renderer smoke test \(WebGLRenderer, WebGPURenderer\)\n\s+if: matrix\.example == 'vite-library'\n\s+timeout-minutes: \d+\n\s+run: node smoke-test\.mjs\n/,
+    /- name: Renderer smoke test \(WebGLRenderer, WebGPURenderer\)\n\s+if: matrix\.example == 'vite-library'\n\s+timeout-minutes: \d+\n\s+run: node smoke-test\.mjs --no-webgpu\n/,
   );
   assert.ok(step, 'no smoke test step for vite-library');
   // after the source build, which the smoke test serves

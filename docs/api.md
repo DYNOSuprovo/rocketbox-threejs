@@ -38,7 +38,7 @@ import {
 
 ## Renderers
 
-The library draws nothing itself: it loads, poses and bounds ordinary `SkinnedMesh` objects, so it works with `WebGLRenderer` (three r160 or later) and with three's `WebGPURenderer`. `WebGPURenderer` is tested with three r187, on WebGPU and on its WebGL 2 backend (`forceWebGL: true`, which it also falls back to when the browser has no WebGPU): loading, clones, face shapes, the animator with its bounds, hair and shadows look the same as under `WebGLRenderer`. It is not promised on older versions of three.
+The library draws nothing itself: it loads, poses and bounds ordinary `SkinnedMesh` objects, so it works with `WebGLRenderer` (three r160 or later) and with three's `WebGPURenderer`. `WebGPURenderer` is tested with three r187, on WebGPU and on its WebGL 2 backend (`forceWebGL: true`, which it also falls back to when the browser has no WebGPU): loading, clones, face shapes, the animator with its bounds, hair and shadows look the same as under `WebGLRenderer`. CI runs the WebGL 2 backend on every push; the WebGPU backend is checked on a machine with a GPU. It is not promised on older versions of three.
 
 ```js
 import * as THREE from 'three/webgpu';

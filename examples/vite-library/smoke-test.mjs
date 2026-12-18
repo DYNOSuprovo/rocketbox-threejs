@@ -20,14 +20,18 @@
 //   --require-webgpu   fail when three chose its WebGL 2 fallback in the
 //                      webgpu run (for a machine with a GPU)
 //   --no-webgpu        hide navigator.gpu, as a browser without WebGPU:
-//                      the webgpu run must fall back to WebGL 2
+//                      the webgpu run must fall back to WebGL 2. CI passes
+//                      it: the Linux runners' software WebGPU adapter fails
+//                      (buffer limits, a lost instance), so CI tests
+//                      WebGPURenderer on its WebGL 2 backend only
 //   --avatars <dir>    serve the avatars from <dir> (out/'s layout) instead
 //   --shots <dir>      save a screenshot of each run there
 //   --port <n>         serve on this port (default: any free one)
 //
 // Runs Playwright from the repository root's node_modules. Uses the GPU on
 // macOS and SwiftShader elsewhere, as the demo's smoke test does; DEMO_GL
-// picks another ANGLE backend (demo/test-site.mjs). Exits 1 when a check fails.
+// picks another ANGLE backend (demo/test-site.mjs). Chromium's WebGPU flag
+// is on only on macOS or with --require-webgpu. Exits 1 when a check fails.
 
 /* global document, window */
 
@@ -182,10 +186,11 @@ let browser = null;
 try {
   site = await serveStatic({ roots: [DIST], port: Number(option('--port') ?? 0), virtual });
   // The WebGL flags of the demo's checks, plus WebGPU, which Chromium keeps
-  // behind a flag on Linux and in headless mode.
+  // behind a flag in headless mode: on macOS (the GPU) or when asked for.
+  const webgpuFlag = !noWebGPU && (process.platform === 'darwin' || requireWebGPU);
   browser = await chromium.launch({
     headless: true,
-    args: [...browserArgs(), '--enable-unsafe-webgpu'],
+    args: [...browserArgs(), ...(webgpuFlag ? ['--enable-unsafe-webgpu'] : [])],
     ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
   });
   for (const mode of ['webgl', 'webgpu', 'webgpu-webgl']) await run(browser, site, mode);
@@ -197,6 +202,8 @@ try {
 }
 
 const table = [
+  `WebGPU in the browser: ${noWebGPU ? 'hidden (--no-webgpu), so the webgpu run tests the WebGL 2 fallback' : 'available where Chromium offers it'}.`,
+  '',
   '| Run | Renderer used | navigator.gpu | Colours | Pixels moved | Geometries |',
   '| --- | --- | --- | --- | --- | --- |',
   ...summary,

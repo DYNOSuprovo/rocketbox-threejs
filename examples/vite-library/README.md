@@ -47,7 +47,7 @@ Add `?renderer=webgpu` to the page URL (for example `http://localhost:5173/?rend
 
 Naming only `WebGPURenderer` and `PMREMGenerator` from the on-demand import keeps the WebGPU code out of the WebGL page; three's core becomes a chunk the two share, which adds about 6 KB (gzip) to the WebGL page. The library code is the same for both. What changes in `main.js`: `three/webgpu` is imported on demand, `await renderer.init()` runs before the first frame, and the environment map comes from `three/webgpu`'s own `PMREMGenerator`. Vite resolves `three` and `three/webgpu` to one copy of three, so the loader, GLTFLoader and the renderer share its classes. One visible difference: `WebGPURenderer` tone maps the background colour, so the backdrop is darker. More in the wiki's [Materials and rendering tips](../../docs/wiki/Materials-and-rendering-tips.md#webgpurenderer).
 
-`node smoke-test.mjs`, after `npm run build:source`, opens the build under the three renderers in headless Chromium with the fixture avatars (it needs the repository's own `npm install` at the root, for Playwright). CI runs it on every push.
+`node smoke-test.mjs`, after `npm run build:source`, opens the build under the three renderers in headless Chromium with the fixture avatars (it needs the repository's own `npm install` at the root, for Playwright). CI runs it on every push with `--no-webgpu`: the runners' software WebGPU fails, so CI tests `WebGPURenderer` on its WebGL 2 backend. On a machine with a GPU, `--require-webgpu` makes sure the WebGPU backend is the one tested.
 
 ## Where the files come from
 

@@ -60,7 +60,7 @@ npm run dev:source                  # or: npm run build:source
 ```bash
 cd examples/vite-library
 npm run build:source
-node smoke-test.mjs                 # --require-webgpu on a machine with a GPU
+node smoke-test.mjs                 # --require-webgpu on a machine with a GPU, --no-webgpu as CI runs it
 ```
 
 Each example installs into its own `node_modules/`; neither those nor `dist/` are committed.
@@ -77,4 +77,4 @@ Pinned in each example:
 
 ## How they were checked
 
-Each example was run in headless Chromium against the converted files: the screenshots above are from those runs. The Vite and React Three Fiber examples were built, and their clean-up was checked through `renderer.info.memory` (geometries back to 0 after disposing); the avatar table's GPU counts stay the same after switching between ten avatars and back. The `vite-library` renderer smoke test runs in CI on every push (see above); on the runners, which have no GPU, `?renderer=webgpu` falls back to the WebGL 2 backend unless Chromium offers a WebGPU adapter, and the job's summary says which ran. The face tracking smoke test checks camera start, stop and source switching using Chromium's fake camera; checking actual tracking quality still needs a webcam.
+Each example was run in headless Chromium against the converted files: the screenshots above are from those runs. The Vite and React Three Fiber examples were built, and their clean-up was checked through `renderer.info.memory` (geometries back to 0 after disposing); the avatar table's GPU counts stay the same after switching between ten avatars and back. The `vite-library` renderer smoke test runs in CI on every push (see above); the runners have no GPU and their software WebGPU fails, so CI hides WebGPU (`--no-webgpu`) and `?renderer=webgpu` tests `WebGPURenderer` on its WebGL 2 backend. The WebGPU backend itself was checked on a Mac with `--require-webgpu`. The face tracking smoke test checks camera start, stop and source switching using Chromium's fake camera; checking actual tracking quality still needs a webcam.

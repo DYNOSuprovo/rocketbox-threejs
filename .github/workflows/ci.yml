@@ -98,9 +98,11 @@ jobs:
       # WebGLRenderer, WebGPURenderer (?renderer=webgpu) and WebGPURenderer
       # forced onto its WebGL 2 backend, on the build just made from this
       # commit's src/lib/, with the fixture avatars (demo/fixture/). The
-      # runner has no GPU: WebGL runs on SwiftShader, and ?renderer=webgpu
-      # gets the WebGPU backend only when Chromium offers an adapter, else
-      # the same WebGL 2 fallback. The step summary says which ran.
+      # runner has no GPU: WebGL runs on SwiftShader, and its software
+      # WebGPU adapter fails (buffer limits, a lost instance), so
+      # --no-webgpu hides WebGPU and ?renderer=webgpu tests WebGPURenderer's
+      # WebGL 2 fallback. The WebGPU backend is checked locally, on a GPU,
+      # with --require-webgpu.
       - name: Install the repository's tools (renderer smoke test)
         if: matrix.example == 'vite-library'
         working-directory: .
@@ -128,4 +130,4 @@ jobs:
       - name: Renderer smoke test (WebGLRenderer, WebGPURenderer)
         if: matrix.example == 'vite-library'
         timeout-minutes: 10
-        run: node smoke-test.mjs
+        run: node smoke-test.mjs --no-webgpu
