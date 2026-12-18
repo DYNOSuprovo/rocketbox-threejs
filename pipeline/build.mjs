@@ -273,19 +273,37 @@ function meshoptKeepMorphNormals() {
   };
 }
 
+function encodeTextures(size) {
+  return [
+    textureCompress({
+      encoder: sharp, targetFormat: TEXTURE_FORMAT, resize: [size, size],
+      quality: QUALITY.normal, slots: /^normalTexture$/,
+    }),
+    textureCompress({
+      encoder: sharp, targetFormat: TEXTURE_FORMAT, resize: [size, size],
+      quality: QUALITY.color, slots: /^(baseColorTexture|metallicRoughnessTexture)$/,
+    }),
+  ];
+}
+
 // Levels that share a texture size (`mid` and `full`, both 1024) encode the
 // same source textures at the same quality, so the encoded images are
 // byte-identical: keep the first level's and swap them into the next instead
 // of resizing and encoding again. Matched by name, in order, so two textures
-// that share a name keep their own images.
-function reuseTextures(encoded) {
-  return (doc) => {
-    const byName = new Map();
-    for (const t of encoded) byName.set(t.name, [...(byName.get(t.name) ?? []), t]);
-    for (const texture of doc.getRoot().listTextures()) {
-      const match = byName.get(texture.getName())?.shift();
-      if (!match) throw new Error(`texture ${texture.getName()}: no encoded image to reuse`);
-      texture.setImage(match.image).setMimeType(match.mimeType);
+// that share a name keep their own images. The cache is keyed by size alone,
+// so it assumes levels sharing a size also share the quality and slots above;
+// a level whose texture names differ from the cached level's (say a future
+// simplified 1024 level) falls back to encoding its own.
+function reuseTextures(encoded, size) {
+  return async (doc) => {
+    const names = doc.getRoot().listTextures().map((t) => t.getName());
+    const cached = encoded.map((t) => t.name);
+    if (names.length !== cached.length || names.some((name, i) => name !== cached[i])) {
+      await doc.transform(...encodeTextures(size));
+      return;
+    }
+    for (const [i, texture] of doc.getRoot().listTextures().entries()) {
+      texture.setImage(encoded[i].image).setMimeType(encoded[i].mimeType);
     }
     // textureCompress declares this for WebP images; the swap has to as well.
     if (encoded.some((t) => t.mimeType === 'image/webp')) {
@@ -303,20 +321,8 @@ async function optimise(io, name, lod, opts, morphs, textureCache) {
     steps.push(weld(), simplify({ simplifier: MeshoptSimplifier, ...opts.simplify }));
   }
   const encoded = textureCache.get(opts.texture);
-  if (encoded) {
-    steps.push(reuseTextures(encoded));
-  } else {
-    steps.push(
-      textureCompress({
-        encoder: sharp, targetFormat: TEXTURE_FORMAT, resize: [opts.texture, opts.texture],
-        quality: QUALITY.normal, slots: /^normalTexture$/,
-      }),
-      textureCompress({
-        encoder: sharp, targetFormat: TEXTURE_FORMAT, resize: [opts.texture, opts.texture],
-        quality: QUALITY.color, slots: /^(baseColorTexture|metallicRoughnessTexture)$/,
-      }),
-    );
-  }
+  if (encoded) steps.push(reuseTextures(encoded, opts.texture));
+  else steps.push(...encodeTextures(opts.texture));
   steps.push(meshoptKeepMorphNormals(), prune());
   await doc.transform(...steps);
   if (!encoded) {

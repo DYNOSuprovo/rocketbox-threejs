@@ -175,4 +175,4 @@ Each entry also has the avatar's category, gender, age and profession, its thumb
 
 ## Time
 
-Per avatar, from `out/report.json` (the last run of each step, on an Apple M3 Pro): Blender 6.8 s on average (at most 13.5 s), and 4.9 s (at most 8.7 s) to optimise all four levels, make the thumbnail and measure the gzip sizes. A clean build of all 115 avatars with `--jobs 4` took 216 s of wall time.
+Per avatar, from `out/report.json` (the last run of each step, on an Apple M3 Pro): Blender 6.8 s on average (at most 13.5 s), and 4.9 s (at most 8.7 s) to optimise all four levels, make the thumbnail and measure the gzip sizes. That optimise figure predates the raw export's gzip measurement being dropped and `full` reusing the textures `mid` encoded at the same size, so current runs are faster. A clean build of all 115 avatars with `--jobs 4` took 216 s of wall time.
