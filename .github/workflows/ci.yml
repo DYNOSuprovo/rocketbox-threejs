@@ -89,3 +89,38 @@ jobs:
 
       - name: Build on the repository's loader
         run: npm run build:source
+
+      # vite-library in headless Chromium under each renderer it offers:
+      # WebGLRenderer, WebGPURenderer (?renderer=webgpu) and WebGPURenderer
+      # forced onto its WebGL 2 backend, on the build just made from this
+      # commit's src/lib/, with the fixture avatars (demo/fixture/). The
+      # runner has no GPU: WebGL runs on SwiftShader, and ?renderer=webgpu
+      # gets the WebGPU backend only when Chromium offers an adapter, else
+      # the same WebGL 2 fallback. The step summary says which ran.
+      - name: Install the repository's tools (renderer smoke test)
+        if: matrix.example == 'vite-library'
+        working-directory: .
+        run: npm ci --no-audit --no-fund
+
+      - name: Playwright version
+        if: matrix.example == 'vite-library'
+        id: playwright
+        working-directory: .
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the Playwright browser
+        if: matrix.example == 'vite-library'
+        id: browser-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}-chromium-headless-shell
+
+      - name: Download the Playwright browser
+        if: matrix.example == 'vite-library' && steps.browser-cache.outputs.cache-hit != 'true'
+        working-directory: .
+        run: npx playwright install chromium --only-shell
+
+      - name: Renderer smoke test (WebGLRenderer, WebGPURenderer)
+        if: matrix.example == 'vite-library'
+        run: node smoke-test.mjs

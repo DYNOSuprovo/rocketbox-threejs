@@ -1,0 +1,192 @@
+#!/usr/bin/env node
+// Browser smoke test of this example's build under each renderer it offers:
+//
+//   webgl         WebGLRenderer (no ?renderer=)
+//   webgpu        WebGPURenderer (?renderer=webgpu): WebGPU when the browser
+//                 has an adapter, else three falls back to WebGL 2 by itself
+//   webgpu-webgl  WebGPURenderer forced onto its WebGL 2 backend
+//                 (?renderer=webgpu-webgl): node materials, always testable
+//
+// For each, it loads the page with the fixture avatars (demo/fixture/), waits
+// for the crowd, and fails on a console error, a page error, a failed or
+// refused request, an empty canvas, a crowd that does not move between two
+// frames (the animator, skinning and the bounds the culling reads), or GPU
+// geometry left after "Dispose everything".
+//
+//   cd examples/vite-library && npm run build:source && node smoke-test.mjs
+//
+// Options:
+//   --require-webgpu   fail when the webgpu run gets no WebGPU adapter
+//                      (for a machine with a GPU; CI runners have none)
+//   --avatars <dir>    serve the avatars from <dir> (out/'s layout) instead
+//   --shots <dir>      save a screenshot of each run there
+//   --port <n>         serve on this port (default: any free one)
+//
+// Runs Playwright from the repository root's node_modules. Uses the GPU on
+// macOS and SwiftShader elsewhere, as the demo's smoke test does; DEMO_GL
+// picks another ANGLE backend (demo/test-site.mjs). Exits 1 when a check fails.
+
+/* global document, window, navigator */
+
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { chromium } from 'playwright';
+import sharp from 'sharp';
+import { browserArgs, canvasVerdict, FIXTURE, serveStatic } from '../../demo/test-site.mjs';
+
+const HERE = import.meta.dirname;
+const DIST = join(HERE, 'dist');
+const TIMEOUT = 60_000;
+
+const argv = process.argv.slice(2);
+const option = (name) => {
+  const i = argv.indexOf(name);
+  return i < 0 ? null : (argv[i + 1] ?? null);
+};
+const requireWebGPU = argv.includes('--require-webgpu');
+const avatarDir = resolve(option('--avatars') ?? FIXTURE);
+const shots = option('--shots');
+if (shots) mkdirSync(shots, { recursive: true });
+
+if (!existsSync(join(DIST, 'index.html'))) {
+  console.error(`no ${join(DIST, 'index.html')}: run \`npm run build:source\` (or \`npm run build\`) first`);
+  process.exit(1);
+}
+
+const problems = [];
+const fail = (what) => {
+  problems.push(what);
+  console.log(`FAIL ${what}`);
+};
+const check = (what, passed, detail) =>
+  passed ? console.log(`ok   ${what}`) : fail(detail === undefined ? what : `${what}: ${detail}`);
+
+// dist/ at the root, the avatar files under ./avatars/, where the page looks by default.
+const site = await serveStatic({
+  roots: [DIST],
+  port: Number(option('--port') ?? 0),
+  virtual: (path) => (path.startsWith('avatars/') ? { file: join(avatarDir, path.slice('avatars/'.length)) } : null),
+});
+const origin = new URL(site.url).origin;
+
+// The WebGL flags of the demo's checks, plus WebGPU, which Chromium keeps
+// behind a flag on Linux and in headless mode.
+const browser = await chromium.launch({
+  headless: true,
+  args: [...browserArgs(), '--enable-unsafe-webgpu'],
+  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+});
+
+/** The page's pixels as RGBA, from a screenshot: the same way for a WebGL and a WebGPU canvas. */
+async function pixels(page) {
+  const { data } = await sharp(await page.screenshot({ type: 'png' }))
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return data;
+}
+
+/** The share of pixels that differ by more than a little between two shots. */
+function changed(a, b) {
+  let moved = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) moved += 1;
+  }
+  return moved / (a.length / 4);
+}
+
+const summary = [];
+
+async function run(mode) {
+  const context = await browser.newContext({ viewport: { width: 960, height: 600 } });
+  // Nothing leaves the machine.
+  await context.route(
+    (url) => url.origin !== origin,
+    (route) => route.fulfill({ status: 404, body: '' }),
+  );
+  const page = await context.newPage();
+  const label = (what) => `${mode}: ${what}`;
+  page.on('console', (m) => {
+    if (m.type() === 'error') fail(label(`console error: ${m.text()}`));
+  });
+  page.on('pageerror', (e) => fail(label(`page error: ${e.message}`)));
+  page.on('requestfailed', (r) => fail(label(`request failed: ${r.url()} (${r.failure()?.errorText ?? 'no reason'})`)));
+  page.on('response', (r) => {
+    if (r.status() >= 400) fail(label(`request refused: ${r.url()} (HTTP ${r.status()})`));
+  });
+  try {
+    await page.goto(mode === 'webgl' ? site.url : `${site.url}?renderer=${mode}`, { waitUntil: 'load' });
+    const adapter = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
+    const ready = await page
+      .waitForFunction(() => document.body.dataset.ready === 'true' && window.__exampleInfo?.mid >= 0, null, {
+        timeout: TIMEOUT,
+      })
+      .then(() => true)
+      .catch(() => false);
+    check(label('the crowd loaded'), ready, await page.locator('#status').innerText());
+    if (!ready) return;
+
+    const info = await page.evaluate(() => window.__exampleInfo);
+    const expected = mode === 'webgpu' ? (adapter ? 'webgpu' : 'webgpu-webgl') : mode;
+    check(label(`it draws with ${expected}`), info.renderer === expected, `it draws with ${info.renderer}`);
+    if (mode === 'webgpu' && requireWebGPU) check(label('the browser has a WebGPU adapter'), adapter);
+    check(label('20 people show'), info.mid + info.low === 20, JSON.stringify(info));
+
+    // The status line changes as the crowd animates: out of the shots.
+    await page.locator('#panel').evaluate((panel) => (panel.style.visibility = 'hidden'));
+    await page.waitForTimeout(300);
+    const first = await pixels(page);
+    await page.waitForTimeout(1000);
+    const second = await pixels(page);
+    const verdict = canvasVerdict(second);
+    check(
+      label('the canvas shows a scene'),
+      !verdict.empty,
+      `${verdict.colours} colours, ${(verdict.drawn * 100).toFixed(1)}% drawn`,
+    );
+    const moved = changed(first, second);
+    check(label('the people move from frame to frame'), moved > 0.0005, `${(moved * 100).toFixed(3)}% of pixels changed`);
+    if (shots) await page.screenshot({ path: join(shots, `${mode}.png`) });
+
+    await page.locator('#panel').evaluate((panel) => (panel.style.visibility = ''));
+    await page.locator('#unmount').click();
+    const after = await page.evaluate(() => window.__exampleInfo);
+    // WebGPURenderer (three r187) counts one geometry of its own from its
+    // first frame, even of an empty scene, until renderer.dispose().
+    const own = mode === 'webgl' ? 0 : 1;
+    check(
+      label(`dispose frees every geometry (the renderer's own ${own} left)`),
+      after.disposed === true && after.geometries === own,
+      JSON.stringify(after),
+    );
+    summary.push(
+      `| ${mode} | ${info.renderer} | ${adapter ? 'yes' : 'no'} | ${verdict.colours} | ${(moved * 100).toFixed(2)}% | ${info.geometries} to ${after.geometries} |`,
+    );
+  } finally {
+    await context.close();
+  }
+}
+
+try {
+  for (const mode of ['webgl', 'webgpu', 'webgpu-webgl']) await run(mode);
+} catch (error) {
+  fail(`the test stopped: ${error.stack ?? error}`);
+} finally {
+  await browser.close();
+  await site.close();
+}
+
+const table = [
+  '| Run | Renderer used | WebGPU adapter | Colours | Pixels moved | Geometries |',
+  '| --- | --- | --- | --- | --- | --- |',
+  ...summary,
+].join('\n');
+console.log(`\n${table}\n`);
+if (process.env.GITHUB_STEP_SUMMARY) {
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### vite-library under each renderer\n\n${table}\n\n`);
+}
+if (problems.length) {
+  console.log(`${problems.length} check(s) failed`);
+  process.exit(1);
+}
+console.log('All checks passed');

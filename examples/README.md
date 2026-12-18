@@ -5,7 +5,7 @@ Small, self-contained examples to copy from. Each folder runs on its own and has
 | Example | Shows | Build step |
 | --- | --- | --- |
 | [`plain-html/`](plain-html/) | One HTML file: three.js from a CDN, `GLTFLoader` + `MeshoptDecoder`, face shapes moved by sliders | none |
-| [`vite-library/`](vite-library/) | The `rocketbox-threejs` loader: `loadAvatar`, `setMorph`, `AvatarAnimator`, `avatarLod` with two levels, a crowd of 20 from `clone()`, `dispose()` | Vite |
+| [`vite-library/`](vite-library/) | The `rocketbox-threejs` loader: `loadAvatar`, `setMorph`, `AvatarAnimator`, `avatarLod` with two levels, a crowd of 20 from `clone()`, `dispose()`; `?renderer=webgpu` draws it with three's `WebGPURenderer` | Vite |
 | [`react-three-fiber/`](react-three-fiber/) | React Three Fiber: load once, clone per instance, face shapes from React state, clean disposal under StrictMode | Vite |
 | [`face-tracking/`](face-tracking/) | MediaPipe Face Landmarker blendshapes mapped to the avatar's `AK_…` shapes, from a webcam or a fake input | none |
 | [`react-avatar-table/`](react-avatar-table/) | All 115 avatars in a searchable, sortable, paged table built with [FrontFamily](https://frontfamily.com), next to a three.js viewer with every control of the demo's: levels of detail, lip sync, lighting, all the clips, face shapes, stats and the code to copy; the previous avatar is disposed on every switch | Vite |
@@ -55,6 +55,14 @@ npm run dev:source                  # or: npm run build:source
 
 `node --test examples/examples.test.mjs` checks that the three examples keep both ways.
 
+`vite-library` also has a browser smoke test, which CI runs on its source build: it opens the page with `WebGLRenderer`, with `WebGPURenderer` (`?renderer=webgpu`) and with `WebGPURenderer` on its WebGL 2 backend (`?renderer=webgpu-webgl`), using the fixture avatars in `demo/fixture/`, and fails on an error, an empty canvas, a crowd that does not move or geometry left after "Dispose everything". It needs the repository's own `npm install` (for Playwright) at the root:
+
+```bash
+cd examples/vite-library
+npm run build:source
+node smoke-test.mjs                 # --require-webgpu on a machine with a GPU
+```
+
 Each example installs into its own `node_modules/`; neither those nor `dist/` are committed.
 
 ## Versions
@@ -69,4 +77,4 @@ Pinned in each example:
 
 ## How they were checked
 
-Each example was run in headless Chromium against the converted files: the screenshots above are from those runs. The Vite and React Three Fiber examples were built, and their clean-up was checked through `renderer.info.memory` (geometries back to 0 after disposing); the avatar table's GPU counts stay the same after switching between ten avatars and back. The face tracking smoke test checks camera start, stop and source switching using Chromium's fake camera; checking actual tracking quality still needs a webcam.
+Each example was run in headless Chromium against the converted files: the screenshots above are from those runs. The Vite and React Three Fiber examples were built, and their clean-up was checked through `renderer.info.memory` (geometries back to 0 after disposing); the avatar table's GPU counts stay the same after switching between ten avatars and back. The `vite-library` renderer smoke test runs in CI on every push (see above); on the runners, which have no GPU, `?renderer=webgpu` falls back to the WebGL 2 backend unless Chromium offers a WebGPU adapter, and the job's summary says which ran. The face tracking smoke test checks camera start, stop and source switching using Chromium's fake camera; checking actual tracking quality still needs a webcam.
