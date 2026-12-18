@@ -342,8 +342,25 @@ try {
   if (opened && cards.length > 1) {
     // The next avatar: in the fixture, the other skeleton and its clip set.
     const next = cards[1];
+    // Pick an expression and step on while a second one is still fading in:
+    // the next avatar must show the second expression whole, nothing of the first.
+    await page.selectOption('#expression', 'happy');
+    await page.waitForTimeout(500);
+    await page.selectOption('#expression', 'surprised');
+    await page.waitForTimeout(100);
     await page.locator('#next').click();
     await shown(next);
+    const slider = (name) => page.locator(`#m-${name}`).inputValue().then(Number);
+    const face = { select: await page.inputValue('#expression'), smile: await slider('AK_44_MouthSmileLeft'), jaw: await slider('AK_25_JawOpen') };
+    check('an expression fading when the avatar changes lands whole on the next one',
+      face.select === 'surprised' && face.smile === 0 && face.jaw === 0.5, JSON.stringify(face));
+    // A slider moved off the expression: the picker says Custom, and picking the expression again re-applies it.
+    await page.locator('#m-AK_25_JawOpen').fill('0.2');
+    const custom = await page.inputValue('#expression');
+    await page.selectOption('#expression', 'surprised');
+    await page.waitForFunction(() => document.getElementById('m-AK_25_JawOpen').value === '0.5', null, { timeout: 5000 }).catch(() => {});
+    check('a slider tweak makes the picker say Custom, and the expression re-applies',
+      custom === 'custom' && (await slider('AK_25_JawOpen')) === 0.5, JSON.stringify({ custom, jaw: await slider('AK_25_JawOpen') }));
   }
 
   // ---------- back ----------

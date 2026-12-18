@@ -8,6 +8,8 @@ import {
   AvatarAnimator,
   CLIP_RIG_LEG_LENGTHS,
   ClipSet,
+  EXPRESSIONS,
+  FaceExpression,
   avatarFromGltf,
   avatarLod,
   avatarUrl,
@@ -30,6 +32,7 @@ import {
 - [Loading](#loading): `loadAvatar`, `avatarFromGltf`, `avatarUrl`, `defaultAvatarLoader`
 - [`Avatar`](#avatar)
 - [`AvatarAnimator`](#avataranimator)
+- [Face expressions](#face-expressions): `FaceExpression`, `EXPRESSIONS`
 - [`avatarLod`](#avatarlod)
 - [`boneKey`](#bonekey)
 - [Clip sets](#clip-sets): `loadClipSet`, `clearClipSetCache`, `clipSetFromGltf`, `clipSetUrl`, `clipSkeletonFor`, `ClipSet`, `clipInfo`, `restMeasures`, `scaleRootMotion`, `CLIP_RIG_LEG_LENGTHS`
@@ -361,6 +364,83 @@ Why this and not something simpler, measured in Chromium on an Apple M3 Pro, `Fe
 | `frustumCulled = false` | 0 | 0 | 0, 801 draw calls, 19.7 ms a frame; a `Raycaster` still misses the avatar |
 
 The first column of numbers is the cost of keeping the bounds; a whole frame (update and draw) takes 0.8 ms for one avatar and 16 to 18 ms for 200 on screen whichever way the bounds are kept, except for the 137 ms of recomputing them.
+
+## Face expressions
+
+Seven named expressions, made of ARKit face shapes, and a class that fades between them. The shapes are on every avatar at every level, including the three rigs without face bones.
+
+![Seven expressions on Female_Adult_01, Male_Adult_01 and Female_Child_01 at mid, 256 px a face](images/expressions.webp)
+
+```ts
+import { FaceExpression } from 'rocketbox-threejs';
+
+const face = new FaceExpression(avatar);
+face.set('happy'); // fades in over 0.3 s
+face.set('surprised', { fade: 0.15, weight: 0.7 });
+
+// each frame
+face.update(delta);
+```
+
+### `FaceExpression`
+
+```ts
+class FaceExpression {
+  constructor(avatar: Avatar);
+  readonly avatar: Avatar;
+  readonly fading: boolean;
+  set(expression: ExpressionName | Readonly<Record<string, number>>, options?: ExpressionSetOptions): void;
+  update(delta: number): void;
+  dispose(): void;
+}
+```
+
+Sets an expression on one avatar. It writes only the shapes the expression uses, so visemes from lip sync, blinks and your own `setMorph` calls on other shapes keep their values. `fading` is `true` while a fade runs.
+
+#### `set(expression, options?)`
+
+Fades from the face as it is to `expression`: a name from [`EXPRESSIONS`](#expressions) or a table of weights by the file's own shape names (`{ AK_25_JawOpen: 0.4 }`; names the file does not have are skipped). Each shape starts from the value it has, so a second `set` during a fade turns it round without a jump. Shapes of the last expression that the new one does not use fade to 0, and are then left alone. `neutral` holds no shapes, so it fades the last expression out. The options are [`ExpressionSetOptions`](#expressionsetoptions): `weight` scales every shape (the result is clamped to 0 to 1), `fade` is in seconds (default 0.3; 0, a negative number, `NaN` or `Infinity` set the expression at once). Throws a `RangeError` for an unknown name.
+
+#### `update(delta)`
+
+Moves a fade on by `delta` seconds; call it each frame. Between fades it writes nothing.
+
+**A shape two things write:** an expression and lip sync can both use a shape (`surprised` opens the jaw with `AK_25_JawOpen`, and so do the visemes' mouths). The later write wins. While a fade runs, `update` writes the expression's shapes each call, so call it before your lip sync if the mouth should win; once the fade is over, it leaves them alone until the next `set`.
+
+#### `dispose()`
+
+Sets the shapes it holds back to 0 at once, without a fade, and stops: `set` and `update` do nothing after it. Other shapes keep their values. Calling it twice does nothing. It does not dispose the avatar.
+
+#### One face, one `FaceExpression`
+
+Use one `FaceExpression` per avatar. Two on the same avatar each think they hold their shapes, so they write over each other and neither fades the other's shapes out. The same goes for a copy: `avatar.clone()` taken during a fade keeps the half-faded weights, and a new `FaceExpression` on the clone holds nothing, so setting `neutral` there does not clear them; call `resetMorphs()` on the clone first, or set the expression you want with `fade: 0`.
+
+### `EXPRESSIONS`
+
+```ts
+const EXPRESSIONS: Readonly<Record<ExpressionName, Readonly<Record<string, number>>>>;
+```
+
+The weights of each named expression, by ARKit shape name (`AK_44_MouthSmileLeft: 1`). They were tuned by renders like the one above, on a woman, a man and a child at `mid`, and checked at `low` (the cut-down faces show the same expressions) and on Female_Adult_16, Police_Female_01 and Police_Male_02, whose rigs lack the face bones: the shapes are there and move, though a burqa, a visor or a balaclava hides most of the face. No expression uses the blink or gaze shapes (`AK_09_EyeBlinkLeft`, `AK_11_EyeLookDownLeft` and the other `EyeBlink` and `EyeLook` shapes), so a blinker and a look-at can run on top at any time: happy narrows the eyes with `EyeSquint`, not with a half blink. Copy a table and change it to make your own:
+
+```ts
+face.set({ ...EXPRESSIONS.happy, AK_25_JawOpen: 0.3 }); // a broader smile
+```
+
+### `ExpressionName`
+
+```ts
+type ExpressionName = 'neutral' | 'happy' | 'sad' | 'angry' | 'surprised' | 'afraid' | 'disgusted';
+```
+
+### `ExpressionSetOptions`
+
+```ts
+interface ExpressionSetOptions {
+  weight?: number;
+  fade?: number;
+}
+```
 
 ## `avatarLod`
 

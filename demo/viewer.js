@@ -1,7 +1,7 @@
 // The 3D viewer: one renderer for the page's life, one avatar at a time,
 // loaded and freed through the rocketbox-threejs library.
 
-import { AvatarAnimator, clipSetUrl, clipSkeletonFor, loadAvatar, loadClipSet } from 'rocketbox-threejs';
+import { AvatarAnimator, EXPRESSIONS, FaceExpression, clipSetUrl, clipSkeletonFor, loadAvatar, loadClipSet } from 'rocketbox-threejs';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -105,6 +105,8 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   const weights = faceWeights(firstParams); // face slider values, kept across avatars
   let talking = false;
   let talkStart = 0;
+  let face = null; // the Expression picker's FaceExpression on the current avatar
+  const expressionShapes = [...new Set(Object.values(EXPRESSIONS).flatMap(Object.keys))];
   const seconds = () => performance.now() / 1000;
   let lastTick = seconds();
 
@@ -154,6 +156,10 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
         out.textContent = Number(input.value).toFixed(2);
         input.addEventListener('input', () => {
           const w = Number(input.value);
+          landFade(); // so the fade does not pull the slider back
+          input.value = String(w);
+          // a slider moved off the picked expression: the picker says Custom, and picking it again re-applies it
+          if (expressionShapes.includes(name) && $('expression').value !== 'neutral') $('expression').value = 'custom';
           if (w === 0) weights.delete(name);
           else weights.set(name, w);
           out.textContent = w.toFixed(2);
@@ -168,7 +174,36 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     $('face-card').hidden = groups.length === 0;
   }
 
+  // The Expression picker: fade to it, and move the sliders with the face.
+  function setExpression(name, fade = reducedMotion.matches ? 0 : 0.4) {
+    face?.set(name, { fade });
+    syncSliders();
+  }
+
+  // Ends a running fade at once, so its values are where the sliders and the next avatar pick up.
+  function landFade() {
+    if (!face?.fading) return;
+    face.update(Infinity);
+    syncSliders();
+  }
+
+  function syncSliders() {
+    for (const name of expressionShapes) {
+      const w = current?.avatar.getMorph(name);
+      if (w === undefined) continue;
+      if (w === 0) weights.delete(name);
+      else weights.set(name, w);
+      const input = $(`m-${name}`);
+      if (!input) continue;
+      input.value = String(w);
+      input.nextElementSibling.textContent = w.toFixed(2);
+    }
+  }
+
   function resetFace() {
+    $('expression').value = 'neutral';
+    face?.dispose();
+    face = current ? new FaceExpression(current.avatar) : null;
     weights.clear();
     for (const input of document.querySelectorAll('#morphs input')) {
       input.value = '0';
@@ -517,6 +552,8 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       avatar.dispose();
       return;
     }
+    landFade();
+    face = null;
     if (current) {
       current.animator?.dispose();
       current.avatar.dispose();
@@ -540,6 +577,9 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     if (!sameAvatar) frame(avatar.scene);
     buildSliders();
     applyWeights();
+    face = new FaceExpression(avatar);
+    const picked = $('expression').value;
+    if (picked !== 'neutral' && picked !== 'custom') setExpression(picked, 0);
     if (talking) setTalking(true);
     showStats(record, lod, avatar, performance.now() - t0);
     renderer.compile(scene, camera);
@@ -559,6 +599,10 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
     const now = seconds();
     current?.animator?.update(Math.min(0.1, now - lastTick));
+    if (face?.fading) {
+      face.update(Math.min(0.1, now - lastTick));
+      syncSliders();
+    }
     lastTick = now;
     if (talking) talkFrame(now);
     controls.update();
@@ -570,6 +614,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   setLighting('studio');
   $('lighting').addEventListener('change', (e) => setLighting(e.target.value));
   $('reset').addEventListener('click', resetFace);
+  $('expression').addEventListener('change', (e) => setExpression(e.target.value));
   $('anim-loop').addEventListener('click', () => {
     anim.loop = !anim.loop;
     $('anim-loop').setAttribute('aria-pressed', String(anim.loop));
