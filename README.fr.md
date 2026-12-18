@@ -177,6 +177,8 @@ Dans votre application, `npm install ../rocketbox-threejs/src` (ou une dépendan
 export default { resolve: { dedupe: ['three'] } };
 ```
 
+Le chargeur fonctionne aussi avec le `WebGPURenderer` de three : testé avec three r187, sur WebGPU et sur son repli WebGL 2. Importez depuis `three/webgpu`, appelez `await renderer.init()` avant la première image, et vérifiez que `three` et `three/webgpu` sont une seule et même copie de three. Voir [Moteurs de rendu](docs/api.md#renderers).
+
 Les fichiers `.glb` ne sont pas dans git. Récupérez-les dans les [archives de release](#téléchargement), ou compilez-les (voir [Compiler depuis les sources](#compiler-depuis-les-sources)), puis servez-les depuis votre application, par exemple depuis `/avatars/`.
 
 ### Charger un avatar

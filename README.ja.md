@@ -177,6 +177,8 @@ npm run build:lib   # src/dist/ を出力します。クローン直後はこれ
 export default { resolve: { dedupe: ['three'] } };
 ```
 
+ローダーは three の `WebGPURenderer` でも動作します。three r187 で、WebGPU とその WebGL 2 フォールバックの両方でテストしています。`three/webgpu` から import し、最初のフレームの前に `await renderer.init()` を呼び、`three` と `three/webgpu` が同じ 1 つの three になるようにしてください。詳しくは[レンダラー](docs/api.md#renderers)を参照してください。
+
 `.glb` ファイルは git には含まれていません。[リリースの zip](#ダウンロード) から入手するか、自分でビルドし（[ソースからビルドする](#ソースからビルドする)を参照）、たとえば `/avatars/` からアプリで配信してください。
 
 ### アバターを読み込む

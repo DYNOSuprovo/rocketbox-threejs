@@ -177,6 +177,8 @@ npm run build:lib   # 生成 src/dist/；全新检出的仓库在此之前没有
 export default { resolve: { dedupe: ['three'] } };
 ```
 
+加载器也可以与 three 的 `WebGPURenderer` 一起使用：已在 three r187 上测试，包括 WebGPU 及其 WebGL 2 回退。请从 `three/webgpu` 导入，在第一帧之前调用 `await renderer.init()`，并确保 `three` 和 `three/webgpu` 是同一份 three。参见[渲染器](docs/api.md#renderers)。
+
 `.glb` 文件不在 git 中。请从 [Release 压缩包](#下载)获取，或自行构建（见[从源码构建](#从源码构建)），然后由你的应用提供这些文件，例如放在 `/avatars/` 下。
 
 ### 加载虚拟形象

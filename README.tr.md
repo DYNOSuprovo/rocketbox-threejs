@@ -177,6 +177,8 @@ Uygulamanızda `npm install ../rocketbox-threejs/src` çalıştırın (ya da bir
 export default { resolve: { dedupe: ['three'] } };
 ```
 
+Yükleyici three'nin `WebGPURenderer`'ı ile de çalışır: three r187 ile, WebGPU üzerinde ve onun WebGL 2 yedeği üzerinde test edilmiştir. `three/webgpu`'dan içe aktarın, ilk kareden önce `await renderer.init()` çağırın ve `three` ile `three/webgpu`'nun three'nin tek bir kopyası olduğundan emin olun. Bkz. [Oluşturucular](docs/api.md#renderers).
+
 `.glb` dosyaları git'te değildir. Onları [sürüm zip'lerinden](#dosyaları-indirme) alın ya da derleyin (bkz. [Kaynaktan derleme](#kaynaktan-derleme)) ve uygulamanızdan, örneğin `/avatars/` altından sunun.
 
 ### Avatar yükleme

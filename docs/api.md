@@ -37,6 +37,30 @@ import {
 - [`boneKey`](#bonekey)
 - [Clip sets](#clip-sets): `loadClipSet`, `clearClipSetCache`, `clipSetFromGltf`, `clipSetUrl`, `clipSkeletonFor`, `ClipSet`, `clipInfo`, `restMeasures`, `scaleRootMotion`, `CLIP_RIG_LEG_LENGTHS`
 - [Types](#types)
+- [Renderers](#renderers): `WebGLRenderer` and `WebGPURenderer`
+
+## Renderers
+
+The library draws nothing itself: it loads, poses and bounds ordinary `SkinnedMesh` objects, so it works with `WebGLRenderer` (three r160 or later) and with three's `WebGPURenderer`. `WebGPURenderer` is tested with three r187, on WebGPU and on its WebGL 2 backend (`forceWebGL: true`, which it also falls back to when the browser has no WebGPU): loading, clones, face shapes, the animator with its bounds, hair and shadows look the same as under `WebGLRenderer`. CI runs the WebGL 2 backend on every push; the WebGPU backend is checked on a machine with a GPU. It is not promised on older versions of three.
+
+```js
+import * as THREE from 'three/webgpu';
+import { AvatarAnimator, loadAvatar } from 'rocketbox-threejs';
+
+const renderer = new THREE.WebGPURenderer({ antialias: true });
+await renderer.init(); // before the first frame and before a PMREMGenerator
+const pmrem = new THREE.PMREMGenerator(renderer); // three/webgpu's own
+
+const avatar = await loadAvatar({ id: 'Female_Adult_01', baseUrl: '/avatars' });
+scene.add(avatar.scene);
+const animator = new AvatarAnimator(avatar);
+renderer.setAnimationLoop(() => {
+  animator.update(timer.getDelta());
+  renderer.render(scene, camera);
+});
+```
+
+`three/webgpu` and `three` must be one copy of three, the one the loader and GLTFLoader import: with npm and a bundler they are (both build on `three.core.js`); with an import map, point both at the same folder, as three's WebGPU examples do (`"three": ".../build/three.webgpu.js"`). The differences found, and how CI checks this, are in the wiki's [Materials and rendering tips](wiki/Materials-and-rendering-tips.md#webgpurenderer) and [`examples/vite-library`](../examples/vite-library/) (`?renderer=webgpu`).
 
 ## Loading
 

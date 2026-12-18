@@ -177,6 +177,8 @@ In your app, `npm install ../rocketbox-threejs/src` (or a `file:` or workspace d
 export default { resolve: { dedupe: ['three'] } };
 ```
 
+The loader also works with three's `WebGPURenderer`: tested with three r187, on WebGPU and on its WebGL 2 fallback. Import from `three/webgpu`, call `await renderer.init()` before the first frame, and make sure `three` and `three/webgpu` are one copy of three. See [Renderers](docs/api.md#renderers).
+
 The `.glb` files are not in git. Take them from the [release zips](#download), or build them (see [Building from source](#building-from-source)), and serve them from your app, for example from `/avatars/`.
 
 ### Load an avatar
