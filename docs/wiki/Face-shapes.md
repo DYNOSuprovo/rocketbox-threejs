@@ -58,13 +58,13 @@ face.update(delta);
 
 ![The seven expressions on Female_Adult_01, Male_Adult_01 and Female_Child_01 at mid](https://raw.githubusercontent.com/ch-bas/rocketbox-threejs/main/docs/images/expressions.webp)
 
-Each expression is a handful of ARKit shapes with tuned weights (`EXPRESSIONS.happy` and so on). The single shapes are subtle on these faces, a smile alone barely shows at a normal viewing size, so the expressions combine several: happy adds dimples, a little teeth, raised cheeks and softened eyes to the smile; angry lowers the brows and presses the lips into a frown; disgusted wrinkles the nose and lifts one side of the upper lip more than the other. They were tuned by rendering a woman, a man and a child side by side at 256 px a face. The same weights read at `low`:
+Each expression is a handful of ARKit shapes with tuned weights (`EXPRESSIONS.happy` and so on). The single shapes are subtle on these faces, a smile alone barely shows at a normal viewing size, so the expressions combine several: happy adds dimples, a little teeth, raised cheeks and squinted eyes to the smile; angry lowers the brows and presses the lips into a frown; disgusted wrinkles the nose and lifts one side of the upper lip more than the other. They were tuned by rendering a woman, a man and a child side by side at 256 px a face. The same weights read at `low`:
 
 ![The seven expressions at low, and on Police_Male_02](https://raw.githubusercontent.com/ch-bas/rocketbox-threejs/main/docs/images/expressions-low.webp)
 
 They work on Female_Adult_16, Police_Female_01 and Police_Male_02 too, the three rigs without face bones: the shapes are all there. A burqa, a visor and a balaclava hide most of what they do.
 
-Only the shapes an expression uses are written, so lip sync (below), blinks and your own `setMorph` calls on other shapes run on top. Where both write the same shape (`surprised` and the visemes both open the jaw), the later write wins: `update` writes the expression's shapes only while a fade runs, so call it before your lip sync. `face.dispose()` sets the expression's shapes back to 0. The full reference is in [docs/api.md](https://github.com/ch-bas/rocketbox-threejs/blob/main/docs/api.md#face-expressions).
+Only the shapes an expression uses are written, so lip sync (below), blinks and your own `setMorph` calls on other shapes run on top. No expression uses the `EyeBlink` or `EyeLook` shapes, so blinking and eye gaze never fight an expression. Where both write the same shape (`surprised` and the visemes both open the jaw), the later write wins: `update` writes the expression's shapes only while a fade runs, so call it before your lip sync. `face.dispose()` sets the expression's shapes back to 0. The full reference is in [docs/api.md](https://github.com/ch-bas/rocketbox-threejs/blob/main/docs/api.md#face-expressions).
 
 A table of your own works the same way. Shapes add up; `resetMorphs()` sets every shape back to 0.
 
