@@ -13,6 +13,10 @@
       "raw": 312,
       "gzip": 222
     },
+    "dist/avatar-target.js": {
+      "raw": 207,
+      "gzip": 147
+    },
     "dist/avatar.js": {
       "raw": 9944,
       "gzip": 3336

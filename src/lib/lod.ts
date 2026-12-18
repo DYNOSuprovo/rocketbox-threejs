@@ -1,6 +1,5 @@
-import { type Camera, type Object3D, Vector3 } from 'three';
-
-type LodTarget = Object3D | { readonly scene: Object3D };
+import { type Camera, Vector3 } from 'three';
+import { avatarScene, type AvatarTarget } from './avatar-target.js';
 
 export interface AvatarLodDistances {
   /** Beyond this distance (world units, metres for these avatars) the low level shows. */
@@ -17,10 +16,6 @@ const MAX_HYSTERESIS = 0.9;
 const cameraPosition = new Vector3();
 const anchorPosition = new Vector3();
 
-function objectOf(target: LodTarget): Object3D {
-  return 'scene' in target ? target.scene : target;
-}
-
 /**
  * Shows the `mid` or `low` copy of an avatar by its distance to the camera,
  * and hides the other. Call it each frame (or less often); it returns the
@@ -36,18 +31,18 @@ function objectOf(target: LodTarget): Object3D {
  */
 export function avatarLod(
   camera: Camera,
-  avatar: LodTarget,
-  levels: { mid: LodTarget; low: LodTarget },
+  avatar: AvatarTarget,
+  levels: { mid: AvatarTarget; low: AvatarTarget },
   distances: AvatarLodDistances | number,
 ): 'mid' | 'low' {
   const { low: threshold, hysteresis = 0.1 } = typeof distances === 'number' ? { low: distances } : distances;
   if (!(threshold >= 0))
     throw new RangeError(`rocketbox-threejs: avatarLod distance must be 0 or more, got ${threshold}`);
-  const mid = objectOf(levels.mid);
-  const low = objectOf(levels.low);
+  const mid = avatarScene(levels.mid);
+  const low = avatarScene(levels.low);
 
   camera.getWorldPosition(cameraPosition);
-  objectOf(avatar).getWorldPosition(anchorPosition);
+  avatarScene(avatar).getWorldPosition(anchorPosition);
   const distance = cameraPosition.distanceTo(anchorPosition);
 
   const showingLow = low.visible && !mid.visible;

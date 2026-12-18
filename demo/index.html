@@ -26,6 +26,13 @@
     <!-- Visit counter: GoatCounter, no cookies, no personal data. A first load of
          the examples view (#examples, which GoatCounter would not see) counts as "examples". -->
     <script>
+      document.documentElement.classList.add('js');
+      // A blocked entry module cannot restore the static gallery itself.
+      addEventListener('error', (event) => {
+        if (event.target instanceof HTMLScriptElement && event.target.type === 'module') {
+          document.documentElement.classList.remove('js');
+        }
+      }, true);
       window.goatcounter = {
         path: (p) => (location.hash.toLowerCase() === '#examples' && !new URLSearchParams(location.search).has('avatar') ? 'examples' : p),
       };
@@ -42,7 +49,7 @@
         <span>rocketbox-threejs</span>
       </a>
       <nav aria-label="Project">
-        <a href="./#examples" id="examples-link">Examples</a>
+        <a href="https://github.com/ch-bas/rocketbox-threejs/tree/main/examples" id="examples-link">Examples</a>
         <a href="https://github.com/ch-bas/rocketbox-threejs">GitHub</a>
         <a href="https://github.com/ch-bas/rocketbox-threejs/blob/main/CREDITS.md">Credits</a>
       </nav>
@@ -53,9 +60,15 @@
         <div class="intro">
           <h1 id="gallery-title" tabindex="-1">Rocketbox avatars for three.js</h1>
           <p class="lede">Rigged human avatars from Microsoft Rocketbox, as optimised glTF with face shapes, ready for three.js.</p>
-          <p class="hello">
+          <p class="hello" id="gallery-hello">
             New here? Click any avatar to try it, or
             <a href="./#examples" id="examples-intro-link" data-goatcounter-click="examples-intro">see 5 code examples <span aria-hidden="true">→</span></a>
+          </p>
+          <p class="hello" id="gallery-fallback">
+            The interactive gallery and viewer need JavaScript. You can still browse the
+            <a href="https://github.com/ch-bas/rocketbox-threejs#the-avatars">avatar list</a>,
+            <a href="https://github.com/ch-bas/rocketbox-threejs/releases">download release files</a>,
+            or visit the <a href="https://github.com/ch-bas/rocketbox-threejs">GitHub repository</a>.
           </p>
         </div>
 
@@ -203,6 +216,7 @@
           <fieldset class="lods">
             <legend>Level of detail</legend>
             <div class="seg" id="lods"></div>
+            <p class="lod-note" id="lod-note"></p>
           </fieldset>
 
           <div class="row-controls">
@@ -244,15 +258,6 @@
             <dl id="stats" class="stats"></dl>
           </details>
 
-          <details class="card" id="face-card" open>
-            <summary>Face shapes</summary>
-            <div class="face-tools">
-              <p class="hint">Drag a slider, or press Talk.</p>
-              <button class="btn btn-ghost btn-small" type="button" id="reset">Reset face</button>
-            </div>
-            <div id="morphs"></div>
-          </details>
-
           <details class="card" open>
             <summary>Load it in your app</summary>
             <div class="code">
@@ -260,6 +265,15 @@
               <pre tabindex="0" aria-label="Code to load this avatar"><code id="snippet"></code></pre>
             </div>
             <p class="hint">Serve the <code>.glb</code> files from <code>/avatars/</code>, or change the path.</p>
+          </details>
+
+          <details class="card" id="face-card" open>
+            <summary>Face shapes</summary>
+            <div class="face-tools">
+              <p class="hint">Drag a slider, or press Talk.</p>
+              <button class="btn btn-ghost btn-small" type="button" id="reset">Reset face</button>
+            </div>
+            <div id="morphs"></div>
           </details>
         </aside>
       </section>
