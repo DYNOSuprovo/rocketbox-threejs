@@ -156,6 +156,10 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
         out.textContent = Number(input.value).toFixed(2);
         input.addEventListener('input', () => {
           const w = Number(input.value);
+          landFade(); // so the fade does not pull the slider back
+          input.value = String(w);
+          // a slider moved off the picked expression: the picker says Custom, and picking it again re-applies it
+          if (expressionShapes.includes(name) && $('expression').value !== 'neutral') $('expression').value = 'custom';
           if (w === 0) weights.delete(name);
           else weights.set(name, w);
           out.textContent = w.toFixed(2);
@@ -173,6 +177,13 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   // The Expression picker: fade to it, and move the sliders with the face.
   function setExpression(name, fade = reducedMotion.matches ? 0 : 0.4) {
     face?.set(name, { fade });
+    syncSliders();
+  }
+
+  // Ends a running fade at once, so its values are where the sliders and the next avatar pick up.
+  function landFade() {
+    if (!face?.fading) return;
+    face.update(Infinity);
     syncSliders();
   }
 
@@ -541,6 +552,8 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       avatar.dispose();
       return;
     }
+    landFade();
+    face = null;
     if (current) {
       current.animator?.dispose();
       current.avatar.dispose();
@@ -565,7 +578,8 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     buildSliders();
     applyWeights();
     face = new FaceExpression(avatar);
-    if ($('expression').value !== 'neutral') setExpression($('expression').value, 0);
+    const picked = $('expression').value;
+    if (picked !== 'neutral' && picked !== 'custom') setExpression(picked, 0);
     if (talking) setTalking(true);
     showStats(record, lod, avatar, performance.now() - t0);
     renderer.compile(scene, camera);
