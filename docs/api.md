@@ -74,6 +74,8 @@ function avatarFromGltf(
 
 Wraps a glTF you loaded yourself (or anything with a `scene`). It takes ownership: from then on the returned `Avatar` owns the scene's geometries, materials and textures and frees them in `dispose()`. A second handle on the same scene shares them with the first: they are freed when the last handle or clone is disposed, and the scene stays in place until the last handle on it is disposed.
 
+Disposing the last handle consumes the glTF: it closes the decoded images (the `ImageBitmap`s GLTFLoader makes in browsers), which can never be uploaded again, so wrapping the same glTF, or a copy of its scene that shares its textures, then throws. To wrap a glTF again later (React StrictMode mounts, cleans up and mounts again; React Three Fiber's `useLoader` caches the glTF), dispose with [`{ keepImages: true }`](#disposeoptions). Two scenes that share textures, each wrapped on its own, free them only when the last of the two is disposed.
+
 Wrap only a glTF that nothing else holds on to. A loader cache such as drei's `useGLTF` hands the same scene to every caller, and the avatar's `dispose()` would free textures and geometry that the cache, and everything else that took the scene from it, still use. Load with `loadAvatar` (or a `GLTFLoader` of your own) instead, and share copies with `clone()`.
 
 ### `avatarUrl(ref)`
@@ -156,13 +158,15 @@ clone(): Avatar;
 
 A second copy with its own bones and face weights (three's `SkeletonUtils.clone`). Geometries, materials and textures are shared and reference counted: they are freed when the last copy is disposed. Throws when the avatar is already disposed.
 
-### `dispose()`
+### `dispose(options?)`
 
 ```ts
-dispose(): void;
+dispose(options?: { keepImages?: boolean }): void;
 ```
 
 Removes `scene` from its parent and disposes the skeletons' bone textures. The geometries, materials and textures are disposed too, unless a clone still uses them. When another handle shares this scene, the scene stays in place with its skeletons until that handle is disposed too. Calling it twice does nothing.
+
+The last handle's dispose also closes the decoded images, which consumes the glTF (see [`avatarFromGltf`](#avatarfromgltfgltf-options)). With `keepImages: true` the images stay open, so the glTF can be wrapped again; their memory is then freed only when nothing references them.
 
 ## `AvatarAnimator`
 

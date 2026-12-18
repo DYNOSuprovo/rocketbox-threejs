@@ -195,13 +195,25 @@ const sceneHandles = new WeakMap<Object3D, number>();
 /**
  * Wraps a glTF you loaded yourself. The handle owns its GPU resources from
  * here on. A second handle on the same scene shares them: they are freed when
- * the last handle (or clone) is disposed.
+ * the last handle (or clone) is disposed. That consumes the glTF (its images
+ * are closed), so wrapping it again throws, unless the last handle was
+ * disposed with `{ keepImages: true }`.
  */
 export function avatarFromGltf(
   gltf: { scene: Object3D; animations?: readonly AnimationClip[] } | GLTF,
   options: AvatarOptions = {},
 ): Avatar {
   const { scene } = gltf;
+  let resources = owners.get(scene);
+  if (!resources || resources.disposed) {
+    resources = SharedResources.collect(scene);
+    if (resources.consumed) {
+      throw new Error(
+        'rocketbox-threejs: this glTF was consumed: disposing its last avatar closed its textures. Load the file again, keep an avatar alive and clone() it, or dispose with { keepImages: true }.',
+      );
+    }
+    owners.set(scene, resources);
+  }
   if (options.castShadow !== undefined || options.receiveShadow !== undefined) {
     scene.traverse((object) => {
       if (!(object as Mesh).isMesh) return;
@@ -210,11 +222,6 @@ export function avatarFromGltf(
     });
   }
   if (options.hair !== false) applyHair(scene, options.hair ?? {});
-  let resources = owners.get(scene);
-  if (!resources || resources.disposed) {
-    resources = SharedResources.collect(scene);
-    owners.set(scene, resources);
-  }
   return createAvatar(scene, gltf.animations ?? [], resources.retain());
 }
 
@@ -326,8 +333,12 @@ export class Avatar {
    * uses them. When another handle shares this scene, the scene stays in
    * place with its skeletons until that handle is disposed too. Safe to
    * call twice.
+   *
+   * Disposing the last handle closes the decoded images, which consumes the
+   * glTF: `avatarFromGltf` on it throws. With `keepImages` they stay open, so
+   * a cached glTF can be wrapped again (React StrictMode, `useLoader`).
    */
-  dispose(): void {
+  dispose(options: { keepImages?: boolean } = {}): void {
     if (this.released) return;
     this.released = true;
     const handles = (sceneHandles.get(this.scene) ?? 1) - 1;
@@ -338,7 +349,7 @@ export class Avatar {
       for (const mesh of this.skinnedMeshes) skeletons.add(mesh.skeleton);
       for (const skeleton of skeletons) skeleton.dispose();
     }
-    this.resources.release();
+    this.resources.release(options.keepImages);
   }
 
   get disposed(): boolean {

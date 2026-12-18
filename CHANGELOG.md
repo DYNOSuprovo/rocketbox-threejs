@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Wrapping a glTF again after its last avatar was disposed throws a clear error instead of returning a handle on closed images; `dispose({ keepImages: true })` keeps the glTF reusable, for React StrictMode and cached glTFs. Two scenes that share textures, each wrapped on its own, no longer free them while the other still draws them ([#7](https://github.com/ch-bas/rocketbox-threejs/issues/7)).
 - Face tracking example: on a phone the face is centred below the panel instead of half off the right edge; the desktop framing is unchanged. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#195](https://github.com/ch-bas/rocketbox-threejs/pull/195), [#38](https://github.com/ch-bas/rocketbox-threejs/issues/38)).
 - The catalogue script rejects unknown arguments before contacting GitHub or writing files. It offers offline help and a read-only `--check` for comparing both catalogues with upstream. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#199](https://github.com/ch-bas/rocketbox-threejs/pull/199), [#171](https://github.com/ch-bas/rocketbox-threejs/issues/171)).
 - The demo's Copy button now comes before the face sliders in the keyboard order, while every slider still works with the keyboard. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#205](https://github.com/ch-bas/rocketbox-threejs/pull/205), [#179](https://github.com/ch-bas/rocketbox-threejs/issues/179)).
