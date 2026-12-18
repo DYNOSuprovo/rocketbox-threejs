@@ -99,9 +99,9 @@ export class FaceExpression {
   #duration = 0;
   #ease = 0;
   /** Writes one shape at `#ease`: made once, so a fade step allocates nothing. */
-  readonly #write = ([start, target]: [number, number], name: string): void => {
-    this.avatar.setMorph(name, start + (target - start) * this.#ease);
-    if (this.#ease === 1 && target === 0) this.#shapes!.delete(name);
+  readonly #write = (fade: [number, number], name: string): void => {
+    this.avatar.setMorph(name, fade[0] + (fade[1] - fade[0]) * this.#ease);
+    if (this.#ease === 1 && !fade[1]) this.#shapes!.delete(name);
   };
 
   constructor(avatar: Avatar) {
