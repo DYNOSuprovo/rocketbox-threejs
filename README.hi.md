@@ -177,6 +177,8 @@ npm run build:lib   # src/dist/ लिखता है; नए checkout मे�
 export default { resolve: { dedupe: ['three'] } };
 ```
 
+लोडर three के `WebGPURenderer` के साथ भी काम करता है: three r187 के साथ, WebGPU पर और उसके WebGL 2 fallback पर टेस्ट किया गया है। `three/webgpu` से import करें, पहले frame से पहले `await renderer.init()` कॉल करें, और पक्का करें कि `three` और `three/webgpu` three की एक ही कॉपी हों। देखें [Renderers](docs/api.md#renderers)।
+
 `.glb` फ़ाइलें git में नहीं हैं। उन्हें [रिलीज़ zip](#डाउनलोड) से लें, या बिल्ड करें (देखें [सोर्स से बिल्ड करना](#सोर्स-से-बिल्ड-करना)), और अपने ऐप से serve करें, उदाहरण के लिए `/avatars/` से।
 
 ### अवतार लोड करना

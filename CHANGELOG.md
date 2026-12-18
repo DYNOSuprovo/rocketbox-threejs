@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - The demo's level picker says what each level is (texture size, triangles, face shapes from `report.json`), with a sentence under the picker; `full` is spelled out as `mid` plus extra face shapes, not the highest detail. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#186](https://github.com/ch-bas/rocketbox-threejs/pull/186), [#180](https://github.com/ch-bas/rocketbox-threejs/issues/180)).
+- The library is documented and tested with three's `WebGPURenderer` (three r187, WebGPU and its WebGL 2 backend): a Renderers note in the API reference and the README, a WebGPU section in the rendering tips, `?renderer=webgpu` in the `vite-library` example, and a CI smoke test that opens that example under each renderer ([#213](https://github.com/ch-bas/rocketbox-threejs/issues/213)).
 
 ### Changed
 

@@ -125,3 +125,28 @@ Different avatars do not share anything, so 20 different people cost 20 times th
 ## Clean-up
 
 `avatar.dispose()` removes the avatar from its parent, frees its skeletons' bone textures and, after the last copy is disposed, the shared geometries, materials and textures. Dispose every `AvatarAnimator` too (`animator.dispose()`); it stops the mixer and uncaches its bindings.
+
+## WebGPURenderer
+
+The avatars work with three's `WebGPURenderer` as they are: tested with three r187, on WebGPU and on its WebGL 2 backend, in Chromium on macOS. Import from `three/webgpu`, wait for `init()`, and keep one copy of three:
+
+```js
+import * as THREE from 'three/webgpu';
+
+const renderer = new THREE.WebGPURenderer({ antialias: true }); // forceWebGL: true for the WebGL 2 backend
+await renderer.init();
+renderer.toneMapping = THREE.NeutralToneMapping;
+const pmrem = new THREE.PMREMGenerator(renderer); // from three/webgpu, not three's WebGL one
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+```
+
+With npm and a bundler, `three` and `three/webgpu` share three's core already. With an import map, point both at the same three folder (three's own WebGPU examples map `"three"` to `build/three.webgpu.js`). Two copies log "Multiple instances of Three.js being imported" and break `instanceof` checks between your code and the loader's objects.
+
+Compared side by side with `WebGLRenderer` (`Female_Adult_01` at `mid` and `full`, close up, from behind, full length, with a shadow-casting light):
+
+- **The same:** skinning, all 67 (`mid`) and 175 (`full`) face shapes, the animator, the hair's `alphaTest` and draw order, hair and body shadows, colour spaces. The animator's bounds work too: an avatar whose pelvis a clip carries 3 m away is still drawn there.
+- **A `scene.background` colour is tone mapped.** `WebGPURenderer` passes a background colour through `renderer.toneMapping`; `WebGLRenderer` clears to it as given. With `NeutralToneMapping`, `0x20242c` shows as `0x040e1d`. Pick the colour again, or draw the backdrop with a mesh, if it has to match.
+- **`renderer.info.memory` counts the renderer's own resources.** After an empty frame it already holds one geometry (and two textures, four after a `PMREMGenerator`); compare leak counts with that, not with 0.
+- **`renderAsync()` is deprecated** in r187 (it logs a warning): `await renderer.init()` once, then `render()`.
+
+[`examples/vite-library`](https://github.com/ch-bas/rocketbox-threejs/tree/main/examples/vite-library) runs on `WebGPURenderer` with `?renderer=webgpu` (`?renderer=webgpu-webgl` forces the WebGL 2 backend). CI opens it under all three set-ups in headless Chromium and fails on an error, an empty canvas, people that do not move or GPU memory left after clean-up. The runners have no GPU: there `?renderer=webgpu` uses the WebGPU backend only when Chromium offers an adapter, and the WebGL 2 backend otherwise; the job's summary says which ran.
