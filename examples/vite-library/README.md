@@ -8,6 +8,7 @@ A minimal Vite project that uses `rocketbox-threejs`:
 - `AvatarAnimator` playing a shared clip loaded with `loadClipSet` (any clip using the Biped bone names plays the same way);
 - `avatarLod` with two levels: `low` beyond 12 m, with a 10% band against flicker;
 - `dispose()` on unmount: the "Dispose everything" button, and Vite's hot reload, free the animators, every clone and then the originals.
+- `?renderer=webgpu` on the page URL draws the same scene with three's `WebGPURenderer` (see [On WebGPURenderer](#on-webgpurenderer)).
 
 ![Screenshot](screenshot.jpg)
 
@@ -39,6 +40,14 @@ npm run dev:source         # or: npm run build:source
 ```
 
 That is Vite's `--mode source`: `vite.config.js` then points `rocketbox-threejs` at `../../src/lib/index.ts`, so a change in `src/lib/` shows at once, with no `npm run build:lib` and no install at the repository root. `resolve.dedupe: ['three']` makes the loader's source use this project's copy of three.js. The project's site (the Pages workflow) builds the examples this way.
+
+## On WebGPURenderer
+
+Add `?renderer=webgpu` to the page URL (for example `http://localhost:5173/?renderer=webgpu`) and the example draws with `WebGPURenderer` from `three/webgpu`, which runs on WebGPU, or on WebGL 2 where the browser has no WebGPU. `?renderer=webgpu-webgl` forces the WebGL 2 backend. The status line says which one draws. Without the parameter nothing changes: `WebGLRenderer`, and `three/webgpu` is not downloaded.
+
+The library code is the same for both. What changes in `main.js`: `three/webgpu` is imported on demand, `await renderer.init()` runs before the first frame, and the environment map comes from `three/webgpu`'s own `PMREMGenerator`. Vite resolves `three` and `three/webgpu` to one copy of three, so the loader, GLTFLoader and the renderer share its classes. One visible difference: `WebGPURenderer` tone maps the background colour, so the backdrop is darker. More in the wiki's [Materials and rendering tips](../../docs/wiki/Materials-and-rendering-tips.md#webgpurenderer).
+
+`node smoke-test.mjs`, after `npm run build:source`, opens the build under the three renderers in headless Chromium with the fixture avatars (it needs the repository's own `npm install` at the root, for Playwright). CI runs it on every push.
 
 ## Where the files come from
 

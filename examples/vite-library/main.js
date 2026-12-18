@@ -15,6 +15,18 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const AVATAR_BASE =
   new URLSearchParams(location.search).get('base') ?? import.meta.env.VITE_AVATAR_BASE ?? './avatars/';
 
+// The renderer: WebGLRenderer, or with ?renderer=webgpu three's
+// WebGPURenderer (which runs on WebGL 2 where the browser has no WebGPU).
+// ?renderer=webgpu-webgl forces that WebGL 2 backend. three/webgpu shares
+// three's core with 'three', so the loader, GLTFLoader and this file use one
+// copy of three. It is only downloaded when asked for, and naming the two
+// classes used lets the build leave the rest of it out.
+const RENDERER = new URLSearchParams(location.search).get('renderer');
+const GPU =
+  RENDERER === 'webgpu' || RENDERER === 'webgpu-webgl'
+    ? await import('three/webgpu').then(({ PMREMGenerator, WebGPURenderer }) => ({ PMREMGenerator, WebGPURenderer }))
+    : null;
+
 function buildAnimationsBase(base) {
   const qIndex = base.indexOf('?');
   const rawPath = qIndex === -1 ? base : base.slice(0, qIndex);
@@ -30,7 +42,12 @@ const LOW_BEYOND = 12; // metres: the low level shows beyond this distance
 
 // --- renderer, scene, camera -------------------------------------------------
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = GPU
+  ? new GPU.WebGPURenderer({ antialias: true, forceWebGL: RENDERER === 'webgpu-webgl' })
+  : new THREE.WebGLRenderer({ antialias: true });
+// WebGPURenderer picks its backend here; it has to finish before the PMREM below.
+if (GPU) await renderer.init();
+const RENDERER_NAME = !GPU ? 'webgl' : renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgpu-webgl';
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -38,7 +55,8 @@ document.body.append(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x20242c);
-const pmrem = new THREE.PMREMGenerator(renderer);
+// Each renderer has its own PMREMGenerator.
+const pmrem = GPU ? new GPU.PMREMGenerator(renderer) : new THREE.PMREMGenerator(renderer);
 const room = new RoomEnvironment();
 const environment = pmrem.fromScene(room, 0.04).texture;
 scene.environment = environment;
@@ -57,6 +75,7 @@ controls.target.set(0, 1.2, -4);
 controls.update();
 
 const status = document.getElementById('status');
+const rendererNote = !GPU ? '' : `. WebGPURenderer on ${RENDERER_NAME === 'webgpu' ? 'WebGPU' : 'WebGL 2'}`;
 
 // --- load, clone, animate ----------------------------------------------------
 
@@ -137,11 +156,11 @@ function frame(time) {
     person.animators[level === 'mid' ? 0 : 1].update(delta);
   }
   if (people.length) {
-    status.textContent = `${people.length} people: ${shown.mid} mid, ${shown.low} low (beyond ${LOW_BEYOND} m)${clipNote}`;
+    status.textContent = `${people.length} people: ${shown.mid} mid, ${shown.low} low (beyond ${LOW_BEYOND} m)${rendererNote}${clipNote}`;
   }
   controls.update();
   renderer.render(scene, camera);
-  window.__exampleInfo = { ...shown, ...renderer.info.memory };
+  window.__exampleInfo = { ...shown, ...renderer.info.memory, renderer: RENDERER_NAME };
 }
 
 // --- clean-up ----------------------------------------------------------------
@@ -167,7 +186,7 @@ function unmount() {
   pmrem.dispose();
   timer.dispose();
   controls.dispose();
-  window.__exampleInfo = { ...renderer.info.memory, disposed: true };
+  window.__exampleInfo = { ...renderer.info.memory, renderer: RENDERER_NAME, disposed: true };
   renderer.dispose();
   status.textContent = 'Disposed.';
 }
