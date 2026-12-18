@@ -46,7 +46,12 @@ const renderer = GPU
   ? new GPU.WebGPURenderer({ antialias: true, forceWebGL: RENDERER === 'webgpu-webgl' })
   : new THREE.WebGLRenderer({ antialias: true });
 // WebGPURenderer picks its backend here; it has to finish before the PMREM below.
-if (GPU) await renderer.init();
+if (GPU) {
+  await renderer.init().catch((error) => {
+    document.getElementById('status').textContent = `Could not start WebGPURenderer: ${error.message ?? error}`;
+    throw error;
+  });
+}
 const RENDERER_NAME = !GPU ? 'webgl' : renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgpu-webgl';
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
