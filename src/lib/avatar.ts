@@ -83,16 +83,19 @@ export interface LoadAvatarOptions extends AvatarOptions {
   /** A loader of your own (say, with a LoadingManager or KTX2 support). The default has the meshopt decoder set. */
   loader?: GLTFLoader;
   /**
-   * Passed to `GLTFLoader.loadAsync`. On a compressed response `event.total`
-   * is the compressed Content-Length while `event.loaded` counts decoded
-   * bytes, so `loaded / total` can reach 1 early; divide by the decoded
-   * size when you know it.
+   * Passed to `GLTFLoader.loadAsync`; with a `signal`, called as the bytes
+   * arrive. On a compressed response `event.total` is the compressed
+   * Content-Length while `event.loaded` counts decoded bytes, so
+   * `loaded / total` can reach 1 early; divide by the decoded size when you
+   * know it.
    */
   onProgress?: (event: ProgressEvent) => void;
   /**
    * Cancels the load: the promise rejects with the signal's reason (an
    * `AbortError` unless you gave `abort()` one), the download stops, and a
-   * file that was already parsed is freed.
+   * file that was already being parsed is freed. A subclass of GLTFLoader
+   * with its own `load` or `loadAsync` keeps them: the call still rejects at
+   * once, but the download runs to the end and its result is freed.
    */
   signal?: AbortSignal;
 }
@@ -145,76 +148,48 @@ export function loadFailure(url: string, cause: unknown): Error {
   return new Error(`rocketbox-threejs: could not load ${url}.${hint}`, { cause });
 }
 
-/** What a cancelled load rejects with: the signal's reason, or an `AbortError` where the browser gives none. */
-export function abortReason(signal: AbortSignal): unknown {
-  return signal.reason ?? new DOMException('The load was aborted.', 'AbortError');
-}
-
 /**
- * The promise's result, or the signal's reason as soon as it aborts. A
- * result that arrives after the abort goes to `late`, which frees it.
+ * The promise's result, or the signal's reason as soon as it aborts. On the
+ * abort, `aborted` gets the promise, to free a result that arrives later.
  */
 export function untilAborted<T>(
   promise: Promise<T>,
   signal: AbortSignal,
-  late: (value: T) => void,
-  aborted?: () => void,
+  aborted: (late: Promise<T>) => void,
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    let done = false;
+    let settled = false;
     const onAbort = () => {
-      if (done) return;
-      done = true;
-      reject(abortReason(signal));
-      aborted?.();
+      if (settled) return;
+      reject(signal.reason);
+      aborted(promise);
     };
-    if (signal.aborted) onAbort();
-    else signal.addEventListener('abort', onAbort, { once: true });
-    promise.then(
-      (value) => {
+    const settle =
+      <V>(next: (value: V) => void) =>
+      (value: V) => {
+        settled = true;
         signal.removeEventListener('abort', onAbort);
-        if (done) return late(value);
-        done = true;
-        resolve(value);
-      },
-      (cause: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        if (done) return;
-        done = true;
-        reject(cause);
-      },
-    );
+        next(value);
+      };
+    if (signal.aborted) return onAbort();
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(settle(resolve), settle(reject));
   });
 }
 
-/** The bytes of a response, telling `onProgress` as they come, as three's FileLoader does. */
-async function readBody(response: Response, onProgress: (event: ProgressEvent) => void): Promise<ArrayBuffer> {
-  const reader = response.body?.getReader();
-  if (!reader) return response.arrayBuffer();
-  const total = Number(response.headers.get('X-File-Size') ?? response.headers.get('Content-Length')) || 0;
-  const chunks: BlobPart[] = [];
-  let loaded = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    loaded += value.byteLength;
-    const init = { lengthComputable: total > 0, loaded, total };
-    onProgress(
-      typeof ProgressEvent === 'function'
-        ? new ProgressEvent('progress', init)
-        : ({ type: 'progress', ...init } as unknown as ProgressEvent),
-    );
-  }
-  return new Blob(chunks).arrayBuffer();
-}
+/** Frees a glTF that arrives after its load was cancelled. */
+const freeLate = (late: Promise<GLTF>) =>
+  late.then(
+    (gltf) => gltf?.scene && disposeLoaded(gltf.scene),
+    () => {},
+  );
 
 /**
  * GLTFLoader.load with the fetch under the caller's signal. Three's own
  * FileLoader cannot cancel one load (r160 has no abort, later releases abort
  * every load of the loader, and loads of one URL share a request), so the
  * file is fetched here with the loader's settings (path, URL modifier,
- * request headers, credentials) and parsed by the loader.
+ * request headers, credentials, the manager's abort) and parsed by the loader.
  */
 async function fetchGltf(
   url: string,
@@ -222,34 +197,54 @@ async function fetchGltf(
   signal: AbortSignal,
   onProgress?: (event: ProgressEvent) => void,
 ): Promise<GLTF> {
-  const resolved = loader.manager.resolveURL((loader.path || '') + url);
+  const { manager } = loader;
+  const resolved = manager.resolveURL((loader.path || '') + url);
   const base = LoaderUtils.extractUrlBase(url);
   const resourcePath = loader.resourcePath || (loader.path ? LoaderUtils.resolveURL(base, loader.path) : base);
-  loader.manager.itemStart(resolved);
+  // three r179+ lets LoadingManager.abort() cancel its loads; r160 has no abortController
+  const managerSignal = (manager as { abortController?: AbortController }).abortController?.signal;
+  manager.itemStart(resolved);
   try {
-    const response = await fetch(resolved, {
+    let response = await fetch(resolved, {
       headers: new Headers(loader.requestHeader),
       credentials: loader.withCredentials ? 'include' : 'same-origin',
-      signal,
+      signal: managerSignal && AbortSignal.any ? AbortSignal.any([signal, managerSignal]) : signal,
     });
     if (response.status !== 200 && response.status !== 0) {
-      throw new Error(`fetch for "${resolved}" responded with ${response.status}: ${response.statusText}`);
+      // the shape of three's HttpError
+      throw Object.assign(
+        new Error(`fetch for "${response.url}" responded with ${response.status}: ${response.statusText}`),
+        { response },
+      );
     }
-    const data = onProgress ? await readBody(response, onProgress) : await response.arrayBuffer();
-    if (signal.aborted) throw abortReason(signal);
+    if (onProgress && response.body) {
+      const total = Number(response.headers.get('X-File-Size') ?? response.headers.get('Content-Length')) || 0;
+      let loaded = 0;
+      const counter = new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          loaded += chunk.byteLength;
+          onProgress(new ProgressEvent('progress', { lengthComputable: total > 0, loaded, total }));
+          controller.enqueue(chunk);
+        },
+      });
+      response = new Response(response.body.pipeThrough(counter));
+    }
+    const data = await response.arrayBuffer();
+    signal.throwIfAborted();
     return await loader.parseAsync(data, resourcePath);
   } catch (cause) {
-    if (!signal.aborted) loader.manager.itemError(resolved);
+    if (!signal.aborted) manager.itemError(resolved);
     throw cause;
   } finally {
-    loader.manager.itemEnd(resolved);
+    manager.itemEnd(resolved);
   }
 }
 
 /**
- * Loads a glTF. With a signal, a real GLTFLoader's file is fetched so the
- * download can stop; a loader of another shape loads as usual and its late
- * result is freed. Shared by `loadAvatar` and `loadClipSet`.
+ * Loads a glTF. With a signal, a stock GLTFLoader's file is fetched so the
+ * download can stop; any other loader (a subclass with its own load, or
+ * another shape) loads as usual and its late result is freed. Shared by
+ * `loadAvatar` and `loadClipSet`.
  */
 export async function loadGltf(
   url: string,
@@ -257,18 +252,14 @@ export async function loadGltf(
   signal?: AbortSignal,
   onProgress?: (event: ProgressEvent) => void,
 ): Promise<GLTF> {
-  if (signal?.aborted) throw abortReason(signal);
+  signal?.throwIfAborted();
   try {
     if (!signal) return await loader.loadAsync(url, onProgress);
-    const loading =
-      typeof loader.parseAsync === 'function'
-        ? fetchGltf(url, loader, signal, onProgress)
-        : loader.loadAsync(url, onProgress);
-    return await untilAborted(loading, signal, (gltf) => {
-      if (gltf?.scene) disposeLoaded(gltf.scene);
-    });
+    const stock = loader.load === GLTFLoader.prototype.load && loader.loadAsync === GLTFLoader.prototype.loadAsync;
+    const loading = stock ? fetchGltf(url, loader, signal, onProgress) : loader.loadAsync(url, onProgress);
+    return await untilAborted(loading, signal, freeLate);
   } catch (cause) {
-    if (signal?.aborted) throw abortReason(signal);
+    signal?.throwIfAborted();
     throw loadFailure(url, cause);
   }
 }
@@ -282,7 +273,7 @@ export async function loadAvatar(source: string | AvatarRef, options: LoadAvatar
   const gltf = await loadGltf(url, loader, signal, options.onProgress);
   if (signal?.aborted) {
     if (gltf.scene) disposeLoaded(gltf.scene);
-    throw abortReason(signal);
+    throw signal.reason;
   }
   let hasMesh = false;
   gltf.scene?.traverse((object) => {
@@ -351,7 +342,7 @@ export function avatarFromGltf(
     resources = SharedResources.collect(scene);
     if (resources.consumed) {
       throw new Error(
-        'rocketbox-threejs: this glTF was consumed: disposing its last avatar closed its textures. Load the file again, keep an avatar alive and clone() it, or dispose with { keepImages: true }.',
+        'rocketbox-threejs: this glTF was consumed (its images were closed); see dispose({ keepImages })',
       );
     }
     owners.set(scene, resources);

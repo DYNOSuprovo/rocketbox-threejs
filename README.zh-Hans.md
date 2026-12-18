@@ -194,12 +194,15 @@ scene.add(avatar.scene);
 
 ```ts
 let latest: AbortController | undefined;
+let shown: Avatar | undefined;
 
 async function show(id: string) {
   latest?.abort(); // 被盖过的加载会停止，已加载的内容会被释放
   latest = new AbortController();
   try {
     const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    shown?.dispose(); // 同时把它从场景中移除
+    shown = avatar;
     scene.add(avatar.scene);
   } catch (error) {
     if ((error as Error).name !== 'AbortError') throw error;

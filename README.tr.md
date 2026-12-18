@@ -194,12 +194,15 @@ Daha yeni bir seçim bir yüklemenin önüne geçtiğinde (örneğin bir avatar 
 
 ```ts
 let latest: AbortController | undefined;
+let shown: Avatar | undefined;
 
 async function show(id: string) {
   latest?.abort(); // geride kalan yükleme durur, yüklediği her şey serbest bırakılır
   latest = new AbortController();
   try {
     const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    shown?.dispose(); // onu sahneden de çıkarır
+    shown = avatar;
     scene.add(avatar.scene);
   } catch (error) {
     if ((error as Error).name !== 'AbortError') throw error;

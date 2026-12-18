@@ -61,6 +61,25 @@ function watchGeometries(gltf: GLTF, freed: string[]): void {
   });
 }
 
+/** Node has no ProgressEvent; browsers do. */
+function stubProgressEvent() {
+  if (typeof globalThis.ProgressEvent === 'function') return;
+  vi.stubGlobal(
+    'ProgressEvent',
+    class extends Event {
+      readonly loaded: number;
+      readonly total: number;
+      readonly lengthComputable: boolean;
+      constructor(type: string, init: ProgressEventInit) {
+        super(type);
+        this.loaded = init.loaded ?? 0;
+        this.total = init.total ?? 0;
+        this.lengthComputable = init.lengthComputable ?? false;
+      }
+    },
+  );
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -87,6 +106,7 @@ describe('loadAvatar with a signal', () => {
     const loader = new GLTFLoader(manager).setPath('https://x.test/cdn/');
     loader.setRequestHeader({ 'X-Key': 'k' });
     const progress = vi.fn();
+    stubProgressEvent();
     const avatar = await loadAvatar('a.glb', { loader, signal: new AbortController().signal, onProgress: progress });
     expect(avatar.skinnedMeshes.length).toBeGreaterThan(0);
     expect(requests[0]?.url).toBe('https://x.test/mirror/a.glb');
@@ -151,6 +171,60 @@ describe('loadAvatar with a signal', () => {
       signal: new AbortController().signal,
     }).catch((e: unknown) => e);
     expect(error).toMatchObject({ message: expect.stringMatching(/missing\.glb.*Check the path/) });
+    // the shape of three's HttpError, as a load without a signal gives
+    expect((error as Error).cause).toMatchObject({ response: { status: 404 } });
+  });
+
+  it("keeps a subclass's own loadAsync: rejects at once and frees what it delivers later", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const arrival = deferred<GLTF>();
+    const seen: string[] = [];
+    class Authed extends GLTFLoader {
+      override loadAsync(url: string): Promise<GLTF> {
+        seen.push(url);
+        return arrival.promise;
+      }
+    }
+    const controller = new AbortController();
+    const loading = loadAvatar('/a.glb', { loader: new Authed(), signal: controller.signal });
+    controller.abort();
+    expect(isAbortError(await loading.catch((e: unknown) => e))).toBe(true);
+    expect(seen).toEqual(['/a.glb']);
+    expect(fetch).not.toHaveBeenCalled();
+    const gltf = await new GLTFLoader().parseAsync(buildFixtureGlb(), '');
+    const freed: string[] = [];
+    watchGeometries(gltf, freed);
+    arrival.resolve(gltf);
+    await vi.waitFor(() => expect(freed.length).toBeGreaterThan(0));
+  });
+
+  it('ends the manager item on an abort without reporting an error', async () => {
+    stubFetch(() => buildFixtureGlb(), new Promise(() => {}));
+    const manager = new LoadingManager();
+    const onError = vi.fn();
+    const ended = vi.fn();
+    manager.onError = onError;
+    manager.itemEnd = ended;
+    const controller = new AbortController();
+    const loading = loadAvatar('/a.glb', { loader: new GLTFLoader(manager), signal: controller.signal });
+    await new Promise((r) => setTimeout(r, 0));
+    controller.abort();
+    expect(isAbortError(await loading.catch((e: unknown) => e))).toBe(true);
+    await vi.waitFor(() => expect(ended).toHaveBeenCalledWith('/a.glb'));
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("stops with the LoadingManager's abort on three that has one", async () => {
+    const manager = new LoadingManager() as LoadingManager & { abort?: () => void };
+    if (typeof manager.abort !== 'function') return; // three before r179
+    const { requests } = stubFetch(() => buildFixtureGlb(), new Promise(() => {}));
+    const loading = loadAvatar('/a.glb', { loader: new GLTFLoader(manager), signal: new AbortController().signal });
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+    manager.abort();
+    const error = await loading.catch((e: unknown) => e);
+    expect(error).toMatchObject({ message: expect.stringMatching(/could not load \/a\.glb/) });
+    expect((requests[0]?.init.signal as AbortSignal).aborted).toBe(true);
   });
 });
 
@@ -206,7 +280,10 @@ describe('loadClipSet with a signal', () => {
     expect(isAbortError(await loadClipSet(url, { loader, signal: AbortSignal.abort() }).catch((e: unknown) => e))).toBe(
       true,
     );
-    expect(await loadClipSet(url, { loader, signal: new AbortController().signal })).toBe(set);
+    const late = new AbortController();
+    expect(await loadClipSet(url, { loader, signal: late.signal })).toBe(set);
+    late.abort(); // after the set arrived: the cache keeps it
+    expect(await loadClipSet(url, { loader })).toBe(set);
     expect(loadAsync).toHaveBeenCalledOnce();
   });
 

@@ -47,7 +47,7 @@ Loads an avatar file and wraps it in an [`Avatar`](#avatar).
 
 - `source`: a URL, or an [`AvatarRef`](#avatarref) (`{ id, lod?, baseUrl? }`) that resolves through [`avatarUrl`](#avatarurlref).
 - `options.loader`: a `GLTFLoader` of your own, for example one with a `LoadingManager`. It must have the meshopt decoder set (`loader.setMeshoptDecoder(MeshoptDecoder)`), because every converted file uses `EXT_meshopt_compression`. When left out, [`defaultAvatarLoader()`](#defaultavatarloader) is used.
-- `options.onProgress`: passed to `GLTFLoader.loadAsync`. On a compressed response (a host that gzip-encodes `.glb` files, as GitHub Pages does) the event's `total` is the compressed `Content-Length` while `loaded` counts decoded bytes, so `loaded / total` reaches 1 before the file has arrived; divide `loaded` by the file's decoded size when you know it.
+- `options.onProgress`: passed to `GLTFLoader.loadAsync`; with a `signal`, called as the bytes arrive, as three's `FileLoader` does. On a compressed response (a host that gzip-encodes `.glb` files, as GitHub Pages does) the event's `total` is the compressed `Content-Length` while `loaded` counts decoded bytes, so `loaded / total` reaches 1 before the file has arrived; divide `loaded` by the file's decoded size when you know it.
 - `options.signal`: an `AbortSignal` that cancels the load. See [Cancelling a load](#cancelling-a-load).
 - `options.castShadow`, `options.receiveShadow`, `options.hair`: see [`AvatarOptions`](#avataroptions).
 
@@ -68,16 +68,21 @@ const same = await loadAvatar('/avatars/Female_Adult_01.full.glb');
 
 When `options.signal` aborts, the promise rejects with the signal's reason: a `DOMException` named `AbortError`, unless you passed `abort()` a reason of your own. An already aborted signal rejects before anything is fetched. The download stops, and a file that was already being parsed is freed when the parse ends (three cannot stop a parse half way), so an overtaken load never hands you an avatar to dispose.
 
-With a signal, a `GLTFLoader` fetches the file through `fetch` instead of three's `FileLoader`, which cannot cancel one load on its own: the loader's `path`, `resourcePath`, `requestHeader`, `withCredentials` and its `LoadingManager` (URL modifier, `itemStart` / `itemEnd`) are honoured, three's `Cache` is not. A loader that is not a `GLTFLoader` (no `parseAsync`) loads as usual; the call still rejects at once, and the file is freed when it arrives.
+With a signal, a stock `GLTFLoader` fetches the file through `fetch` instead of three's `FileLoader`, which cannot cancel one load on its own. The loader's `path`, `resourcePath`, `requestHeader` and `withCredentials` are honoured, and so is its `LoadingManager`: the URL modifier applies, the manager sees one item (the resolved URL), and on three r179 and later `manager.abort()` stops the fetch too (the load then fails as it would without a signal). An aborted load ends its manager item without calling `onError`. A failed response throws an error shaped like three's `HttpError` (with `response`), kept as the `cause`. Two differences from a load without a signal: three's `Cache` is not used, and two loads of one URL at the same time download it twice, where `FileLoader` shares one request.
+
+A loader that is not a stock `GLTFLoader` (a subclass with its own `load` or `loadAsync`, adding auth or a cache, say, or an object of another shape) loads through its own `loadAsync` as usual: the call still rejects at once on abort, but the download runs to its end, and the file is freed when it arrives.
 
 ```ts
 let latest: AbortController | undefined;
+let shown: Avatar | undefined;
 
 async function show(id: string) {
   latest?.abort(); // the overtaken load stops, and what it loaded is freed
   latest = new AbortController();
   try {
     const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    shown?.dispose(); // also takes it out of the scene
+    shown = avatar;
     scene.add(avatar.scene);
   } catch (error) {
     if ((error as Error).name !== 'AbortError') throw error;
@@ -96,7 +101,7 @@ function avatarFromGltf(
 
 Wraps a glTF you loaded yourself (or anything with a `scene`). It takes ownership: from then on the returned `Avatar` owns the scene's geometries, materials and textures and frees them in `dispose()`. A second handle on the same scene shares them with the first: they are freed when the last handle or clone is disposed, and the scene stays in place until the last handle on it is disposed.
 
-Disposing the last handle consumes the glTF: it closes the decoded images (the `ImageBitmap`s GLTFLoader makes in browsers), which can never be uploaded again, so wrapping the same glTF, or a copy of its scene that shares its textures, then throws. To wrap a glTF again later (React StrictMode mounts, cleans up and mounts again; React Three Fiber's `useLoader` caches the glTF), dispose with [`{ keepImages: true }`](#disposeoptions). Two scenes that share textures, each wrapped on its own, free them only when the last of the two is disposed.
+Disposing the last handle consumes the glTF: it closes the decoded images (the `ImageBitmap`s GLTFLoader makes in browsers), which can never be uploaded again, so wrapping the same glTF, or a copy of its scene that shares its textures, then throws. To wrap a glTF again later (React StrictMode mounts, cleans up and mounts again; React Three Fiber's `useLoader` caches the glTF), dispose with [`{ keepImages: true }`](#disposeoptions). Resources are counted across handles: two scenes that share geometries, materials, textures or the images behind them (a `SkeletonUtils.clone` of the scene, or `texture.clone()`, which shares the image), each wrapped on its own, free and close them only when the last of the two is disposed. The check looks at the image a texture draws now: once you give it a new image, the glTF can be wrapped again.
 
 Wrap only a glTF that nothing else holds on to. A loader cache such as drei's `useGLTF` hands the same scene to every caller, and the avatar's `dispose()` would free textures and geometry that the cache, and everything else that took the scene from it, still use. Load with `loadAvatar` (or a `GLTFLoader` of your own) instead, and share copies with `clone()`.
 
@@ -360,7 +365,7 @@ function loadClipSet(url: string, options?: LoadClipSetOptions): Promise<ClipSet
 
 Loads a clip file and returns a [`ClipSet`](#clipset). `options.loader` is your own `GLTFLoader`; it must have the meshopt decoder set, because the clip files use `EXT_meshopt_compression`. When left out, one shared loader with the decoder is made on first use. See [`LoadClipSetOptions`](#loadclipsetoptions). A failed load throws as `loadAvatar` does: the error names the URL, keeps the loader's error as `cause`, and hints at the path or at the missing decoder, as the cause says. An empty URL is refused before loading, and a file with no clips (an avatar, say) is refused instead of giving an empty set.
 
-`options.signal` cancels this call as it does for [`loadAvatar`](#cancelling-a-load): it rejects with the signal's reason (an `AbortError` by default). The load is shared, so one cancelled call never breaks the others: the download stops only when every call waiting on it was cancelled, and then the entry is dropped so the next call starts afresh. A call without a signal keeps the load going. The fetch can be stopped only when the first call had a signal; otherwise the load runs through the loader as before.
+`options.signal` cancels this call as it does for [`loadAvatar`](#cancelling-a-load): it rejects with the signal's reason (an `AbortError` by default). The load is shared, so one cancelled call never breaks the others: the download stops only when every call waiting on it was cancelled, and then the entry is dropped so the next call starts afresh. A call without a signal keeps the load going. The fetch can be stopped only when the first call had a signal and no call without one joined; otherwise the load runs to its end (through the loader as before when the first call had no signal). A call whose signal aborts after the set arrived changes nothing.
 
 Calls with the same URL string and loader share one set, including concurrent calls. Different loaders do not share sets. Treat the shared set and its clips as read-only; clone a clip before editing it. Failed loads are not cached. The cache key is the exact URL string passed in: `'./x.glb'` and `'x.glb'` are separate entries, and a cached relative URL is not resolved again if the page address changes. Sets loaded by the default loader stay cached for the life of the page unless cleared with [`clearClipSetCache`](#clearclipsetcacheurl-options); a load that never settles also stays cached until cleared.
 

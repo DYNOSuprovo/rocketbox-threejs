@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - The demo's level picker says what each level is (texture size, triangles, face shapes from `report.json`), with a sentence under the picker; `full` is spelled out as `mid` plus extra face shapes, not the highest detail. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#186](https://github.com/ch-bas/rocketbox-threejs/pull/186), [#180](https://github.com/ch-bas/rocketbox-threejs/issues/180)).
-- `loadAvatar` and `loadClipSet` take a `signal` option: an aborted load rejects with an `AbortError`, stops its download and frees whatever it had already parsed. A cancelled `loadClipSet` call never breaks the other calls sharing its load; the download stops only when all of them were cancelled. The README shows the "latest wins" pattern ([#11](https://github.com/ch-bas/rocketbox-threejs/issues/11)).
+- `loadAvatar` and `loadClipSet` take a `signal` option: an aborted load rejects with the signal's reason (an `AbortError` by default), stops its download when the loader is a stock `GLTFLoader`, and frees whatever arrives after the abort. A cancelled `loadClipSet` call never breaks the other calls sharing its load; the download stops only when all of them were cancelled. The README shows the "latest wins" pattern ([#11](https://github.com/ch-bas/rocketbox-threejs/issues/11)).
 
 ### Changed
 
@@ -18,7 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- Wrapping a glTF again after its last avatar was disposed throws a clear error instead of returning a handle on closed images; `dispose({ keepImages: true })` keeps the glTF reusable, for React StrictMode and cached glTFs. Two scenes that share textures, each wrapped on its own, no longer free them while the other still draws them ([#7](https://github.com/ch-bas/rocketbox-threejs/issues/7)).
+- Wrapping a glTF again after its last avatar was disposed throws a clear error instead of returning a handle on closed images; `dispose({ keepImages: true })` keeps the glTF reusable, for React StrictMode and cached glTFs. Two scenes that share geometries, materials, textures or the images behind them, each wrapped on its own, no longer free or close them while the other still draws them ([#7](https://github.com/ch-bas/rocketbox-threejs/issues/7)).
 - Face tracking example: on a phone the face is centred below the panel instead of half off the right edge; the desktop framing is unchanged. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#195](https://github.com/ch-bas/rocketbox-threejs/pull/195), [#38](https://github.com/ch-bas/rocketbox-threejs/issues/38)).
 - The catalogue script rejects unknown arguments before contacting GitHub or writing files. It offers offline help and a read-only `--check` for comparing both catalogues with upstream. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#199](https://github.com/ch-bas/rocketbox-threejs/pull/199), [#171](https://github.com/ch-bas/rocketbox-threejs/issues/171)).
 - The demo's Copy button now comes before the face sliders in the keyboard order, while every slider still works with the keyboard. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#205](https://github.com/ch-bas/rocketbox-threejs/pull/205), [#179](https://github.com/ch-bas/rocketbox-threejs/issues/179)).

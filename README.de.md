@@ -194,12 +194,15 @@ Wenn eine neuere Auswahl einen Ladevorgang überholt (etwa in einer Avatar-Auswa
 
 ```ts
 let latest: AbortController | undefined;
+let shown: Avatar | undefined;
 
 async function show(id: string) {
   latest?.abort(); // der überholte Ladevorgang stoppt, und was er geladen hat, wird freigegeben
   latest = new AbortController();
   try {
     const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    shown?.dispose(); // nimmt ihn auch aus der Szene
+    shown = avatar;
     scene.add(avatar.scene);
   } catch (error) {
     if ((error as Error).name !== 'AbortError') throw error;

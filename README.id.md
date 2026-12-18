@@ -194,12 +194,15 @@ Saat pilihan yang lebih baru mendahului sebuah pemuatan (misalnya di pemilih ava
 
 ```ts
 let latest: AbortController | undefined;
+let shown: Avatar | undefined;
 
 async function show(id: string) {
   latest?.abort(); // pemuatan yang tersusul berhenti, dan apa yang sudah dimuatnya dibebaskan
   latest = new AbortController();
   try {
     const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    shown?.dispose(); // sekaligus mengeluarkannya dari scene
+    shown = avatar;
     scene.add(avatar.scene);
   } catch (error) {
     if ((error as Error).name !== 'AbortError') throw error;

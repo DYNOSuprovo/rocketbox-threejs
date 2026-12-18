@@ -1,7 +1,7 @@
 import { AnimationClip, Matrix4, type Object3D, PropertyBinding, Quaternion, type SkinnedMesh, Vector3 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { abortReason, loadGltf, untilAborted } from './avatar.js';
+import { loadGltf, untilAborted } from './avatar.js';
 import { avatarScene, type AvatarTarget } from './avatar-target.js';
 import { boneKey } from './names.js';
 import { joinAssetUrl } from './asset-url.js';
@@ -297,13 +297,13 @@ export function clipSetFromGltf(gltf: ClipSetSource | GLTF): ClipSet {
 
 let sharedLoader: GLTFLoader | undefined;
 
-/** One shared load: the calls still waiting on it, and how to stop it when none is left. */
+/** One shared load, and how to stop it when no call waits on it any more. */
 interface SharedLoad {
   readonly promise: Promise<ClipSet>;
-  readonly controller: AbortController;
-  /** Calls waiting that may still cancel; a call without a signal pins the load for good. */
+  /** Stops the download; null once the load settled or a call without a signal pinned it. */
+  controller: AbortController | null;
+  /** Calls with a signal still waiting, while the load can be stopped. */
   waiting: number;
-  settled: boolean;
 }
 
 const clipSets = new WeakMap<GLTFLoader, Map<string, SharedLoad>>();
@@ -324,41 +324,35 @@ export async function loadClipSet(url: string, options: LoadClipSetOptions = {})
   let cache = clipSets.get(loader);
   if (!cache) clipSets.set(loader, (cache = new Map()));
   const { signal } = options;
-  if (signal?.aborted) throw abortReason(signal);
+  signal?.throwIfAborted();
 
-  let entry = cache.get(url);
-  if (!entry) {
-    const controller = new AbortController();
+  let load = cache.get(url);
+  if (!load) {
     // a first call without a signal can never cancel the load: load as usual
-    const promise = parseClipSet(url, loader, signal ? controller.signal : undefined);
-    const load: SharedLoad = { promise, controller, waiting: 0, settled: false };
-    const forget = () => {
-      if (cache.get(url) === load) cache.delete(url);
-    };
-    promise.then(
-      () => (load.settled = true),
+    const controller = signal ? new AbortController() : null;
+    const entry: SharedLoad = { promise: parseClipSet(url, loader, controller?.signal), controller, waiting: 0 };
+    entry.promise.then(
+      () => (entry.controller = null),
       () => {
-        load.settled = true;
-        forget();
+        entry.controller = null;
+        if (cache.get(url) === entry) cache.delete(url);
       },
     );
-    cache.set(url, (entry = load));
+    cache.set(url, (load = entry));
   }
-  const load = entry;
-  load.waiting += 1;
-  if (!signal) return load.promise;
-  return untilAborted(
-    load.promise,
-    signal,
-    () => {},
-    () => {
-      load.waiting -= 1;
-      if (load.waiting > 0 || load.settled) return;
-      // nobody wants it any more: stop the download and let the next call start afresh
-      if (cache.get(url) === load) cache.delete(url);
-      load.controller.abort();
-    },
-  );
+  const shared = load;
+  if (!signal || !shared.controller) {
+    if (!signal) shared.controller = null;
+    return signal ? untilAborted(shared.promise, signal, () => {}) : shared.promise;
+  }
+  shared.waiting += 1;
+  return untilAborted(shared.promise, signal, () => {
+    shared.waiting -= 1;
+    if (shared.waiting > 0 || !shared.controller) return;
+    // nobody wants it any more: stop the download and let the next call start afresh
+    if (cache.get(url) === shared) cache.delete(url);
+    shared.controller.abort();
+  });
 }
 
 async function parseClipSet(url: string, loader: GLTFLoader, signal: AbortSignal | undefined): Promise<ClipSet> {

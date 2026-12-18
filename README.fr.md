@@ -194,12 +194,15 @@ Quand un choix plus récent dépasse un chargement (dans un sélecteur d’avata
 
 ```ts
 let latest: AbortController | undefined;
+let shown: Avatar | undefined;
 
 async function show(id: string) {
   latest?.abort(); // le chargement dépassé s'arrête, et ce qu'il avait chargé est libéré
   latest = new AbortController();
   try {
     const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    shown?.dispose(); // le retire aussi de la scène
+    shown = avatar;
     scene.add(avatar.scene);
   } catch (error) {
     if ((error as Error).name !== 'AbortError') throw error;

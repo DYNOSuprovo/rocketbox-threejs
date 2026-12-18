@@ -194,12 +194,15 @@ scene.add(avatar.scene);
 
 ```ts
 let latest: AbortController | undefined;
+let shown: Avatar | undefined;
 
 async function show(id: string) {
   latest?.abort(); // पीछे छूटा लोड रुक जाता है, और उसने जो लोड किया था वह free हो जाता है
   latest = new AbortController();
   try {
     const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    shown?.dispose(); // इसे सीन से भी हटा देता है
+    shown = avatar;
     scene.add(avatar.scene);
   } catch (error) {
     if ((error as Error).name !== 'AbortError') throw error;
