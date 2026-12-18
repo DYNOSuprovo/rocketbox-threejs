@@ -369,4 +369,29 @@ describe('wrapping a glTF again', () => {
     expect(freed).toHaveBeenCalledOnce();
     expect(close).toHaveBeenCalled();
   });
+
+  it('two scenes whose textures share one image, wrapped apart, close it with the last', async () => {
+    const { gltf, close, texture } = await withBitmaps();
+    const other = cloneSkinned(gltf.scene);
+    other.traverse((object) => {
+      const mesh = object as Mesh;
+      if (!mesh.isMesh) return;
+      const material = (mesh.material as MeshStandardMaterial).clone();
+      material.map = texture.clone(); // a new Texture on the same image
+      mesh.material = material;
+    });
+    const first = avatarFromGltf(gltf);
+    const second = avatarFromGltf({ scene: other });
+    first.dispose();
+    expect(close).not.toHaveBeenCalled();
+    second.dispose();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('can be wrapped again once the closed image was replaced', async () => {
+    const { gltf, texture } = await withBitmaps();
+    avatarFromGltf(gltf).dispose();
+    texture.image = { width: 1, height: 1, close: vi.fn() } as unknown as ImageBitmap;
+    expect(() => avatarFromGltf(gltf).dispose()).not.toThrow();
+  });
 });

@@ -1,14 +1,32 @@
 import type { BufferGeometry, Material, Object3D, Texture } from 'three';
 
 /**
- * How many live resource sets hold each geometry, material and texture. Two
- * scenes that share textures (a caller's own `SkeletonUtils.clone`, wrapped
- * separately) get two sets: disposing one must not free what the other draws.
+ * How many live resource sets hold each geometry, material, texture and
+ * decoded image. Two scenes that share them (a caller's own
+ * `SkeletonUtils.clone`, or `texture.clone()`, which shares the image,
+ * wrapped separately) get two sets: disposing one must not free what the
+ * other draws.
  */
 const holders = new WeakMap<object, number>();
 
-/** Textures whose decoded image was closed: they can never be uploaded again. */
-const closedTextures = new WeakSet<Texture>();
+/** Adds `by` to an object's holder count; returns what is left. */
+function hold(item: object, by: number): number {
+  const left = (holders.get(item) ?? 0) + by;
+  holders.set(item, left);
+  return left;
+}
+
+/** A decoded image that holds memory until closed (an ImageBitmap). */
+type Closable = { close(): void };
+
+/** Images that were closed: they can never be uploaded again. */
+const closedImages = new WeakSet<object>();
+
+/** The image a texture draws now, if it can be closed. */
+function closable(texture: Texture): Closable | undefined {
+  const data = (texture.source?.data ?? texture.image) as Partial<Closable> | null | undefined;
+  return data && typeof data.close === 'function' ? (data as Closable) : undefined;
+}
 
 /**
  * The GPU resources one loaded glTF owns. SkeletonUtils.clone shares
@@ -19,6 +37,8 @@ export class SharedResources {
   readonly geometries = new Set<BufferGeometry>();
   readonly materials = new Set<Material>();
   readonly textures = new Set<Texture>();
+  /** The decoded images behind the textures that can be closed. */
+  readonly images = new Set<Closable>();
   private users = 0;
   private freed = false;
 
@@ -33,7 +53,11 @@ export class SharedResources {
       if (!material) return;
       for (const m of Array.isArray(material) ? material : [material]) {
         res.materials.add(m);
-        for (const texture of texturesOf(m)) res.textures.add(texture);
+        for (const texture of texturesOf(m)) {
+          res.textures.add(texture);
+          const image = closable(texture);
+          if (image) res.images.add(image);
+        }
       }
     });
     return res;
@@ -42,27 +66,34 @@ export class SharedResources {
   /** Counts one more handle that uses these resources. */
   retain(): this {
     if (this.freed) throw new Error('rocketbox-threejs: these avatar resources were already disposed');
-    if (this.users === 0) for (const r of this.all()) holders.set(r, (holders.get(r) ?? 0) + 1);
+    if (this.users === 0) {
+      for (const set of [this.geometries, this.materials, this.textures, this.images]) {
+        for (const item of set) hold(item, 1);
+      }
+    }
     this.users += 1;
     return this;
   }
 
   /**
    * Lets go of one handle; when it was the last, frees everything no other
-   * set still holds. `keepImages` leaves the decoded images open, so the
-   * scene can be wrapped again.
+   * set still holds. GLTFLoader decodes into ImageBitmaps in browsers that
+   * have them, and those hold memory until closed, beyond the GPU copy that
+   * `dispose()` frees: they are closed too, unless `keepImages`, which lets
+   * the scene be wrapped again.
    */
   release(keepImages = false): void {
     if (this.freed || this.users === 0) return;
     this.users -= 1;
     if (this.users > 0) return;
     this.freed = true;
-    for (const r of this.all()) {
-      const left = (holders.get(r) ?? 1) - 1;
-      holders.set(r, left);
-      if (left > 0) continue;
-      r.dispose();
-      if ((r as Texture).isTexture && !keepImages && closeBitmap(r as Texture)) closedTextures.add(r as Texture);
+    for (const set of [this.geometries, this.materials, this.textures]) {
+      for (const item of set) if (hold(item, -1) === 0) item.dispose();
+    }
+    for (const image of this.images) {
+      if (hold(image, -1) > 0 || keepImages) continue;
+      image.close();
+      closedImages.add(image);
     }
   }
 
@@ -70,36 +101,19 @@ export class SharedResources {
     return this.freed;
   }
 
-  /** True when a texture's image was closed by an earlier dispose: nothing here can be drawn again. */
+  /** True when a texture draws an image an earlier dispose closed: it can never be drawn again. */
   get consumed(): boolean {
-    for (const t of this.textures) if (closedTextures.has(t)) return true;
+    for (const t of this.textures) {
+      const image = closable(t);
+      if (image && closedImages.has(image)) return true;
+    }
     return false;
-  }
-
-  private *all(): Iterable<BufferGeometry | Material | Texture> {
-    yield* this.geometries;
-    yield* this.materials;
-    yield* this.textures;
   }
 }
 
 /** Frees a loaded scene nobody was handed: a load that was cancelled. */
 export function disposeLoaded(root: Object3D): void {
   SharedResources.collect(root).retain().release();
-}
-
-/**
- * Frees the decoded image behind a texture: GLTFLoader decodes into
- * ImageBitmaps in browsers that have them, and those hold memory until
- * closed, beyond the GPU copy that `dispose()` frees. Called only on the
- * final release, when nothing renders the texture any more. True when it
- * closed one.
- */
-function closeBitmap(texture: Texture): boolean {
-  const data = (texture.source?.data ?? texture.image) as { close?: () => void } | null | undefined;
-  if (!data || typeof data.close !== 'function') return false;
-  data.close();
-  return true;
 }
 
 /** Every texture a material holds, in any slot (map, normalMap, uniforms, …). */
