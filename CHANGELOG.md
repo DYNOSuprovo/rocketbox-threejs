@@ -10,12 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The demo's level picker says what each level is (texture size, triangles, face shapes from `report.json`), with a sentence under the picker; `full` is spelled out as `mid` plus extra face shapes, not the highest detail. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#186](https://github.com/ch-bas/rocketbox-threejs/pull/186), [#180](https://github.com/ch-bas/rocketbox-threejs/issues/180)).
 - `AvatarAnimator.bindReport(clip)` lists the tracks a clip kept and dropped on an avatar, and `play` warns once per clip when a clip matches no bone at all (a clip made for another rig), instead of standing still in silence. Clips that only lack the face bones stay silent; the `warnUnmatched` option turns the warning off ([#58](https://github.com/ch-bas/rocketbox-threejs/issues/58)).
-- `AvatarAnimator.release(clip)` and `releaseIdle()` let an animator drop the clips it no longer plays, with their mixer actions. Animators whose avatars name their bones alike now share one bound clip, so a crowd holds each clip's tracks once instead of once per avatar; treat the clip `bind` returns as read-only ([#176](https://github.com/ch-bas/rocketbox-threejs/issues/176)).
+- `AvatarAnimator.release(clip)` and `releaseIdle()` let an animator drop the clips it no longer plays, with their mixer actions ([#176](https://github.com/ch-bas/rocketbox-threejs/issues/176)).
 
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.4.
 - Repeated calls to `loadClipSet` with the same URL and loader now share the parsed clips. Unlike in 0.1.4, editing a loaded clip in place (for example with `AnimationUtils.makeClipAdditive`, `clip.optimize()`, or by replacing `clip.tracks`) affects every other caller sharing that entry. Clone the clip before editing it. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#207](https://github.com/ch-bas/rocketbox-threejs/pull/207), [#175](https://github.com/ch-bas/rocketbox-threejs/issues/175)).
+- Animators whose avatars name their bones alike now share one bound clip, so a crowd holds each clip's tracks once instead of once per avatar. The clip `bind` returns is shared: treat it as read-only, since editing it in place now affects every animator that plays it ([#176](https://github.com/ch-bas/rocketbox-threejs/issues/176)).
 
 ### Fixed
 
