@@ -230,7 +230,7 @@ async function fetchGltf(
       response = new Response(response.body.pipeThrough(counter));
     }
     const data = await response.arrayBuffer();
-    signal.throwIfAborted();
+    if (signal.aborted) throw signal.reason;
     return await loader.parseAsync(data, resourcePath);
   } catch (cause) {
     if (!signal.aborted) manager.itemError(resolved);
@@ -252,14 +252,14 @@ export async function loadGltf(
   signal?: AbortSignal,
   onProgress?: (event: ProgressEvent) => void,
 ): Promise<GLTF> {
-  signal?.throwIfAborted();
+  if (signal?.aborted) throw signal.reason;
   try {
     if (!signal) return await loader.loadAsync(url, onProgress);
     const stock = loader.load === GLTFLoader.prototype.load && loader.loadAsync === GLTFLoader.prototype.loadAsync;
     const loading = stock ? fetchGltf(url, loader, signal, onProgress) : loader.loadAsync(url, onProgress);
     return await untilAborted(loading, signal, freeLate);
   } catch (cause) {
-    signal?.throwIfAborted();
+    if (signal?.aborted) throw signal.reason;
     throw loadFailure(url, cause);
   }
 }

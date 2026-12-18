@@ -1,12 +1,6 @@
 import type { BufferGeometry, Material, Object3D, Texture } from 'three';
 
-/**
- * How many live resource sets hold each geometry, material, texture and
- * decoded image. Two scenes that share them (a caller's own
- * `SkeletonUtils.clone`, or `texture.clone()`, which shares the image,
- * wrapped separately) get two sets: disposing one must not free what the
- * other draws.
- */
+/** How many live resource sets hold each geometry, material, texture and image (scenes wrapped apart can share them). */
 const holders = new WeakMap<object, number>();
 
 /** Adds `by` to an object's holder count; returns what is left. */
@@ -76,11 +70,9 @@ export class SharedResources {
   }
 
   /**
-   * Lets go of one handle; when it was the last, frees everything no other
-   * set still holds. GLTFLoader decodes into ImageBitmaps in browsers that
-   * have them, and those hold memory until closed, beyond the GPU copy that
-   * `dispose()` frees: they are closed too, unless `keepImages`, which lets
-   * the scene be wrapped again.
+   * Lets go of one handle; when it was the last, frees what no other set
+   * holds, and closes the ImageBitmaps (which hold memory beyond the GPU
+   * copy) unless `keepImages`, which lets the scene be wrapped again.
    */
   release(keepImages = false): void {
     if (this.freed || this.users === 0) return;

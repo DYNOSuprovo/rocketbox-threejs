@@ -324,7 +324,7 @@ export async function loadClipSet(url: string, options: LoadClipSetOptions = {})
   let cache = clipSets.get(loader);
   if (!cache) clipSets.set(loader, (cache = new Map()));
   const { signal } = options;
-  signal?.throwIfAborted();
+  if (signal?.aborted) throw signal.reason;
 
   let load = cache.get(url);
   if (!load) {
