@@ -35,6 +35,17 @@ export function avatarLod(
   levels: { mid: AvatarTarget; low: AvatarTarget },
   distances: AvatarLodDistances | number,
 ): 'mid' | 'low' {
+  if (typeof distances !== 'number' && (distances === null || typeof distances !== 'object' || !('low' in distances))) {
+    const got =
+      typeof distances === 'string'
+        ? `the string "${distances}"`
+        : distances === null
+          ? 'null'
+          : typeof distances === 'object'
+            ? 'an object without low'
+            : typeof distances;
+    throw new TypeError(`rocketbox-threejs: avatarLod expected a number or an object with low, got ${got}`);
+  }
   const { low: threshold, hysteresis = 0.1 } = typeof distances === 'number' ? { low: distances } : distances;
   if (!(threshold >= 0))
     throw new RangeError(`rocketbox-threejs: avatarLod distance must be 0 or more, got ${threshold}`);
