@@ -9,7 +9,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - The demo viewer can save the current pose as a PNG at three sizes, with the scene backdrop or a transparent background. Thanks to [@linyshdhhcb](https://github.com/linyshdhhcb) ([#220](https://github.com/ch-bas/rocketbox-threejs/pull/220), [#217](https://github.com/ch-bas/rocketbox-threejs/issues/217)).
-- The demo's level picker says what each level is (texture size, triangles, face shapes from `report.json`), with a sentence under the picker; `full` is spelled out as `mid` plus extra face shapes, not the highest detail. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#186](https://github.com/ch-bas/rocketbox-threejs/pull/186), [#180](https://github.com/ch-bas/rocketbox-threejs/issues/180)).
 - `AvatarAnimator.bindReport(clip)` lists the tracks a clip kept and dropped on an avatar, and `play` warns once per clip when a clip matches no bone at all (a clip made for another rig), instead of standing still in silence. Clips that only lack the face bones stay silent; the `warnUnmatched` option turns the warning off ([#58](https://github.com/ch-bas/rocketbox-threejs/issues/58)).
 - `AvatarAnimator.release(clip)` and `releaseIdle()` let an animator drop the clips it no longer plays, with their mixer actions ([#176](https://github.com/ch-bas/rocketbox-threejs/issues/176)).
 - `loadAvatar` and `loadClipSet` take a `signal` option: an aborted load rejects with the signal's reason (an `AbortError` by default), stops its download when the loader is a stock `GLTFLoader`, and frees whatever arrives after the abort. A cancelled `loadClipSet` call never breaks the other calls sharing its load; the download stops only when all of them were cancelled. The README shows the "latest wins" pattern ([#11](https://github.com/ch-bas/rocketbox-threejs/issues/11)).
@@ -19,14 +18,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - Demo: with reduced motion set, the viewer opens paused on a posed frame and the camera has no damping; once the visitor presses Play, the next avatars keep playing. Thanks to [@pp2561291-oss](https://github.com/pp2561291-oss) ([#108](https://github.com/ch-bas/rocketbox-threejs/pull/108), [#41](https://github.com/ch-bas/rocketbox-threejs/issues/41)).
-- The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.4.
 - The build pipeline no longer gzips the raw Blender export to measure a size nothing reads, and `full` reuses the textures `mid` encoded at the same 1024 size instead of encoding them again. The output files are unchanged; `out/report.json` entries no longer carry `raw.gzipBytes`. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#222](https://github.com/ch-bas/rocketbox-threejs/pull/222), [#178](https://github.com/ch-bas/rocketbox-threejs/issues/178)).
-- Repeated calls to `loadClipSet` with the same URL and loader now share the parsed clips. Unlike in 0.1.4, editing a loaded clip in place (for example with `AnimationUtils.makeClipAdditive`, `clip.optimize()`, or by replacing `clip.tracks`) affects every other caller sharing that entry. Clone the clip before editing it. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#207](https://github.com/ch-bas/rocketbox-threejs/pull/207), [#175](https://github.com/ch-bas/rocketbox-threejs/issues/175)).
 - Animators whose avatars name their bones alike now share one bound clip, so a crowd holds each clip's tracks once instead of once per avatar. The clip `bind` returns is shared: treat it as read-only, since editing it in place now affects every animator that plays it ([#176](https://github.com/ch-bas/rocketbox-threejs/issues/176)).
 
 ### Fixed
 
 - Wrapping a glTF again after its last avatar was disposed throws a clear error instead of returning a handle on closed images; `dispose({ keepImages: true })` keeps the glTF reusable, for React StrictMode and cached glTFs. Two scenes that share geometries, materials, textures or the images behind them, each wrapped on its own, no longer free or close them while the other still draws them ([#7](https://github.com/ch-bas/rocketbox-threejs/issues/7)).
+
+## [0.1.5] - 2026-12-19
+
+Fixes to the library, the build pipeline, the demo and the examples, nearly all from outside contributors: clips with cubic-spline keys keep their pose, fades follow the mixer's speed, the animator accepts an avatar from another copy of the package, repeated clip set loads share one copy of the keyframes, and the demo is easier to search and to use with the keyboard and without JavaScript.
+
+### Added
+
+- The demo's level picker says what each level is (texture size, triangles, face shapes from `report.json`), with a sentence under the picker; `full` is spelled out as `mid` plus extra face shapes, not the highest detail. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#186](https://github.com/ch-bas/rocketbox-threejs/pull/186), [#180](https://github.com/ch-bas/rocketbox-threejs/issues/180)).
+
+### Changed
+
+- The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.4.
+- Repeated calls to `loadClipSet` with the same URL and loader now share the parsed clips. Unlike in 0.1.4, editing a loaded clip in place (for example with `AnimationUtils.makeClipAdditive`, `clip.optimize()`, or by replacing `clip.tracks`) affects every other caller sharing that entry. Clone the clip before editing it. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#207](https://github.com/ch-bas/rocketbox-threejs/pull/207), [#175](https://github.com/ch-bas/rocketbox-threejs/issues/175)).
+
+### Fixed
+
 - Face tracking example: on a phone the face is centred below the panel instead of half off the right edge; the desktop framing is unchanged. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#195](https://github.com/ch-bas/rocketbox-threejs/pull/195), [#38](https://github.com/ch-bas/rocketbox-threejs/issues/38)).
 - The catalogue script rejects unknown arguments before contacting GitHub or writing files. It offers offline help and a read-only `--check` for comparing both catalogues with upstream. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#199](https://github.com/ch-bas/rocketbox-threejs/pull/199), [#171](https://github.com/ch-bas/rocketbox-threejs/issues/171)).
 - The demo's Copy button now comes before the face sliders in the keyboard order, while every slider still works with the keyboard. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#205](https://github.com/ch-bas/rocketbox-threejs/pull/205), [#179](https://github.com/ch-bas/rocketbox-threejs/issues/179)).
@@ -179,7 +192,8 @@ The first release: all 115 Microsoft Rocketbox avatars as optimised glTF, in fou
 - Demo: URL parameters (`anim`, `inplace`, `animTime`, `view`) apply to the avatar they open, not to every later one; `inplace` takes 0, false, off or no; a finished play-once clip replays on a second click.
 - Samples fall back to the child's gender for the clip set.
 
-[Unreleased]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.1...v0.1.2
