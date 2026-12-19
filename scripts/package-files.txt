@@ -31,6 +31,10 @@ dist/expressions.d.ts
 dist/expressions.d.ts.map
 dist/expressions.js
 dist/expressions.js.map
+dist/hand-holders.d.ts
+dist/hand-holders.d.ts.map
+dist/hand-holders.js
+dist/hand-holders.js.map
 dist/hands.d.ts
 dist/hands.d.ts.map
 dist/hands.js
@@ -62,6 +66,7 @@ lib/avatar.ts
 lib/clips.ts
 lib/dispose.ts
 lib/expressions.ts
+lib/hand-holders.ts
 lib/hands.ts
 lib/index.ts
 lib/lod.ts

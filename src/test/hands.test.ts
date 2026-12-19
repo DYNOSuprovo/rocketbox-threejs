@@ -1,6 +1,29 @@
-import { AnimationClip, Bone, BoxGeometry, Group, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from 'three';
+import {
+  AnimationClip,
+  Bone,
+  BoxGeometry,
+  BufferAttribute,
+  Group,
+  Matrix4,
+  Mesh,
+  Object3D,
+  Quaternion,
+  QuaternionKeyframeTrack,
+  Skeleton,
+  SkinnedMesh,
+  Vector3,
+} from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { attachToHand, CLIP_PROPS, clipProps, HAND_GRIPS, HAND_RIGS, type HandGrip } from '../lib/index.js';
+import {
+  attachToHand,
+  avatarFromGltf,
+  AvatarAnimator,
+  CLIP_PROPS,
+  clipProps,
+  HAND_GRIPS,
+  HAND_RIGS,
+  type HandGrip,
+} from '../lib/index.js';
 
 /**
  * Two hands as the converted rigs have them (node names as GLTFLoader gives
@@ -163,6 +186,79 @@ describe('attachToHand', () => {
     expect(() => attachToHand(root, new Object3D(), 'right', 'umbrella' as 'cup')).toThrow(RangeError);
     expect(() => attachToHand(root, new Object3D(), 'right', 'constructor' as 'cup')).toThrow(RangeError);
     expect(() => attachToHand(new Group(), new Object3D(), 'right')).toThrow(/no Bip01 R Hand bone/);
+  });
+
+  it('refuses a grip whose numbers are not finite', () => {
+    const { root } = rig();
+    const bad = (grip: HandGrip) => () => attachToHand(root, new Object3D(), 'right', grip);
+    expect(bad({ position: [0, Number.NaN, 0], rotation: [0, 0, 0] })).toThrow(RangeError);
+    expect(bad({ position: [0, 0, 0], rotation: [0, Infinity, 0] })).toThrow(RangeError);
+    expect(bad({ position: [0, 0], rotation: [0, 0, 0] } as unknown as HandGrip)).not.toThrow();
+    expect(root.getObjectByName('right hand prop')).toBeDefined(); // only the last one, which had no bad number
+  });
+});
+
+/** A skinned avatar with a pelvis and a right hand, wrapped like a loaded one. */
+function skinnedAvatar() {
+  const scene = new Group();
+  const pelvis = new Bone();
+  pelvis.name = 'Bip01_Pelvis';
+  const hand = new Bone();
+  hand.name = 'Bip01_R_Hand';
+  hand.position.set(0.3, 0.5, 0);
+  const finger = new Bone();
+  finger.name = 'Bip01_R_Finger2';
+  finger.position.set(HAND_RIGS.female.length, 0, 0);
+  hand.add(finger);
+  pelvis.add(hand);
+  const geometry = new BoxGeometry(0.1, 0.1, 0.1);
+  const count = geometry.attributes.position!.count;
+  geometry.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(count * 4), 4));
+  geometry.setAttribute(
+    'skinWeight',
+    new BufferAttribute(
+      new Float32Array(count * 4).map((_, i) => (i % 4 ? 0 : 1)),
+      4,
+    ),
+  );
+  const mesh = new SkinnedMesh(geometry);
+  mesh.name = 'Body';
+  scene.add(pelvis, mesh);
+  scene.updateMatrixWorld(true);
+  mesh.bind(new Skeleton([pelvis, hand, finger]));
+  return avatarFromGltf({ scene });
+}
+
+describe('attachToHand and Avatar.clone', () => {
+  it('leaves what the hand holds out of a clone, and the clone still animates', () => {
+    const avatar = skinnedAvatar();
+    const phone = new Mesh(new BoxGeometry(0.07, 0.14, 0.008));
+    attachToHand(avatar, phone, 'right', 'phone');
+    const copy = avatar.clone();
+    expect(copy.scene.getObjectByName('right hand prop')).toBeUndefined();
+    let meshes = 0;
+    copy.scene.traverse((o) => ((o as Mesh).isMesh ? (meshes += 1) : 0));
+    expect(meshes).toBe(1); // the body only
+    expect(phone.parent?.name).toBe('right hand prop');
+    expect(avatar.scene.getObjectByName('right hand prop')).toBeDefined();
+    expect(copy.skinnedMeshes).toHaveLength(1);
+    expect(copy.getBone('Bip01 R Hand')).not.toBe(avatar.getBone('Bip01 R Hand'));
+
+    // the clone animates its own hand, and a phone attached to it follows
+    const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
+    const clip = new AnimationClip('turn', 1, [
+      new QuaternionKeyframeTrack('Bip01_R_Hand.quaternion', [0, 1], [...turn.toArray(), ...turn.toArray()]),
+    ]);
+    const animator = new AvatarAnimator(copy);
+    animator.play(clip, { fade: 0 });
+    animator.update(0.5);
+    const own = new Object3D();
+    attachToHand(copy, own, 'right');
+    copy.scene.updateMatrixWorld(true);
+    expect(copy.getBone('Bip01 R Hand')!.quaternion.angleTo(turn)).toBeLessThan(1e-3);
+    const hand = copy.getBone('Bip01 R Hand')!;
+    close(own.getWorldPosition(new Vector3()), new Vector3(...HAND_RIGS.female.palm).applyMatrix4(hand.matrixWorld));
+    expect(avatar.getBone('Bip01 R Hand')!.quaternion.angleTo(turn)).toBeGreaterThan(1);
   });
 });
 

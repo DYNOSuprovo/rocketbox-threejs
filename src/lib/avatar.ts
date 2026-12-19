@@ -11,6 +11,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { disposeLoaded, SharedResources } from './dispose.js';
+import { isHandHolder } from './hand-holders.js';
 import { boneKey } from './names.js';
 import { joinAssetUrl } from './asset-url.js';
 
@@ -290,14 +291,25 @@ export async function loadAvatar(source: string | AvatarRef, options: LoadAvatar
 /**
  * SkeletonUtils.clone, then one skeleton per source skeleton: SkeletonUtils
  * gives every skinned mesh a skeleton of its own, which multiplies the bone
- * matrix updates (Police_Female_01's 2 skeletons became 8 per clone).
+ * matrix updates (Police_Female_01's 2 skeletons became 8 per clone). What
+ * `attachToHand` put in a hand is left out of the copy: it is taken out
+ * after cloning, since SkeletonUtils walks both trees in step.
  */
 function cloneScene(source: Object3D): Object3D {
   const clone = cloneSkinned(source);
+  const held: Object3D[] = [];
+  const walk = (a: Object3D, b: Object3D | undefined) => {
+    if (!b) return;
+    if (isHandHolder(a)) return void held.push(b);
+    a.children.forEach((child, i) => walk(child, b.children[i]));
+  };
+  walk(source, clone);
+  for (const copy of held) copy.removeFromParent();
   const sourceMeshes: SkinnedMesh[] = [];
   const clonedMeshes: SkinnedMesh[] = [];
+  const kept = (o: Object3D): boolean => o === source || !o.parent || (!isHandHolder(o.parent) && kept(o.parent));
   source.traverse((o) => {
-    if ((o as SkinnedMesh).isSkinnedMesh) sourceMeshes.push(o as SkinnedMesh);
+    if ((o as SkinnedMesh).isSkinnedMesh && kept(o)) sourceMeshes.push(o as SkinnedMesh);
   });
   clone.traverse((o) => {
     if ((o as SkinnedMesh).isSkinnedMesh) clonedMeshes.push(o as SkinnedMesh);
@@ -453,7 +465,8 @@ export class Avatar {
   /**
    * A second copy of this avatar with its own bones and face weights
    * (SkeletonUtils.clone). Geometry, materials and textures are shared; they
-   * are freed when the last copy is disposed.
+   * are freed when the last copy is disposed. What `attachToHand` put in a
+   * hand is left out.
    */
   clone(): Avatar {
     if (this.released) throw new Error('rocketbox-threejs: cannot clone a disposed avatar');

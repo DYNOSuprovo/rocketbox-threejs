@@ -1,5 +1,6 @@
 import { type AnimationClip, Euler, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import { avatarScene, type AvatarTarget } from './avatar-target.js';
+import { markHandHolder } from './hand-holders.js';
 import { boneKey } from './names.js';
 
 /** Which hand: the avatar's own left or right. */
@@ -49,7 +50,7 @@ export const HAND_RIGS = {
  * - `paper`: a folded newspaper, 22 × 30 × 1 cm, the fold at +Y; hangs from
  *   the hand (`newspaper`).
  * - `pen`: a 14 cm stick, the tip at +Y, between the thumb and the index
- *   finger (`work_table`).
+ *   finger (`work_table`); it sits right only while the hand pinches.
  */
 export const HAND_GRIPS: Readonly<Record<Grip, HandGrip>> = {
   phone: { position: [-0.04, 0.03, 0.009], rotation: [0, 0, 0.7] },
@@ -128,22 +129,26 @@ function gripMatrix(handBone: Object3D, hand: Hand, grip: HandGrip | null): Matr
  * holder, leaving the avatar as it was. The object is not disposed: the
  * caller owns it. Calling `detach` twice, or after the object was moved
  * elsewhere, does nothing to the object. Throws when the avatar has no such
- * hand bone, and a `RangeError` for an unknown hand or grip name.
+ * hand bone, and a `RangeError` for an unknown hand or grip name or a grip
+ * whose numbers are not finite.
  *
- * Attach after cloning: `avatar.clone()` copies whatever the hand holds at
- * that moment (sharing its geometry and materials), and no `detach` removes
- * that copy.
+ * `avatar.clone()` leaves held objects out: attach to each copy with an
+ * object of its own.
  */
 export function attachToHand(avatar: AvatarTarget, object: Object3D, hand: Hand, grip?: Grip | HandGrip): () => void {
   if (!Object.hasOwn(SIDE, hand)) throw new RangeError(`rocketbox-threejs: unknown hand ${JSON.stringify(hand)}`);
   if (typeof grip === 'string' && !Object.hasOwn(HAND_GRIPS, grip)) {
     throw new RangeError(`rocketbox-threejs: unknown grip ${JSON.stringify(grip)}`);
   }
+  if (typeof grip === 'object' && ![...grip.position, ...grip.rotation].every((n) => Number.isFinite(n))) {
+    throw new RangeError('rocketbox-threejs: a grip needs three finite numbers in position and in rotation');
+  }
   const name = `Bip01 ${SIDE[hand]} Hand`;
   const handBone = findBone(avatarScene(avatar), name);
   if (!handBone) throw new Error(`rocketbox-threejs: the avatar has no ${name} bone`);
   const holder = new Object3D();
   holder.name = `${hand} hand prop`;
+  markHandHolder(holder);
   gripMatrix(handBone, hand, typeof grip === 'string' ? HAND_GRIPS[grip] : (grip ?? null)).decompose(
     holder.position,
     holder.quaternion,
