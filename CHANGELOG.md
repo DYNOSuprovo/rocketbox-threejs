@@ -6,9 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-19
+
+Fixes to the library, the build pipeline, the demo and the examples, nearly all from outside contributors: clips with cubic-spline keys keep their pose, fades follow the mixer's speed, the animator accepts an avatar from another copy of the package, repeated clip set loads share one copy of the keyframes, and the demo is easier to search and to use with the keyboard and without JavaScript.
+
+### Added
+
+- The demo's level picker says what each level is (texture size, triangles, face shapes from `report.json`), with a sentence under the picker; `full` is spelled out as `mid` plus extra face shapes, not the highest detail. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#186](https://github.com/ch-bas/rocketbox-threejs/pull/186), [#180](https://github.com/ch-bas/rocketbox-threejs/issues/180)).
+
 ### Changed
 
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.4.
+- Repeated calls to `loadClipSet` with the same URL and loader now share the parsed clips. Unlike in 0.1.4, editing a loaded clip in place (for example with `AnimationUtils.makeClipAdditive`, `clip.optimize()`, or by replacing `clip.tracks`) affects every other caller sharing that entry. Clone the clip before editing it. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#207](https://github.com/ch-bas/rocketbox-threejs/pull/207), [#175](https://github.com/ch-bas/rocketbox-threejs/issues/175)).
+
+### Fixed
+
+- Face tracking example: on a phone the face is centred below the panel instead of half off the right edge; the desktop framing is unchanged. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#195](https://github.com/ch-bas/rocketbox-threejs/pull/195), [#38](https://github.com/ch-bas/rocketbox-threejs/issues/38)).
+- The catalogue script rejects unknown arguments before contacting GitHub or writing files. It offers offline help and a read-only `--check` for comparing both catalogues with upstream. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#199](https://github.com/ch-bas/rocketbox-threejs/pull/199), [#171](https://github.com/ch-bas/rocketbox-threejs/issues/171)).
+- The demo's Copy button now comes before the face sliders in the keyboard order, while every slider still works with the keyboard. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#205](https://github.com/ch-bas/rocketbox-threejs/pull/205), [#179](https://github.com/ch-bas/rocketbox-threejs/issues/179)).
+- Animator fades pause and scale with the mixer, including during reverse playback. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#202](https://github.com/ch-bas/rocketbox-threejs/pull/202), [#168](https://github.com/ch-bas/rocketbox-threejs/issues/168)).
+- A clip with glTF cubic-spline keys keeps its pose through `AvatarAnimator`, `scaleRootMotion` and `inPlace`. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#204](https://github.com/ch-bas/rocketbox-threejs/pull/204), [#165](https://github.com/ch-bas/rocketbox-threejs/issues/165)).
+- The animator and clip helpers accept scene handles from another copy of the package, like the LOD helper. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#208](https://github.com/ch-bas/rocketbox-threejs/pull/208), [#55](https://github.com/ch-bas/rocketbox-threejs/issues/55)).
+- Gallery search recognises plural terms, common job names, and unpadded avatar numbers. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#203](https://github.com/ch-bas/rocketbox-threejs/pull/203), [#173](https://github.com/ch-bas/rocketbox-threejs/issues/173)).
+- The demo explains when JavaScript is unavailable, hides its inactive filters and links directly to the avatar list, downloads and example source. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#206](https://github.com/ch-bas/rocketbox-threejs/pull/206), [#181](https://github.com/ch-bas/rocketbox-threejs/issues/181)).
 
 ## [0.1.4] - 2026-12-15
 
@@ -153,7 +173,8 @@ The first release: all 115 Microsoft Rocketbox avatars as optimised glTF, in fou
 - Demo: URL parameters (`anim`, `inplace`, `animTime`, `view`) apply to the avatar they open, not to every later one; `inplace` takes 0, false, off or no; a finished play-once clip replays on a second click.
 - Samples fall back to the child's gender for the clip set.
 
-[Unreleased]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.1...v0.1.2

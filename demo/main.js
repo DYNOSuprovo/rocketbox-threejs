@@ -473,7 +473,11 @@ function showGallery(traversal = false) {
 
 // ---------- start ----------
 
+const examplesLink = $('examples-link');
+const fallbackExamplesHref = examplesLink.getAttribute('href');
+
 async function init() {
+  examplesLink.setAttribute('href', `./${EXAMPLES_HASH}`);
   let report = null;
   try {
     const res = await fetch('./report.json');
@@ -528,6 +532,8 @@ async function init() {
 }
 
 init().catch((err) => {
+  document.documentElement.classList.remove('js');
+  examplesLink.setAttribute('href', fallbackExamplesHref);
   console.error(err);
   $('count').textContent = `Something went wrong: ${err.message}`;
 });

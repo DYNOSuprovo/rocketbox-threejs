@@ -18,7 +18,7 @@ The camera starts only when you press **Start camera**. The video stays on the d
 
 ```
 face-tracking/
-  index.html  main.js  blendshapes.js
+  index.html  main.js  blendshapes.js  framing.js
   avatars/Male_Adult_01.mid.glb
 ```
 
@@ -34,6 +34,7 @@ Download `.glb` files from the project's [GitHub releases](https://github.com/ch
 From the repository root, with Chromium installed for Playwright:
 
 ```bash
+node --test examples/face-tracking/framing.test.mjs
 FACE_AVATAR=/path/to/Male_Adult_01.mid.glb node examples/face-tracking/smoke.mjs
 ```
 
