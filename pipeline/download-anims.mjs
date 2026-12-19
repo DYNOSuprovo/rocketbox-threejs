@@ -27,26 +27,21 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertFreeSpace, downloadFile, pendingBytes, topLevelError } from './download-file.mjs';
 import { hashFile } from './download.mjs';
-import { checkId, inside, isMain } from './paths.mjs';
+import { checkId, flagValue, inside, isMain, jobCount } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, 'cache', 'Animations');
-const catalogue = JSON.parse(readFileSync(join(ROOT, 'pipeline', 'animations.json'), 'utf8'));
-const shortlist = JSON.parse(readFileSync(join(ROOT, 'pipeline', 'clips.json'), 'utf8'));
-const { repository, commit } = catalogue;
-const HOSTS = [
-  `https://raw.githubusercontent.com/${repository}/${commit}/`,
-  `https://media.githubusercontent.com/media/${repository}/${commit}/`,
-];
+const readCatalogue = () => JSON.parse(readFileSync(join(ROOT, 'pipeline', 'animations.json'), 'utf8'));
+const readShortlist = () => JSON.parse(readFileSync(join(ROOT, 'pipeline', 'clips.json'), 'utf8'));
 export const SKELETONS = { female: 'f', male: 'm' };
 
 function parseArgs(argv) {
   const args = { only: null, jobs: 4, check: false, noSpaceCheck: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--only') args.only = argv[++i];
+    if (argv[i] === '--only') args.only = flagValue('--only', argv[++i]);
     else if (argv[i] === '--check') args.check = true;
     else if (argv[i] === '--no-space-check') args.noSpaceCheck = true;
-    else if (argv[i] === '--jobs') args.jobs = Math.max(1, Number(argv[++i]) || 1);
+    else if (argv[i] === '--jobs') args.jobs = jobCount(argv[++i]);
     else throw new Error(`unknown argument ${argv[i]}`);
   }
   return args;
@@ -67,7 +62,7 @@ function catalogueById(cat) {
  * is not in the catalogue, so a typo in clips.json fails loudly, and when an
  * id, variant, folder or file name would lead outside cache/Animations.
  */
-export function animationFiles(clips = shortlist.clips, cat = catalogue) {
+export function animationFiles(clips = readShortlist().clips, cat = readCatalogue()) {
   const byId = catalogueById(cat);
   const files = [];
   for (const clip of clips) {
@@ -130,9 +125,16 @@ async function mapLimit(items, limit, fn) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  const catalogue = readCatalogue();
+  const shortlist = readShortlist();
+  const { repository, commit } = catalogue;
+  const hosts = [
+    `https://raw.githubusercontent.com/${repository}/${commit}/`,
+    `https://media.githubusercontent.com/media/${repository}/${commit}/`,
+  ];
   const clips = shortlist.clips.filter((c) => !args.only || c.name === args.only || c.source === args.only);
   if (!clips.length) throw new Error('no clip matches --only');
-  const files = animationFiles(clips);
+  const files = animationFiles(clips, catalogue);
   const total = files.reduce((s, f) => s + f.size, 0);
   console.log(`${clips.length} clips, ${files.length} files, ${(total / 1e6).toFixed(1)} MB`);
 
@@ -158,7 +160,7 @@ async function main() {
   let done = 0;
   await mapLimit(files, args.jobs, async (file) => {
     try {
-      counts[await downloadFile(file, { hosts: HOSTS, verify, isValid })]++;
+      counts[await downloadFile(file, { hosts, verify, isValid })]++;
     } catch (err) {
       failed.push({ file: file.remote, error: String(err.message ?? err) });
     }

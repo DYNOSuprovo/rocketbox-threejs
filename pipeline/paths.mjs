@@ -8,6 +8,18 @@ import { fileURLToPath } from 'node:url';
 
 const ID = /^[\w-]+$/;
 
+/** A missing filter must never silently select the entire catalogue. */
+export function flagValue(flag, value) {
+  if (!value?.trim() || value.startsWith('--')) throw new Error(`${flag} needs a value`);
+  return value;
+}
+
+export function jobCount(value) {
+  const jobs = Number(flagValue('--jobs', value));
+  if (!Number.isSafeInteger(jobs) || jobs < 1) throw new Error('--jobs needs a positive integer');
+  return jobs;
+}
+
 /** Throws unless `id` is a plain avatar id: letters, digits, `_` and `-`. */
 export function checkId(id, what = 'avatar id') {
   if (typeof id !== 'string' || !ID.test(id)) throw new Error(`invalid ${what}: ${JSON.stringify(id)}`);

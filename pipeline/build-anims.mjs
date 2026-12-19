@@ -53,11 +53,12 @@ import { findBlender, probeBlender } from './blender.mjs';
 import { COPYRIGHT, LICENSE } from './copyright.mjs';
 import { animationFiles } from './download-anims.mjs';
 import { closeRotationLoop, closeVectorLoop, rotationSeamDeg, vectorSeam } from './loop-seam.mjs';
-import { checkId, inside, isMain } from './paths.mjs';
+import { checkId, flagValue, inside, isMain, jobCount } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'out', 'animations');
 const SCRIPT = join(ROOT, 'pipeline', 'convert-anim.py');
+const args = isMain(import.meta.url) ? parseArgs(process.argv.slice(2)) : null;
 const shortlist = JSON.parse(readFileSync(join(ROOT, 'pipeline', 'clips.json'), 'utf8'));
 
 /** The avatar whose rig each skeleton's clips are transferred onto. */
@@ -74,9 +75,9 @@ const MAX_PACKED_SEAM_DEG = 0.05;
 function parseArgs(argv) {
   const args = { jobs: 4, force: false, only: null, packOnly: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--jobs') args.jobs = Math.max(1, Math.min(4, Number(argv[++i]) || 1));
+    if (argv[i] === '--jobs') args.jobs = Math.min(4, jobCount(argv[++i]));
     else if (argv[i] === '--force') args.force = true;
-    else if (argv[i] === '--only') args.only = argv[++i];
+    else if (argv[i] === '--only') args.only = flagValue('--only', argv[++i]);
     else if (argv[i] === '--pack-only') args.packOnly = true;
     else throw new Error(`unknown argument ${argv[i]}`);
   }
@@ -480,7 +481,6 @@ async function pack(io, skeleton, entries) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
   const clips = shortlist.clips.filter((c) => !args.only || c.name === args.only);
   if (!clips.length) throw new Error('no clip matches --only');
   const files = animationFiles(clips);
@@ -572,7 +572,7 @@ async function main() {
   console.log(`wrote ${join(OUT, 'index.json')}`);
 }
 
-if (isMain(import.meta.url)) {
+if (args) {
   main().catch((err) => {
     console.error(err);
     process.exit(1);
