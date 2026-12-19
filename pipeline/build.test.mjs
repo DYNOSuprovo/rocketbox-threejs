@@ -6,23 +6,66 @@ import {
   utimesSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, win32 } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Document, NodeIO } from '@gltf-transform/core';
 import sharp from 'sharp';
 import { findBlender, probeBlender } from './blender.mjs';
 import { COPYRIGHT } from './copyright.mjs';
 
-test('the report entry names each level file by its bare basename', () => {
-  const source = readFileSync(new URL('./build.mjs', import.meta.url), 'utf8');
-  assert.ok(source.includes('basename(file)'), 'build.mjs should use path.basename for the report file name');
-  assert.ok(!source.includes("file.split('/')"), 'build.mjs should not split the level path on /');
+test('importing the build module does not run the CLI', (t) => {
+  const root = sandbox(t);
+  const url = pathToFileURL(join(root, 'pipeline', 'build.mjs')).href;
+  const imported = spawnSync(process.execPath, ['--input-type=module', '-', '--only', 'no-match'], {
+    input: `await import(${JSON.stringify(url)})`,
+    encoding: 'utf8',
+  });
+  assert.equal(imported.status, 0, imported.stderr);
+  assert.equal(imported.stdout, '');
+  assert.equal(existsSync(join(root, 'out')), false);
 });
 
-test('basename yields a bare name on POSIX and Windows paths alike', () => {
-  assert.equal(basename(join('out', 'A.mid.glb')), 'A.mid.glb');
-  assert.equal(win32.basename(win32.join('C:\\repo\\out', 'A.mid.glb')), 'A.mid.glb');
+function morphFixture() {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const target = (delta) => doc.createPrimitiveTarget().setAttribute(
+    'POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array([delta, 0, 0])).setBuffer(buffer),
+  );
+  const face = doc.createPrimitive().addTarget(target(0.2)).addTarget(target(0.3));
+  const body = doc.createPrimitive().addTarget(target(0)).addTarget(target(0));
+  const mesh = doc.createMesh('avatar').addPrimitive(face).addPrimitive(body)
+    .setWeights([0.25, 0.5]).setExtras({ targetNames: ['AK_jawOpen', 'AA_VI_aa'] });
+  const node = doc.createNode('avatar').setMesh(mesh).setWeights([0.75, 1]);
+  const scene = doc.createScene().addChild(node);
+  return { doc, mesh, node, scene, face, body };
+}
+
+test('keeping one morph set preserves target names and corresponding weights', async () => {
+  const { keepMorphs } = await import('./build.mjs');
+  const { doc, mesh, node, face, body } = morphFixture();
+  const [kept] = face.listTargets();
+  await doc.transform(keepMorphs(['arkit']));
+  assert.deepEqual(face.listTargets(), [kept]);
+  assert.equal(body.listTargets().length, 1);
+  assert.deepEqual(mesh.getExtras().targetNames, ['AK_jawOpen']);
+  assert.deepEqual(mesh.getWeights(), [0.25]);
+  assert.deepEqual(node.getWeights(), [0.75]);
+});
+
+test('splitting static morphs leaves the moving face on the original mesh', async () => {
+  const { splitStaticMorphs } = await import('./build.mjs');
+  const { doc, mesh, node, scene, face, body } = morphFixture();
+  const skin = doc.createSkin();
+  node.setSkin(skin).setTranslation([1, 2, 3]);
+  await doc.transform(splitStaticMorphs());
+  assert.deepEqual(mesh.listPrimitives(), [face]);
+  assert.equal(face.listTargets().length, 2);
+  const [, staticNode] = scene.listChildren();
+  assert.deepEqual(staticNode.getMesh().listPrimitives(), [body]);
+  assert.deepEqual(body.listTargets(), []);
+  assert.deepEqual(staticNode.getTranslation(), [1, 2, 3]);
+  assert.equal(staticNode.getSkin(), skin);
 });
 
 // --------------------------------------------------------------------------- a build keeps what it cannot replace
@@ -130,6 +173,29 @@ const levelFiles = (root, name) => Object.fromEntries(
 );
 const oldLevels = (name) => Object.fromEntries(LEVELS.map((lod) => [lod, `old ${name}.${lod}.glb`]));
 const report = (root) => JSON.parse(readFileSync(join(root, 'out', 'report.json'), 'utf8'));
+
+test('--resume skips a fresh raw export but rebuilds a stale one', async (t) => {
+  const root = sandbox(t);
+  await fillCache(root, A);
+  const env = await fakeBlender(root);
+  const first = build(root, ['--only', A], env);
+  assert.equal(first.status, 0, first.stderr);
+
+  const raw = join(root, 'out', 'raw', `${A}.glb`);
+  const report = join(root, 'out', 'raw', `${A}.json`);
+  const stale = new Date(1_000_000);
+  const fresh = new Date(Date.now() + 60_000);
+  for (const file of [raw, report]) utimesSync(file, fresh, fresh);
+  const rawTime = statSync(raw).mtimeMs;
+  const resumed = build(root, ['--only', A, '--resume'], { ...env, FAKE_BLENDER_FAILS: '1' });
+  assert.equal(resumed.status, 0, resumed.stderr);
+  assert.equal(statSync(raw).mtimeMs, rawTime);
+
+  utimesSync(raw, stale, stale);
+  const rebuilt = build(root, ['--only', A, '--resume'], env);
+  assert.equal(rebuilt.status, 0, rebuilt.stderr);
+  assert.ok(statSync(raw).mtimeMs > stale.getTime());
+});
 
 test('--skip-blender without out/raw/ leaves out/ as it was', (t) => {
   const root = sandbox(t);

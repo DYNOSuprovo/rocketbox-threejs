@@ -68,7 +68,7 @@ import sharp from 'sharp';
 import { findBlender, probeBlender } from './blender.mjs';
 import { COPYRIGHT } from './copyright.mjs';
 import { avatarFiles } from './download.mjs';
-import { checkId, inside } from './paths.mjs';
+import { checkId, inside, isMain } from './paths.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(SCRIPT), '..');
@@ -113,7 +113,7 @@ const TEXTURE_FORMAT = 'webp';
 const QUALITY = { color: 85, normal: 90 };
 const THUMB_SIZE = 256;
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const args = {
     skipBlender: false, only: null, category: null, jobs: 4, resume: false,
     morphs: DEFAULT_MORPHS, worker: null,
@@ -161,7 +161,7 @@ function avatarList() {
 // Keep only the face shapes whose names match one of `sets`, on every
 // primitive of every mesh, with the mesh's and nodes' weights and the
 // targetNames in step.
-function keepMorphs(sets) {
+export function keepMorphs(sets) {
   return (doc) => {
     if (sets === 'all') return;
     const keep = (name) => sets.some((set) => MORPH_SETS[set].test(name));
@@ -202,7 +202,7 @@ const isStill = (target) => target.listSemantics().every((sem) => {
 // a mesh the same targets, and three.js would upload a morph texture for the
 // body's ~3000 vertices x 175 targets (~16 MB of GPU memory). Move primitives
 // whose targets are all zero into a second mesh on a node with the same skin.
-function splitStaticMorphs() {
+export function splitStaticMorphs() {
   return (doc) => {
     for (const node of doc.getRoot().listNodes()) {
       const mesh = node.getMesh();
@@ -792,7 +792,9 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (isMain(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
