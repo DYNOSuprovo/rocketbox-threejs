@@ -46,7 +46,7 @@ function loadAvatar(source: string | AvatarRef, options?: LoadAvatarOptions): Pr
 Loads an avatar file and wraps it in an [`Avatar`](#avatar).
 
 - `source`: a URL, or an [`AvatarRef`](#avatarref) (`{ id, lod?, baseUrl? }`) that resolves through [`avatarUrl`](#avatarurlref).
-- `options.loader`: a `GLTFLoader` of your own, for example one with a `LoadingManager`. It must have the meshopt decoder set (`loader.setMeshoptDecoder(MeshoptDecoder)`), because every converted file uses `EXT_meshopt_compression`. When left out, [`defaultAvatarLoader()`](#defaultavatarloader) is used.
+- `options.loader`: a `GLTFLoader` of your own, for example one with a `LoadingManager`. If it has no meshopt decoder set, the loader attaches `MeshoptDecoder` for you (`EXT_meshopt_compression`). When left out, [`defaultAvatarLoader()`](#defaultavatarloader) is used.
 - `options.onProgress`: passed to `GLTFLoader.loadAsync`. On a compressed response (a host that gzip-encodes `.glb` files, as GitHub Pages does) the event's `total` is the compressed `Content-Length` while `loaded` counts decoded bytes, so `loaded / total` reaches 1 before the file has arrived; divide `loaded` by the file's decoded size when you know it.
 - `options.castShadow`, `options.receiveShadow`, `options.hair`: see [`AvatarOptions`](#avataroptions).
 
@@ -332,7 +332,7 @@ new AvatarAnimator(avatar).play(clips.clipFor('idle', avatar)!);
 function loadClipSet(url: string, options?: LoadClipSetOptions): Promise<ClipSet>;
 ```
 
-Loads a clip file and returns a [`ClipSet`](#clipset). `options.loader` is your own `GLTFLoader`; it must have the meshopt decoder set, because the clip files use `EXT_meshopt_compression`. When left out, one shared loader with the decoder is made on first use. See [`LoadClipSetOptions`](#loadclipsetoptions). A failed load throws as `loadAvatar` does: the error names the URL, keeps the loader's error as `cause`, and hints at the path or at the missing decoder, as the cause says. An empty URL is refused before loading, and a file with no clips (an avatar, say) is refused instead of giving an empty set.
+Loads a clip file and returns a [`ClipSet`](#clipset). `options.loader` is your own `GLTFLoader`; if it has no meshopt decoder set, the loader attaches `MeshoptDecoder` for you (`EXT_meshopt_compression`). When left out, [`defaultAvatarLoader()`](#defaultavatarloader) is used. `options.onProgress` is passed to `GLTFLoader.loadAsync` (see [`loadAvatar`](#loadavatarsource-options) for compressed-response note). See [`LoadClipSetOptions`](#loadclipsetoptions). A failed load throws as `loadAvatar` does: the error names the URL, keeps the loader's error as `cause`, and hints at the path or at the missing decoder, as the cause says. An empty URL is refused before loading, and a file with no clips (an avatar, say) is refused instead of giving an empty set.
 
 Calls with the same URL string and loader share one set, including concurrent calls. Different loaders do not share sets. Treat the shared set and its clips as read-only; clone a clip before editing it. Failed loads are not cached. The cache key is the exact URL string passed in: `'./x.glb'` and `'x.glb'` are separate entries, and a cached relative URL is not resolved again if the page address changes. Sets loaded by the default loader stay cached for the life of the page unless cleared with [`clearClipSetCache`](#clearclipsetcacheurl-options); a load that never settles also stays cached until cleared.
 
@@ -357,14 +357,15 @@ The build stores the set's skeleton and rest pelvis height in the scene's extras
 ### `clipSetUrl(skeleton, baseUrl?)`
 
 ```ts
-function clipSetUrl(skeleton: ClipSkeleton, baseUrl?: string): string;
+function clipSetUrl(skeleton: ClipSkeleton, baseUrl?: string | { baseUrl?: string }): string;
 ```
 
-Joins the base path and `rocketbox-anims-<skeleton>.glb`, keeping any query string or fragment after the file name. `baseUrl` defaults to `./animations/`; an empty base gives a relative file name.
+Joins the base path and `rocketbox-anims-<skeleton>.glb`, keeping any query string or fragment after the file name. `baseUrl` accepts a string or `{ baseUrl }` and defaults to `./animations/`; an empty base gives a relative file name.
 
 ```ts
 clipSetUrl('female'); // './animations/rocketbox-anims-female.glb'
 clipSetUrl('male', '/animations/?v=2'); // '/animations/rocketbox-anims-male.glb?v=2'
+clipSetUrl('male', { baseUrl: '/animations/' }); // '/animations/rocketbox-anims-male.glb'
 ```
 
 ### `clipSkeletonFor(avatar)`
@@ -511,7 +512,8 @@ Body measures of a rig in its bind (rest) pose. `legLength` tells the two clip s
 
 ```ts
 interface LoadClipSetOptions {
-  loader?: GLTFLoader; // your own; it needs the meshopt decoder
+  loader?: GLTFLoader; // your own; meshopt decoder is attached if missing
+  onProgress?: (event: ProgressEvent) => void;
 }
 ```
 

@@ -24,6 +24,7 @@ import {
   clipSetFromGltf,
   clipSetUrl,
   clipSkeletonFor,
+  defaultAvatarLoader,
   loadClipSet,
   restMeasures,
   scaleRootMotion,
@@ -95,6 +96,15 @@ describe('clip info', () => {
 
   it('uses a relative path for an explicitly empty clip base', () => {
     expect(clipSetUrl('male', '')).toBe('rocketbox-anims-male.glb');
+  });
+
+  it('accepts an options object with baseUrl', () => {
+    expect(clipSetUrl('female', { baseUrl: '/anims/' })).toBe('/anims/rocketbox-anims-female.glb');
+    expect(clipSetUrl('male', { baseUrl: '' })).toBe('rocketbox-anims-male.glb');
+    expect(clipSetUrl('female', {})).toBe('./animations/rocketbox-anims-female.glb');
+    expect(clipSetUrl('female', { baseUrl: undefined } as unknown as { baseUrl?: string })).toBe(
+      './animations/rocketbox-anims-female.glb',
+    );
   });
 
   it('reads the stored info and refuses clips from elsewhere', () => {
@@ -562,5 +572,32 @@ describe('loadClipSet', () => {
     await expect(loadClipSet('/avatars/Female_Adult_01.mid.glb', { loader })).rejects.toThrow(
       /Female_Adult_01\.mid\.glb contains no clips/,
     );
+  });
+
+  it('forwards onProgress to loader.loadAsync', async () => {
+    const loadAsync = vi.fn().mockImplementation(async () => result());
+    const loader = { loadAsync } as unknown as GLTFLoader;
+    const onProgress = vi.fn();
+    await loadClipSet(url, { loader, onProgress });
+    expect(loadAsync).toHaveBeenCalledWith(url, onProgress);
+  });
+
+  it('uses defaultAvatarLoader when no loader is provided and attaches meshopt to custom loaders', async () => {
+    const shared = defaultAvatarLoader();
+    const sharedLoad = vi.spyOn(shared, 'loadAsync').mockImplementation(async () => result() as never);
+    try {
+      const clips = await loadClipSet('http://x.test/shared-default.glb');
+      expect(clips.names).toEqual(['walk']);
+      expect(sharedLoad).toHaveBeenCalledOnce();
+      clearClipSetCache('http://x.test/shared-default.glb');
+    } finally {
+      sharedLoad.mockRestore();
+    }
+
+    const custom = new GLTFLoader();
+    const setDecoder = vi.spyOn(custom, 'setMeshoptDecoder');
+    vi.spyOn(custom, 'loadAsync').mockImplementation(async () => result() as never);
+    await loadClipSet('http://x.test/custom-loader.glb', { loader: custom });
+    expect(setDecoder).toHaveBeenCalledOnce();
   });
 });

@@ -1,7 +1,16 @@
 import { DataTexture, type Material, type Mesh, MeshStandardMaterial, Scene, type SkinnedMesh, Texture } from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it, vi } from 'vitest';
-import { Avatar, type AvatarLodLevel, avatarFromGltf, avatarUrl, boneKey, loadAvatar } from '../lib/index.js';
+import {
+  Avatar,
+  type AvatarLodLevel,
+  avatarFromGltf,
+  avatarUrl,
+  boneKey,
+  defaultAvatarLoader,
+  type HairOptions,
+  loadAvatar,
+} from '../lib/index.js';
 import { buildFixtureGlb, FIXTURE_BONES, loadFixture } from './fixture.js';
 
 describe('avatarUrl', () => {
@@ -114,6 +123,19 @@ describe('loadAvatar', () => {
     const loader = { loadAsync } as unknown as GLTFLoader;
     await expect(loadAvatar({ id: 'Male_Adult_01', lod: 'tiny' as AvatarLodLevel }, { loader })).rejects.toThrow();
     expect(loadAsync).not.toHaveBeenCalled();
+  });
+
+  it('attaches the meshopt decoder to a custom GLTFLoader that lacks one', async () => {
+    const { GLTFLoader: Loader } = await import('three/addons/loaders/GLTFLoader.js');
+    const custom = new Loader();
+    const spy = vi.spyOn(custom, 'setMeshoptDecoder');
+    const glb = buildFixtureGlb();
+    vi.spyOn(custom, 'loadAsync').mockImplementation(() => custom.parseAsync(glb, ''));
+    const avatar = await loadAvatar('/avatars/Female_Adult_01.low.glb', { loader: custom });
+    expect(spy).toHaveBeenCalledOnce();
+    expect((custom as GLTFLoader & { meshoptDecoder: unknown }).meshoptDecoder).toBeTruthy();
+    expect(avatar.skinnedMeshes.length).toBeGreaterThan(0);
+    expect(defaultAvatarLoader()).toBe(defaultAvatarLoader());
   });
 });
 
@@ -322,5 +344,12 @@ describe('hair option', () => {
     avatarFromGltf(none.gltf, { hair: false });
     expect((none.head.material as Material).alphaTest).toBe(0);
     expect(none.head.renderOrder).toBe(0);
+  });
+
+  it('ignores undefined hair option values', async () => {
+    const { gltf, head } = await withBlendedHead();
+    avatarFromGltf(gltf, { hair: { alphaTest: undefined, renderOrder: undefined } as unknown as HairOptions });
+    expect((head.material as Material).alphaTest).toBe(0.02);
+    expect(head.renderOrder).toBe(1);
   });
 });

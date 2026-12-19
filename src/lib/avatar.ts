@@ -55,7 +55,8 @@ const HAIR_DEFAULTS: Required<HairOptions> = { alphaTest: 0.02, renderOrder: 1 }
 
 /** Applies the hair settings to every mesh whose material is alpha-blended. */
 function applyHair(scene: Object3D, hair: HairOptions): void {
-  const { alphaTest, renderOrder } = { ...HAIR_DEFAULTS, ...hair };
+  const alphaTest = hair.alphaTest ?? HAIR_DEFAULTS.alphaTest;
+  const renderOrder = hair.renderOrder ?? HAIR_DEFAULTS.renderOrder;
   scene.traverse((object) => {
     const mesh = object as Mesh;
     if (!mesh.isMesh) return;
@@ -104,10 +105,27 @@ export function avatarUrl(ref: AvatarRef): string {
 
 let sharedLoader: GLTFLoader | undefined;
 
-/** The loader `loadAvatar` uses when none is given: GLTFLoader with the meshopt decoder. */
+/** The loader `loadAvatar` and `loadClipSet` use when none is given: GLTFLoader with the meshopt decoder. */
 export function defaultAvatarLoader(): GLTFLoader {
   sharedLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   return sharedLoader;
+}
+
+/**
+ * Returns `defaultAvatarLoader()` when omitted, or ensures a custom loader has
+ * the meshopt decoder attached when it exposes `setMeshoptDecoder` and none is set.
+ * Shared by `loadAvatar` and `loadClipSet`.
+ */
+export function resolveLoader(loader?: GLTFLoader): GLTFLoader {
+  if (!loader) return defaultAvatarLoader();
+  const gltfLoader = loader as GLTFLoader & {
+    meshoptDecoder?: unknown;
+    setMeshoptDecoder?: (decoder: typeof MeshoptDecoder) => GLTFLoader;
+  };
+  if (!gltfLoader.meshoptDecoder && typeof gltfLoader.setMeshoptDecoder === 'function') {
+    gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+  }
+  return loader;
 }
 
 /**
@@ -135,7 +153,7 @@ export function loadFailure(url: string, cause: unknown): Error {
 export async function loadAvatar(source: string | AvatarRef, options: LoadAvatarOptions = {}): Promise<Avatar> {
   const url = typeof source === 'string' ? source : avatarUrl(source);
   if (!url) throw new Error('rocketbox-threejs: avatar URL must not be empty');
-  const loader = options.loader ?? defaultAvatarLoader();
+  const loader = resolveLoader(options.loader);
   let gltf: GLTF;
   try {
     gltf = await loader.loadAsync(url, options.onProgress);
