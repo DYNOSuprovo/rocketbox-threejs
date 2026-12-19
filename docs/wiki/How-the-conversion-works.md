@@ -128,7 +128,7 @@ Remove duplicate accessors, textures and materials, and anything unused.
 
 The face shapes never move the body primitive. But glTF gives every primitive of a mesh the same morph-target list, so the body carries 175 targets of zeros. three.js would upload a morph texture for the body's ~3,000 vertices × 175 targets: about 16 MB of GPU memory per avatar, plus 0.25 MB of file.
 
-The pipeline finds the primitives whose targets are all still (every position delta under 0.01 mm and every normal delta under 1e-3, which is export noise), moves them into a second mesh without targets, and puts that mesh on a new node with the same skin and transform. In the output, `<code>_hipoly_…` holds the head and the hair/lashes with face shapes, and `…_static` holds the body.
+The pipeline finds the primitives whose targets are all still (no position delta of 0.01 mm or more), moves them into a second mesh without targets, and puts that mesh on a new node with the same skin and transform. Normal deltas do not count: a primitive whose vertices do not move keeps its faces, and the few normal deltas such primitives carry are export noise (the same delta on two or three vertices in every ARKit shape, on Business_Male_07's and Female_Adult_08's bodies and on Male_Adult_03's and Male_Adult_09's hair). In the output, `<code>_hipoly_…` holds the head and the hair/lashes with face shapes, and `…_static` holds the body. Two avatars differ: Female_Adult_16 is one primitive, and the shapes move 34 vertices of Female_Adult_10's body, so neither has a `_static` mesh.
 
 ### `weld` and `simplify` (`low` only)
 

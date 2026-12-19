@@ -29,12 +29,12 @@ The default keeps what web face tracking and lip sync use. `full` adds FACS, SRa
 
 ## Where the shapes live
 
-Every avatar carries the same 175 shapes, including the three whose rigs lack face bones (Female_Adult_16, Police_Female_01, Police_Male_02). The shapes move only the head and the eyelashes; the body never moves. In three.js:
+Every avatar carries the same 175 shapes, including the three whose rigs lack face bones (Female_Adult_16, Police_Female_01, Police_Male_02). The shapes move only the head and the eyelashes, and on all but one avatar they never move the body (on Female_Adult_10 they move 34 body vertices by up to 5 mm). In three.js:
 
 - the head and the hair/eyelash material are two primitives of one glTF mesh, so GLTFLoader makes two `SkinnedMesh` objects that both carry the full shape list (glTF gives all primitives of a mesh the same targets);
-- the body is a separate mesh with no morph targets, which keeps the GPU morph data small (see [[How the conversion works]]).
+- the body is a separate mesh with no morph targets, which keeps the GPU morph data small (see [[How the conversion works]]). On Male_Adult_03 and Male_Adult_09 no shape moves the hair either, so the hair is in that mesh too.
 
-On other avatars the split differs: Female_Adult_16's single material makes one mesh that carries the shapes, and Police_Female_01's helmet primitive carries face shapes of its own. So one shape name can live on several meshes. `avatar.morphs` maps each name to every `{ mesh, index }` that has it, and `setMorph` sets them all.
+On other avatars the split differs: Female_Adult_16's single material makes one mesh that carries the shapes, Female_Adult_10's body keeps them because they move it, and Police_Female_01's helmet primitive carries face shapes of its own. So one shape name can live on several meshes. `avatar.morphs` maps each name to every `{ mesh, index }` that has it, and `setMorph` sets them all.
 
 ```ts
 avatar.setMorph('AK_09_EyeBlinkLeft', 1); // set on the head and on the hair/lash mesh
