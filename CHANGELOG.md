@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Business_Male_07 and Female_Adult_08 carried every face shape on the body, because the build counted a few noisy body normals as movement: their body is now a mesh without morph targets like the other avatars', saving 4.8 MB and 5.6 MB of GPU memory at `mid` and 12.4 MB and 14.5 MB in `full`. The build now treats a part as still when no shape moves a vertex, which also takes the hair of Male_Adult_03 and Male_Adult_09 out of the morphed mesh; the other avatars' files are unchanged ([#177](https://github.com/ch-bas/rocketbox-threejs/issues/177)).
 - Wrapping a glTF again after its last avatar was disposed throws a clear error instead of returning a handle on closed images; `dispose({ keepImages: true })` keeps the glTF reusable, for React StrictMode and cached glTFs. Two scenes that share geometries, materials, textures or the images behind them, each wrapped on its own, no longer free or close them while the other still draws them ([#7](https://github.com/ch-bas/rocketbox-threejs/issues/7)).
 
 ## [0.1.5] - 2026-12-19

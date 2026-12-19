@@ -68,7 +68,7 @@ import sharp from 'sharp';
 import { findBlender, probeBlender } from './blender.mjs';
 import { COPYRIGHT } from './copyright.mjs';
 import { avatarFiles } from './download.mjs';
-import { checkId, inside } from './paths.mjs';
+import { checkId, inside, isMain } from './paths.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(SCRIPT), '..');
@@ -193,16 +193,27 @@ function keepMorphs(sets) {
 
 // Below these a target delta is export noise: 0.01 mm, or a normal turned by 0.06 degrees.
 const NOISE = { POSITION: 1e-5, NORMAL: 1e-3 };
-const isStill = (target) => target.listSemantics().every((sem) => {
-  const eps = NOISE[sem] ?? 1e-6;
-  return target.getAttribute(sem).getArray().every((v) => Math.abs(v) < eps);
-});
+
+// A target is still when it moves no vertex position. Its normal deltas do not
+// count: a primitive's normals follow its own faces, and when none of its
+// vertices moves, none of its faces changes. The normal deltas such a target
+// does carry are export noise on a handful of vertices, the same delta in
+// every shape (a brow shape turns a normal on the wrist): 3 body vertices of
+// Business_Male_07 and 2 of Female_Adult_08, 2 hair vertices of
+// Male_Adult_03 and Male_Adult_09. Across the 115 avatars none of them shares
+// its position with a vertex of another primitive that a shape moves or turns.
+// Judged on normals too, those primitives kept every target.
+export const isStill = (target) => {
+  const position = target.getAttribute('POSITION');
+  return !position || position.getArray().every((v) => Math.abs(v) < NOISE.POSITION);
+};
 
 // Face shapes never move the body primitive, yet glTF gives every primitive of
 // a mesh the same targets, and three.js would upload a morph texture for the
 // body's ~3000 vertices x 175 targets (~16 MB of GPU memory). Move primitives
-// whose targets are all zero into a second mesh on a node with the same skin.
-function splitStaticMorphs() {
+// whose targets are all still into a second mesh on a node with the same skin;
+// their targets, normal noise included, are dropped.
+export function splitStaticMorphs() {
   return (doc) => {
     for (const node of doc.getRoot().listNodes()) {
       const mesh = node.getMesh();
@@ -832,7 +843,10 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// Imported by the tests for splitStaticMorphs: only a run starts the build.
+if (isMain(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
