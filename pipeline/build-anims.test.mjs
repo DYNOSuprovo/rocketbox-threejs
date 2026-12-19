@@ -203,3 +203,114 @@ test('with several jobs, a failing clip leaves no temporary export behind', asyn
   assert.match(failed.res.stderr, /female idle: Blender exited with 1 with no output/);
   assert.deepEqual(temps(box.root), [], 'the stopped conversions removed their temporary exports');
 });
+
+// ---------------------------------------------------------------- root travel
+
+// The Biped pelvis's rest orientation in the converted rigs (glTF, Y up).
+const PELVIS_REST = [0.5, 0.5, 0.5, 0.5];
+const DEG = Math.PI / 180;
+const qmul = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+const about = (axis, angle) => [...axis.map((v) => v * Math.sin(angle / 2)), Math.cos(angle / 2)];
+/** The pelvis turned by `yaw` about +Y and tipped back by `tip` about +X, from its rest. */
+const pelvisAt = (yaw, tip = 0) => qmul(qmul(about([0, 1, 0], yaw), about([1, 0, 0], tip)), PELVIS_REST);
+
+test('headingOf reads the turn about +Y from the rest pose, positive to the left, whatever the tip', async () => {
+  const { headingOf } = await import('./build-anims.mjs');
+  assert.equal(headingOf(PELVIS_REST, PELVIS_REST) + 0, 0);
+  for (const yaw of [90, -90, -5.9, -95.9, 179]) {
+    for (const tip of [0, -0.4, 0.3]) {
+      assert.ok(Math.abs(headingOf(pelvisAt(yaw * DEG, tip), PELVIS_REST) - yaw * DEG) < 1e-9, `${yaw}° tipped ${tip}`);
+    }
+  }
+});
+
+test('rootPoses gives the first and last pelvis pose, and no end for an in-place clip', async () => {
+  const { rootPoses } = await import('./build-anims.mjs');
+  const rest = { translation: [0, 0.9233, 0], rotation: PELVIS_REST };
+  const pelvis = {
+    translation: new Float32Array([0, 0.9194, 0, 0, 0.7, -0.2, 0, 0.6112, -0.4534]),
+    rotation: new Float32Array([...PELVIS_REST, ...pelvisAt(-3 * DEG, -0.2), ...pelvisAt(-5.9 * DEG, -0.4)]),
+  };
+  const sat = rootPoses(pelvis, rest, 'xyz');
+  assert.deepEqual(sat.start, { position: [0, 0.9194, 0], yaw: 0 });
+  assert.deepEqual(sat.end, { position: [0, 0.6112, -0.4534], yaw: Math.round(-5.9 * DEG * 1e4) / 1e4 });
+  assert.ok(!Object.is(sat.start.position[0], -0), 'no -0 in the file');
+  assert.equal(rootPoses(pelvis, rest, 'none').end, null);
+  assert.deepEqual(rootPoses(pelvis, rest, 'xy').end, sat.end);
+  // no tracks: the rest pose
+  assert.deepEqual(rootPoses({ translation: null, rotation: null }, rest, 'none'), {
+    start: { position: [0, 0.9233, 0], yaw: 0 },
+    end: null,
+  });
+});
+
+// A raw sit-down export: Bip01 → Bip01 Pelvis (Biped rest orientation),
+// the pelvis moving 0.45 m back and 0.31 m down while it turns 6° right.
+async function fakeSitGlb(root) {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const bip = doc.createNode('Bip01');
+  const pelvis = doc.createNode('Bip01 Pelvis').setTranslation([0, 0.9233, 0]).setRotation(PELVIS_REST);
+  pelvis.addChild(doc.createNode('Bip01 L Foot').setTranslation([0.1, -0.83, 0]));
+  pelvis.addChild(doc.createNode('Bip01 Head').setTranslation([0, 0.6, 0]));
+  bip.addChild(pelvis);
+  doc.createScene().addChild(bip);
+  const times = doc.createAccessor().setType('SCALAR').setArray(new Float32Array([0, 1, 2])).setBuffer(buffer);
+  const anim = doc.createAnimation('clip');
+  const track = (path, type, values) => {
+    const output = doc.createAccessor().setType(type).setArray(new Float32Array(values)).setBuffer(buffer);
+    const sampler = doc.createAnimationSampler().setInput(times).setOutput(output).setInterpolation('LINEAR');
+    anim.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(pelvis).setTargetPath(path).setSampler(sampler));
+  };
+  track('translation', 'VEC3', [0, 0.9194, 0, 0, 0.75, -0.2, 0, 0.6112, -0.4534]);
+  track('rotation', 'VEC4', [...PELVIS_REST, ...pelvisAt(-3 * DEG, -0.2), ...pelvisAt(-5.9 * DEG, -0.4)]);
+  const path = join(root, 'fake-sit.glb');
+  writeFileSync(path, await new NodeIO().writeBinary(doc));
+  return path;
+}
+
+test('the packed clips carry where the pelvis starts and ends, in their extras and in index.json', async (t) => {
+  const box = await sandbox(t);
+  const put = (path) => {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, '');
+  };
+  for (const prefix of ['f', 'm']) put(join(box.root, 'cache', 'Animations', 'xyz', `${prefix}_sit_down_chair_01.max.fbx`));
+  // the idle plays once here: the fake sit export is no loop
+  const sitClips = [{ source: 'sit_down_chair_01', name: 'sit_down_chair', category: 'sit', loop: false }, { ...CLIPS[0], loop: false }];
+  writeClips(box.root, sitClips);
+  const built = build(box, [], { FAKE_GLB: await fakeSitGlb(box.root) });
+  assert.equal(built.res.status, 0, built.res.stderr);
+
+  const yaw = Math.round(-5.9 * DEG * 1e4) / 1e4;
+  const sitStart = { position: [0, 0.9194, 0], yaw: 0 };
+  const sitEnd = { position: [0, 0.6112, -0.4534], yaw };
+  const { MeshoptDecoder } = await import('meshoptimizer');
+  const { ALL_EXTENSIONS } = await import('@gltf-transform/extensions');
+  await MeshoptDecoder.ready;
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  for (const skeleton of ['female', 'male']) {
+    const doc = await io.read(join(box.root, 'out', 'animations', `rocketbox-anims-${skeleton}.glb`));
+    const extras = Object.fromEntries(doc.getRoot().listAnimations().map((a) => [a.getName(), a.getExtras()]));
+    assert.deepEqual(extras.sit_down_chair, {
+      category: 'sit',
+      loop: false,
+      rootMotion: 'xyz',
+      speed: null,
+      source: `${skeleton[0]}_sit_down_chair_01`,
+      start: sitStart,
+      end: sitEnd,
+    });
+    // in place: the same pose at the start, and no end
+    assert.deepEqual(extras.idle.start, sitStart);
+    assert.equal(extras.idle.end, null);
+  }
+  const index = JSON.parse(readFileSync(join(box.root, 'out', 'animations', 'index.json'), 'utf8'));
+  const sit = index.clips.find((c) => c.name === 'sit_down_chair');
+  assert.deepEqual(sit.root, { female: { start: sitStart, end: sitEnd }, male: { start: sitStart, end: sitEnd } });
+});

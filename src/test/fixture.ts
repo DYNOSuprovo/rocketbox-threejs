@@ -171,8 +171,24 @@ export function buildFixtureGlb({
     ...(clipExtras
       ? {
           animations: [
-            clip('walk', { category: 'walk', loop: true, rootMotion: 'xy', speed: 1.25, source: 'f_walk_neutral_01' }),
-            clip('wave', { category: 'actions', loop: false, rootMotion: 'none', speed: null, source: 'f_wave_01' }),
+            clip('walk', {
+              category: 'walk',
+              loop: true,
+              rootMotion: 'xy',
+              speed: 1.25,
+              source: 'f_walk_neutral_01',
+              start: { position: [0, 0.9167, 0], yaw: -0.0524 },
+              end: { position: [0, 0.9167, 1.4565], yaw: -0.0524 },
+            }),
+            clip('wave', {
+              category: 'actions',
+              loop: false,
+              rootMotion: 'none',
+              speed: null,
+              source: 'f_wave_01',
+              start: { position: [0, 0.9194, 0], yaw: 0 },
+              end: null,
+            }),
           ],
         }
       : {}),
