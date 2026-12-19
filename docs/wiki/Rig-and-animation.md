@@ -204,12 +204,13 @@ Leg length (pelvis to ankle) was tried first, but it left the girls 1.7 to 2 cm 
 A sit-down clip carries the hips onto a seat that is not where the avatar stands: `sit_down_chair` sits 0.45 m back, and `sit_down_table` steps 0.65 m forward while it turns the avatar a quarter to its right. Guess the start and the avatar sits in the air beside the chair. Each clip knows where it leaves the pelvis (`clipInfo(clip).end`, measured by the build on the clip files' own rigs and scaled to the body by `clipFor`), and two functions use it:
 
 - `startForEnd(clip, seat)`: where to stand the avatar, and facing which way, so that playing `clip` to its end puts the pelvis on `seat.position`, facing `seat.yaw`.
-- `placementAfter(done, placement, next)`: where the avatar must stand for `next` once `done` has finished, so the pelvis carries on from where `done` left it. Switch with `fade: 0`, because the object moves at that moment.
+- `placementAfter(done, placement, next)`: where the avatar must stand for `next` once `done` has finished, so the pelvis carries on from where `done` left it. Switch between frames, after `animator.update`, and with `fade: 0`, because the object moves at that moment.
 
 ```ts
 import { Vector3 } from 'three';
 import { AvatarAnimator, type AvatarPlacement, placementAfter, startForEnd } from 'rocketbox-threejs';
 
+// `clips` is the avatar's clip set, `chair` your chair; `renderer`, `scene`, `camera` and `timer` are your own
 const clip = (name: string) => clips.clipFor(name, avatar)!; // fitted to this body
 const animator = new AvatarAnimator(avatar);
 const seat = { position: new Vector3(2, 0.6, -1), yaw: chair.rotation.y }; // the hips' spot, the chair's facing
@@ -224,22 +225,36 @@ at.position.y = 0; // the floor: the clip lowers the hips by its own amount
 place(at);
 animator.play(clip('sit_down_chair')); // plays once and holds its last frame
 
-// 2. Each time a clip has finished, carry on from where it left the avatar.
+// 2. Switch clips between frames, from where the last one left the avatar.
 let playing = 'sit_down_chair';
-const then = (next: string) => {
+let pending: string | null = null;
+const switchTo = (next: string) => {
   at = placementAfter(clip(playing), at, clip(next));
   place(at);
   animator.play(clip(next), { fade: 0 });
   playing = next;
 };
 animator.mixer.addEventListener('finished', () => {
-  if (playing === 'sit_down_chair') then('sit_chair_idle');
-  else if (playing === 'stand_up_chair') then('idle');
+  // only note it: the switch happens after the update (see below)
+  if (playing === 'sit_down_chair') pending = 'sit_chair_idle'; // sit there, looping
+  else if (playing === 'stand_up_chair') pending = 'idle';
+});
+
+renderer.setAnimationLoop(() => {
+  animator.update(timer.getDelta()); // `timer` as in your loop
+  if (pending) {
+    switchTo(pending);
+    pending = null;
+    animator.update(0); // pose the new clip before this frame is drawn
+  }
+  renderer.render(scene, camera);
 });
 
 // 3. Later, to stand up again:
-then('stand_up_chair');
+pending = 'stand_up_chair';
 ```
+
+Do not switch inside the `finished` listener itself. The mixer sends it from within `update`, after it has stopped the finished clip, and a clip played there is first posed by the next `update`. So the frame in between is drawn in the bind pose, at the new spot, with the hips about 0.3 m up. Switching after `update`, then `update(0)`, poses the new clip in the same frame.
 
 On the real clips and avatars (a woman, a man, a woman on the male skeleton, a boy and a girl), the pelvis ends within 0.3 mm of the seat and the switch to the seated idle moves it by 0.2 mm. A table works the same with `sit_down_table`, `sit_table_idle` and `stand_up_table`; the turns and `walk_start` and `walk_stop` chain the same way. Played `inPlace`, a clip keeps its horizontal travel to itself, and neither function applies. Clip files from releases before 0.2.0 do not carry the poses: both functions then throw and say so. The travel of each clip is in the [API reference](https://github.com/ch-bas/rocketbox-threejs/blob/main/docs/api.md#sitting-on-a-chair).
 

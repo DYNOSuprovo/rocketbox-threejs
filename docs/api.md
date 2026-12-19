@@ -657,7 +657,7 @@ Where to stand the avatar, and facing which way, so that playing `clip` to its e
 
 The returned height is the target's less the clip's pelvis height at the end. A clip lowers the hips by its own amount (0.31 m on the female rig) whatever the seat, so most scenes keep their floor's height instead (`position.y = floorY`): the hips then end over the seat, at the clip's own sitting height. An in-place clip ends where it starts, so for one of those the result is where to stand it to begin with. See [Sitting on a chair](#sitting-on-a-chair).
 
-Throws when the clip does not know where its pelvis ends: a clip from elsewhere (no [`ClipInfo`](#clipinfo)), and one from a clip file older than 0.2.0 (no `start` or `end`). The message says which.
+Throws when the clip does not know where its pelvis ends: a clip from elsewhere (no [`ClipInfo`](#clipinfo)), one from a clip file older than 0.2.0 (no `start` or `end`), and a clip that travels but has no valid `end` (its start is never used in its place). The message says which.
 
 ### `placementAfter(done, placement, next)`
 
@@ -665,7 +665,7 @@ Throws when the clip does not know where its pelvis ends: a clip from elsewhere 
 function placementAfter(done: AnimationClip, placement: AvatarPlacement, next: AnimationClip): AvatarPlacement;
 ```
 
-Where the avatar must stand for `next` after it stood at `placement` and played `done` to its end, so the pelvis carries on from where `done` left it: the travel and the turn `done` made are moved onto the object. Call it when you switch clips, and switch with `fade: 0`: the object moves at that moment, so a crossfade would blend two poses that are in different places. The clips were made to follow each other (`sit_down_chair` ends in the first pose of `sit_chair_idle`, which starts like `stand_up_chair`), so the cut does not show. The height stays the placement's. Throws as `startForEnd` does, when `done` does not know where its pelvis ends or `next` where it starts.
+Where the avatar must stand for `next` after it stood at `placement` and played `done` to its end, so the pelvis carries on from where `done` left it: the travel and the turn `done` made are moved onto the object. Call it when you switch clips, between frames (after `animator.update`, not inside the mixer's `finished` listener; see the recipe below), and switch with `fade: 0`: the object moves at that moment, so a crossfade would blend two poses that are in different places. The clips were made to follow each other (`sit_down_chair` ends in the first pose of `sit_chair_idle`, which starts like `stand_up_chair`), so the cut does not show. The height stays the placement's. Throws as `startForEnd` does, when `done` does not know where its pelvis ends or `next` where it starts.
 
 ### Sitting on a chair
 
@@ -675,7 +675,8 @@ The sit clips carry the hips onto a seat behind the avatar (`sit_down_chair`, 0.
 import { Vector3 } from 'three';
 import { AvatarAnimator, type AvatarPlacement, placementAfter, startForEnd } from 'rocketbox-threejs';
 
-// `clips` is the avatar's clip set (see the top of this section), `chair` your chair's object.
+// `clips` is the avatar's clip set (see the top of this section), `chair` your chair's object;
+// `renderer`, `scene`, `camera` and `timer` (three's `Timer`) are your own.
 
 const clip = (name: string) => clips.clipFor(name, avatar)!; // fitted to this body
 const animator = new AvatarAnimator(avatar);
@@ -694,22 +695,36 @@ at.position.y = 0; // the floor
 place(at);
 animator.play(clip('sit_down_chair')); // plays once and holds its last frame
 
-// 2. Each time a clip has finished, carry on from where it left the avatar.
+// 2. Switch clips between frames, from where the last one left the avatar.
 let playing = 'sit_down_chair';
-const then = (next: string) => {
+let pending: string | null = null;
+const switchTo = (next: string) => {
   at = placementAfter(clip(playing), at, clip(next));
   place(at);
   animator.play(clip(next), { fade: 0 });
   playing = next;
 };
 animator.mixer.addEventListener('finished', () => {
-  if (playing === 'sit_down_chair') then('sit_chair_idle'); // sit there, looping
-  else if (playing === 'stand_up_chair') then('idle');
+  // only note it: the switch happens after the update (see below)
+  if (playing === 'sit_down_chair') pending = 'sit_chair_idle'; // sit there, looping
+  else if (playing === 'stand_up_chair') pending = 'idle';
+});
+
+renderer.setAnimationLoop(() => {
+  animator.update(timer.getDelta()); // `timer` as in your loop
+  if (pending) {
+    switchTo(pending);
+    pending = null;
+    animator.update(0); // pose the new clip before this frame is drawn
+  }
+  renderer.render(scene, camera);
 });
 
 // 3. Later, to stand up:
-then('stand_up_chair');
+pending = 'stand_up_chair';
 ```
+
+Do not switch inside the `finished` listener itself. The mixer sends it from within `update`, after it has stopped the finished clip, and a clip played there is first posed by the next `update`. So the frame in between is drawn in the bind pose, at the new spot, with the hips about 0.3 m up. Switching after `update`, then `update(0)`, poses the new clip in the same frame.
 
 For a table, play `sit_down_table`, `sit_table_idle` and `stand_up_table` the same way. The turns (`turn_left_90`, `turn_right_90`) and `walk_start` and `walk_stop` chain the same: `placementAfter` turns the object by the 90° the clip turned the body. Played `inPlace`, a clip keeps its horizontal travel to itself, so neither helper applies.
 
@@ -777,7 +792,7 @@ interface RootPose {
 }
 ```
 
-Where a clip has the pelvis (`Bip01 Pelvis`) at one frame, in the clip's own space: the avatar's root, with the feet on y = 0 and the rest pose facing +Z. The heading is the turn of the pelvis's left-right axis about the vertical, so tipping the hips back to sit does not change it. Every clip starts at x = z = 0; the seated clips start with the heading the sit-down clips end with (-6° on the female set), so they follow on without a turn.
+Where a clip has the pelvis (`Bip01 Pelvis`) at one frame, in the clip's own space: the avatar's root, with the feet on y = 0 and the rest pose facing +Z. The heading is the turn of the pelvis's left-right axis about the vertical, so tipping the hips back to sit does not change it. Every clip starts at x = z = 0. The seated clips and the stand-up clips start at the same heading (-6° on the female set, 0.4° on the male set). `sit_down_chair` ends at that heading too, so it follows on without a turn; `sit_down_table` ends a quarter further right (-96° and -90°), and `placementAfter` turns the object by that quarter.
 
 #### `AvatarPlacement`
 
