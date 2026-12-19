@@ -186,6 +186,16 @@ const freeLate = (late: Promise<GLTF>) =>
   );
 
 /**
+ * A progress event for `onProgress`: a real `ProgressEvent` where there is
+ * one, and an object with the same fields where there is none (Node).
+ */
+function progressEvent(loaded: number, total: number): ProgressEvent {
+  const init = { lengthComputable: total > 0, loaded, total };
+  if (typeof ProgressEvent === 'function') return new ProgressEvent('progress', init);
+  return { type: 'progress', ...init } as ProgressEvent;
+}
+
+/**
  * GLTFLoader.load with the fetch under the caller's signal. Three's own
  * FileLoader cannot cancel one load (r160 has no abort, later releases abort
  * every load of the loader, and loads of one URL share a request), so the
@@ -224,7 +234,7 @@ async function fetchGltf(
       const counter = new TransformStream<Uint8Array, Uint8Array>({
         transform(chunk, controller) {
           loaded += chunk.byteLength;
-          onProgress(new ProgressEvent('progress', { lengthComputable: total > 0, loaded, total }));
+          onProgress(progressEvent(loaded, total));
           controller.enqueue(chunk);
         },
       });
