@@ -6,16 +6,21 @@ The `rocketbox-threejs` package (source in `src/lib/`) loads the converted Rocke
 import {
   Avatar,
   AvatarAnimator,
+  CLIP_PROPS,
   CLIP_RIG_LEG_LENGTHS,
   ClipSet,
   EXPRESSIONS,
   FaceExpression,
+  HAND_GRIPS,
+  HAND_RIGS,
+  attachToHand,
   avatarFromGltf,
   avatarLod,
   avatarUrl,
   boneKey,
   clearClipSetCache,
   clipInfo,
+  clipProps,
   clipSetFromGltf,
   clipSetUrl,
   clipSkeletonFor,
@@ -36,6 +41,7 @@ import {
 - [`avatarLod`](#avatarlod)
 - [`boneKey`](#bonekey)
 - [Clip sets](#clip-sets): `loadClipSet`, `clearClipSetCache`, `clipSetFromGltf`, `clipSetUrl`, `clipSkeletonFor`, `ClipSet`, `clipInfo`, `restMeasures`, `scaleRootMotion`, `CLIP_RIG_LEG_LENGTHS`
+- [Hands and props](#hands-and-props): `attachToHand`, `clipProps`, `CLIP_PROPS`, `HAND_GRIPS`, `HAND_RIGS`
 - [Types](#types)
 - [Renderers](#renderers): `WebGLRenderer` and `WebGPURenderer`
 
@@ -716,6 +722,134 @@ interface ClipSetSource {
   parser?: { json?: { animations?: readonly { name?: string; extras?: unknown }[] } };
 }
 ```
+
+## Hands and props
+
+Five clips mime holding something: `phone_talk`, `phone_text`, `drink`, `newspaper` and `work_table`. The rig has no prop bone, so the library puts the object under the hand bone itself, on a palm frame measured once on the two reference rigs.
+
+```ts
+import * as THREE from 'three';
+import { attachToHand, clipProps } from 'rocketbox-threejs';
+
+const phone = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.14, 0.008), new THREE.MeshStandardMaterial({ color: 0x202428 }));
+let detach = () => {};
+
+function play(name: string) {
+  detach();
+  animator.play(clips.clipFor(name, avatar)!);
+  const [held] = clipProps(name); // phone_talk: { hand: 'right', grip: 'phone' }
+  detach = held?.grip === 'phone' ? attachToHand(avatar, phone, held.hand, held.grip) : () => {};
+}
+```
+
+### `attachToHand(avatar, object, hand, grip?)`
+
+```ts
+function attachToHand(avatar: AvatarTarget, object: Object3D, hand: Hand, grip?: Grip | HandGrip): () => void;
+```
+
+Adds `object` under a small `Object3D` (named `right hand prop` or `left hand prop`) on `Bip01 R Hand` or `Bip01 L Hand`, placed on the palm with the grip's offset, so the object follows the hand through any clip. `grip` is a name from [`HAND_GRIPS`](#hand_grips) or a [`HandGrip`](#handgrip) of your own; without one the object's origin sits in the middle of the palm, with its axes on the palm frame.
+
+The palm frame has its origin in the middle of the palm's skin, +Y along the thumb and +Z out of the palm; +X runs towards the wrist on the right hand and towards the fingers on the left, because the left hand is the mirror image of the right: a grip is written for the right hand and mirrored for the left. The palm is placed from the nearer of the two reference rigs ([`HAND_RIGS`](#hand_rigs)) and scaled by the hand's own length (hand bone to the middle finger's base), so it fits a child's hand too; the grip's offset and the object are not scaled, since a phone is as big in any hand. An avatar you scale scales the object with it.
+
+It returns `detach`, which takes the object out of the holder and removes the holder from the bone, leaving the avatar as it was. `detach` does not dispose the object (you own it, and `Avatar.dispose()` does not free it either) and can be called twice; when the object was moved elsewhere meanwhile, it stays there. `attachToHand` throws when the avatar has no such hand bone, and a `RangeError` for a hand or grip name it does not know.
+
+Attach after cloning: [`clone()`](#clone) copies whatever the hand holds at that moment (the copy shares the object's geometry and materials), and no `detach` removes that copy. Attach to each copy with an object of its own.
+
+The grips were set by eye on the clips that use them, on women, men and children. The clips' fingers do not close around an object, so a grip can only come close: in `work_table` the hand opens and closes while it works, and the pen then rests loosely between the thumb and the fingers.
+
+### `clipProps(clip)`
+
+```ts
+function clipProps(clip: AnimationClip | string): readonly HandProp[];
+```
+
+What a clip mimes holding, by the clip or its name: the hand and the grip for each object, from [`CLIP_PROPS`](#clip_props). Empty for every other clip.
+
+| Clip | Hand | Grip |
+|---|---|---|
+| `phone_talk` | right | `phone` |
+| `phone_text` | right | `phone_screen` |
+| `drink` | right | `cup` |
+| `newspaper` | left | `paper` |
+| `work_table` | right | `pen` |
+
+### `CLIP_PROPS`
+
+```ts
+const CLIP_PROPS: Readonly<Record<string, readonly HandProp[]>>;
+```
+
+The table `clipProps` reads, by clip name.
+
+### `HAND_GRIPS`
+
+```ts
+const HAND_GRIPS: Readonly<Record<Grip, HandGrip>>;
+```
+
+Where each grip puts an object in the right hand's palm frame (see `attachToHand`). Each expects the object built centred on its own origin and upright, as the demo builds them from three's primitives:
+
+| Grip | Object | Held |
+|---|---|---|
+| `phone` | a 7 × 14 × 0.8 cm box, its top at +Y, the screen facing +Z | to the ear |
+| `phone_screen` | the same phone | lying in the palm, the screen up |
+| `cup` | a cylinder 10 cm high and 3.5 cm in radius, the rim at +Y | the rim reaching the lips in `drink` |
+| `paper` | a folded newspaper, 22 × 30 × 1 cm, the fold at +Y | hanging from the hand |
+| `pen` | a 14 cm stick, the tip at +Y | between the thumb and the index finger |
+
+An object of another size or shape needs a grip of its own: pass a [`HandGrip`](#handgrip), starting from one of these.
+
+### `HAND_RIGS`
+
+```ts
+const HAND_RIGS: {
+  readonly female: { readonly length: 0.0939; readonly palm: readonly [0.0516, 0.025, -0.0123] };
+  readonly male: { readonly length: 0.0956; readonly palm: readonly [0.0526, 0.029, -0.0087] };
+};
+```
+
+The right palm of the two rigs the clips were made on (`Female_Adult_01` and `Male_Adult_01`), in metres, in the hand bone's space: `length` from the hand bone to the middle finger's base, and `palm`, the middle of the palm's skin. In that space x runs along the fingers, y out of the palm and z towards the thumb; every Rocketbox rig, children's too, shares these axes, and the left hand is the mirror image (z negated).
+
+### Hand types
+
+#### `Hand`
+
+```ts
+type Hand = 'left' | 'right';
+```
+
+The avatar's own left or right hand.
+
+#### `Grip`
+
+```ts
+type Grip = 'phone' | 'phone_screen' | 'cup' | 'paper' | 'pen';
+```
+
+The names of [`HAND_GRIPS`](#hand_grips).
+
+#### `HandGrip`
+
+```ts
+interface HandGrip {
+  readonly position: readonly [number, number, number]; // metres, in the palm frame
+  readonly rotation: readonly [number, number, number]; // radians, XYZ order
+}
+```
+
+Where a grip puts an object, written for the right hand.
+
+#### `HandProp`
+
+```ts
+interface HandProp {
+  readonly hand: Hand;
+  readonly grip: Grip;
+}
+```
+
+One object a clip mimes holding; see [`clipProps`](#clippropsclip).
 
 ## Types
 
