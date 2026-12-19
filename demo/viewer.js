@@ -1,7 +1,7 @@
 // The 3D viewer: one renderer for the page's life, one avatar at a time,
 // loaded and freed through the rocketbox-threejs library.
 
-import { AvatarAnimator, EXPRESSIONS, FaceExpression, clipSetUrl, clipSkeletonFor, loadAvatar, loadClipSet } from 'rocketbox-threejs';
+import { AvatarAnimator, EXPRESSIONS, FaceExpression, attachToHand, clipProps, clipSetUrl, clipSkeletonFor, loadAvatar, loadClipSet } from 'rocketbox-threejs';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -20,6 +20,33 @@ const LIGHTING = {
 };
 
 const CATEGORIES = ['idle', 'walk', 'sit', 'gesture', 'action'];
+
+/**
+ * The objects some clips mime holding, from three's primitives, built as
+ * the library's grips expect them (docs/api.md, HAND_GRIPS): centred on
+ * their origin, upright, the front facing +Z.
+ */
+function makeProp(grip) {
+  const group = new THREE.Group();
+  const part = (geometry, color, [x, y, z] = [0, 0, 0]) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    group.add(mesh);
+  };
+  if (grip === 'phone' || grip === 'phone_screen') {
+    part(new THREE.BoxGeometry(0.07, 0.14, 0.008), 0x202428);
+    part(new THREE.BoxGeometry(0.064, 0.13, 0.001), 0x3a8ee6, [0, 0, 0.0045]);
+  } else if (grip === 'cup') {
+    part(new THREE.CylinderGeometry(0.035, 0.03, 0.1, 24), 0xd84a3a);
+    part(new THREE.CylinderGeometry(0.032, 0.032, 0.002, 24), 0x3b2412, [0, 0.0505, 0]);
+  } else if (grip === 'paper') {
+    part(new THREE.BoxGeometry(0.22, 0.3, 0.01), 0xe8e4d8);
+  } else {
+    part(new THREE.CylinderGeometry(0.005, 0.005, 0.14, 8), 0x2050c0);
+  }
+  return group;
+}
 
 const fmtMB = (n) => `${(n / 1024 / 1024).toFixed(2)} MB`;
 
@@ -271,6 +298,30 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   };
   let names = []; // clip names of the loaded set, in file order
 
+  // ---------- props ----------
+
+  // One object per grip, made on first use and moved from avatar to avatar.
+  const props = new Map();
+  let showProps = true;
+  let held = []; // { hand, grip, detach } in the current avatar's hands
+  let heldFor = null; // the clip they are for
+
+  function dropProps() {
+    for (const { detach } of held) detach();
+    held = [];
+  }
+
+  /** Puts in the avatar's hand what the playing clip mimes holding, when the Props switch is on. */
+  function holdProps(clipName) {
+    dropProps();
+    heldFor = clipName;
+    if (!showProps || !current?.animator) return;
+    for (const { hand, grip } of clipProps(clipName)) {
+      if (!props.has(grip)) props.set(grip, makeProp(grip));
+      held.push({ hand, grip, detach: attachToHand(current.avatar, props.get(grip), hand, grip) });
+    }
+  }
+
   function animNote(record, set, skeleton, own) {
     const info = set.info(anim.clip);
     const parts = [];
@@ -334,6 +385,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     if (!clip) return;
     const action = animator.play(clip, { fade, loop: anim.loop, inPlace: anim.inPlace, restart });
     action.paused = anim.paused;
+    holdProps(clip.name);
     animNote(current.record, set, current.skeleton, current.ownSkeleton);
   }
 
@@ -561,6 +613,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     }
     landFade();
     face = null;
+    dropProps();
     if (current) {
       current.animator?.dispose();
       current.avatar.dispose();
@@ -684,6 +737,11 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     playClip({ restart: true });
   });
   $('anim-pause').addEventListener('click', () => setPaused(!anim.paused));
+  $('anim-props').addEventListener('click', () => {
+    showProps = !showProps;
+    $('anim-props').setAttribute('aria-pressed', String(showProps));
+    if (current?.animator && heldFor) holdProps(heldFor);
+  });
   $('anim-fade').addEventListener('change', (e) => (anim.fade = Number(e.target.value)));
   $('anim-inplace').setAttribute('aria-pressed', String(anim.inPlace));
   $('talk').addEventListener('click', () => setTalking(!talking));
@@ -730,6 +788,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       current?.animator?.current
         ? { clip: anim.clip, skeleton: current.skeleton, time: current.animator.current.time, scale: current.set.scaleFor(current.avatar) }
         : null,
+    props: () => held.map(({ hand, grip }) => ({ hand, grip })),
   };
 
   return {
