@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Demo: with reduced motion set, the viewer opens paused on a posed frame and the camera has no damping; once the visitor presses Play, the next avatars keep playing. Thanks to [@pp2561291-oss](https://github.com/pp2561291-oss) ([#108](https://github.com/ch-bas/rocketbox-threejs/pull/108), [#41](https://github.com/ch-bas/rocketbox-threejs/issues/41)).
 - The Vite examples (`vite-library`, `react-three-fiber`, `react-avatar-table`) install `rocketbox-threejs` 0.1.4.
 - The build pipeline no longer gzips the raw Blender export to measure a size nothing reads, and `full` reuses the textures `mid` encoded at the same 1024 size instead of encoding them again. The output files are unchanged; `out/report.json` entries no longer carry `raw.gzipBytes`. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#222](https://github.com/ch-bas/rocketbox-threejs/pull/222), [#178](https://github.com/ch-bas/rocketbox-threejs/issues/178)).
 - Repeated calls to `loadClipSet` with the same URL and loader now share the parsed clips. Unlike in 0.1.4, editing a loaded clip in place (for example with `AnimationUtils.makeClipAdditive`, `clip.optimize()`, or by replacing `clip.tracks`) affects every other caller sharing that entry. Clone the clip before editing it. Thanks to [@RiyanshJaiswal](https://github.com/RiyanshJaiswal) ([#207](https://github.com/ch-bas/rocketbox-threejs/pull/207), [#175](https://github.com/ch-bas/rocketbox-threejs/issues/175)).
