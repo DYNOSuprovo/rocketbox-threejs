@@ -91,10 +91,21 @@ export interface MorphBinding {
 
 const LEVELS: readonly AvatarLodLevel[] = ['high', 'mid', 'low', 'full'];
 
-/** The URL of an avatar file. Throws on an empty id or a level the pipeline does not write. */
+/**
+ * The URL of an avatar file.
+ * Throws if the id is empty, contains only whitespace, ends in `.glb`,
+ * or if the level is not supported by the pipeline.
+ */
 export function avatarUrl(ref: AvatarRef): string {
-  if (!ref.id) throw new Error('rocketbox-threejs: avatar id must not be empty');
-  const lod = ref.lod ?? 'mid';
+  if (!ref.id || !ref.id.trim()) {
+    throw new Error('rocketbox-threejs: provide a non-empty avatar id, such as "Female_Adult_01"');
+  }
+
+  if (/\.glb$/i.test(ref.id)) {
+    throw new Error(
+      'rocketbox-threejs: provide an avatar id without the file suffix, such as { id: "Female_Adult_01", lod: "mid" }',
+    );
+  }  const lod = ref.lod ?? 'mid';
   if (!LEVELS.includes(lod)) {
     throw new Error(`rocketbox-threejs: unknown level ${JSON.stringify(lod)}; expected ${LEVELS.join(', ')}`);
   }

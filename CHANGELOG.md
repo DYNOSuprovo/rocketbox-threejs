@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Reject whitespace-only avatar IDs and file names ending in `.glb` in `avatarUrl`.
+
 ## [0.1.5] - 2026-12-19
 
 Fixes to the library, the build pipeline, the demo and the examples, nearly all from outside contributors: clips with cubic-spline keys keep their pose, fades follow the mixer's speed, the animator accepts an avatar from another copy of the package, repeated clip set loads share one copy of the keyframes, and the demo is easier to search and to use with the keyboard and without JavaScript.

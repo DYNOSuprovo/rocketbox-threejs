@@ -5,6 +5,16 @@ import { Avatar, type AvatarLodLevel, avatarFromGltf, avatarUrl, boneKey, loadAv
 import { buildFixtureGlb, FIXTURE_BONES, loadFixture } from './fixture.js';
 
 describe('avatarUrl', () => {
+  it.each([' ', '   ', '\t', '\n'])('rejects whitespace-only ids: %j', (id) => {
+    expect(() => avatarUrl({ id })).toThrow(/non-empty avatar id/i);
+  });
+
+  it.each(['X.mid.glb', 'X.glb', 'X.low.glb', 'X.GLB'])(
+    'rejects file names as avatar ids: %s',
+    (id) => {
+      expect(() => avatarUrl({ id })).toThrow(/without the file suffix/i);
+    },
+  );
   it('refuses an empty id', () => {
     expect(() => avatarUrl({ id: '' })).toThrow(/id/i);
   });
