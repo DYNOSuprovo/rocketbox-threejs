@@ -110,7 +110,8 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
   const controls = new OrbitControls(camera, canvas);
-  controls.enableDamping = true;
+  controls.enableDamping = !reducedMotion.matches;
+  reducedMotion.addEventListener('change', () => (controls.enableDamping = !reducedMotion.matches));
   controls.minDistance = 0.4;
   controls.maxDistance = 8;
   controls.autoRotateSpeed = 1.2;
@@ -294,6 +295,8 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     paused: false,
     /** The pause came from a URL's animTime: the next load without one lifts it. */
     pausedByUrl: false,
+    /** The visitor pressed Play: with reduced motion, later loads keep playing. */
+    startedByHand: false,
     fade: 0.3,
   };
   let names = []; // clip names of the loaded set, in file order
@@ -631,6 +634,10 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
         // screenshots: one frozen frame, the Pause button pressed with it
         clips.animator.mixer.setTime(animTime);
         setPaused(true, true);
+      } else if (reducedMotion.matches && !anim.startedByHand) {
+        // reduced motion: open on a posed frame, the Pause button pressed with it
+        clips.animator.mixer.update(0);
+        setPaused(true);
       }
     }
     morphNames = [...avatar.morphs.keys()];
@@ -736,7 +743,10 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     $('anim-inplace').setAttribute('aria-pressed', String(anim.inPlace));
     playClip({ restart: true });
   });
-  $('anim-pause').addEventListener('click', () => setPaused(!anim.paused));
+  $('anim-pause').addEventListener('click', () => {
+    if (anim.paused) anim.startedByHand = true;
+    setPaused(!anim.paused);
+  });
   $('anim-props').addEventListener('click', () => {
     showProps = !showProps;
     $('anim-props').setAttribute('aria-pressed', String(showProps));
