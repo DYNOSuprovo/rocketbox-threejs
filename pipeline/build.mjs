@@ -199,7 +199,7 @@ const NOISE = { POSITION: 1e-5, NORMAL: 1e-3 };
 // vertices moves, none of its faces changes. The normal deltas such a target
 // does carry are export noise on a handful of vertices, the same delta in
 // every shape (a brow shape turns a normal on the wrist): 3 body vertices of
-// Business_Male_07 and 2 of Female_Adult_08, 2 eyelash vertices of
+// Business_Male_07 and 2 of Female_Adult_08, 2 hair vertices of
 // Male_Adult_03 and Male_Adult_09. Across the 115 avatars none of them shares
 // its position with a vertex of another primitive that a shape moves or turns.
 // Judged on normals too, those primitives kept every target.

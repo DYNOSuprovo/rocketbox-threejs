@@ -87,11 +87,13 @@ test('a body whose shapes turn a few normals but move no vertex goes to the stat
   assert.deepEqual(doc.getRoot().listScenes()[0].listChildren().map((node) => node.getName()), ['avatar', 'avatar_static']);
 });
 
-test('a body that a shape moves keeps its targets, however small its normal deltas', async () => {
-  // Female_Adult_10: shapes move 34 body vertices, up to 5 mm.
+test('a body that a shape moves keeps its targets, even by one vertex', async () => {
+  // Female_Adult_10: shapes move 34 body vertices, up to 5 mm. Here one
+  // vertex moves 0.011 mm in one shape, just over the bound, and the other
+  // shape only turns normals.
   const doc = faceDoc({
     head: [{ position: { 1: [0, -0.01, 0] } }, { position: { 2: [0.004, 0, 0] } }],
-    body: [{ position: {} }, { position: { 3: [0, 0.005, 0] } }],
+    body: [{ position: {}, normal: { 0: [0.05, 0, 0] } }, { position: { 3: [0, 1.1e-5, 0] }, normal: { 3: [0, 0, 0.01] } }],
   });
   await doc.transform(splitStaticMorphs());
   assert.deepEqual(meshesByNode(doc), { avatar: { head: 2, body: 2 } });
@@ -109,6 +111,9 @@ test('isStill judges a target on its positions: 0.01 mm is the bound, normals do
   assert.equal(isStill(target({})), true);
   assert.equal(isStill(target({ 1: [9e-6, -9e-6, 9e-6] })), true);
   assert.equal(isStill(target({}, { 0: [1.96, 0, 0] })), true, 'a flipped normal on a vertex that does not move is noise');
+  // At the bound itself: 1e-5 as a float32 is just under it, the next float up is not.
+  assert.equal(isStill(target({ 1: [0, 0, -1e-5] })), true);
+  assert.equal(isStill(target({ 1: [0, 0, -1.0000001e-5] })), false);
   assert.equal(isStill(target({ 1: [0, 0, -1.1e-5] })), false);
   assert.equal(isStill(target({ 0: [0, 0.005, 0] }, {})), false);
 });
