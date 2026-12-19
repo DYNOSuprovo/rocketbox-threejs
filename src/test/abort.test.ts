@@ -118,6 +118,24 @@ describe('loadAvatar with a signal', () => {
     avatar.dispose();
   });
 
+  it('reports progress where there is no ProgressEvent (Node)', async () => {
+    stubFetch(() => buildFixtureGlb());
+    vi.stubGlobal('ProgressEvent', undefined);
+    const progress = vi.fn();
+    const avatar = await loadAvatar('a.glb', {
+      loader: new GLTFLoader(),
+      signal: new AbortController().signal,
+      onProgress: progress,
+    });
+    expect(progress.mock.calls.at(-1)?.[0]).toMatchObject({
+      type: 'progress',
+      lengthComputable: true,
+      loaded: buildFixtureGlb().byteLength,
+      total: buildFixtureGlb().byteLength,
+    });
+    avatar.dispose();
+  });
+
   it('stops the download when aborted', async () => {
     const { requests } = stubFetch(() => buildFixtureGlb(), new Promise(() => {}));
     const controller = new AbortController();

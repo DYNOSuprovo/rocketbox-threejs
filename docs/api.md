@@ -74,7 +74,7 @@ Loads an avatar file and wraps it in an [`Avatar`](#avatar).
 
 - `source`: a URL, or an [`AvatarRef`](#avatarref) (`{ id, lod?, baseUrl? }`) that resolves through [`avatarUrl`](#avatarurlref).
 - `options.loader`: a `GLTFLoader` of your own, for example one with a `LoadingManager`. It must have the meshopt decoder set (`loader.setMeshoptDecoder(MeshoptDecoder)`), because every converted file uses `EXT_meshopt_compression`. When left out, [`defaultAvatarLoader()`](#defaultavatarloader) is used.
-- `options.onProgress`: passed to `GLTFLoader.loadAsync`; with a `signal`, called as the bytes arrive, as three's `FileLoader` does. On a compressed response (a host that gzip-encodes `.glb` files, as GitHub Pages does) the event's `total` is the compressed `Content-Length` while `loaded` counts decoded bytes, so `loaded / total` reaches 1 before the file has arrived; divide `loaded` by the file's decoded size when you know it.
+- `options.onProgress`: passed to `GLTFLoader.loadAsync`; with a `signal`, called as the bytes arrive, as three's `FileLoader` does (where there is no `ProgressEvent`, as in Node, with a plain object carrying the same `type`, `lengthComputable`, `loaded` and `total`). On a compressed response (a host that gzip-encodes `.glb` files, as GitHub Pages does) the event's `total` is the compressed `Content-Length` while `loaded` counts decoded bytes, so `loaded / total` reaches 1 before the file has arrived; divide `loaded` by the file's decoded size when you know it.
 - `options.signal`: an `AbortSignal` that cancels the load. See [Cancelling a load](#cancelling-a-load).
 - `options.castShadow`, `options.receiveShadow`, `options.hair`: see [`AvatarOptions`](#avataroptions).
 
