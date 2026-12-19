@@ -210,10 +210,24 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
 #scene:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .stage-bar {
   position: absolute; top: 12px; left: 12px; right: 12px;
-  display: flex; justify-content: space-between; gap: 8px; pointer-events: none;
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; pointer-events: none;
 }
 .stage-bar > * { pointer-events: auto; }
 .stage-nav { display: flex; gap: 8px; }
+@media (max-width: 420px) {
+  .stage-bar { bottom: 12px; align-items: flex-start; }
+  #picture { position: absolute; bottom: 0; left: 0; }
+}
+#picture-options {
+  padding: 20px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius);
+}
+#picture-options::backdrop { background: rgb(0 0 0 / 0.45); }
+#picture-options form { display: grid; gap: 16px; }
+#picture-options [role="status"] { font-size: 13px; color: var(--muted); }
+#save-png { background: var(--accent); color: var(--accent-ink); }
+#save-png[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
+#picture-size { min-width: 0; }
 
 .loading {
   position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);

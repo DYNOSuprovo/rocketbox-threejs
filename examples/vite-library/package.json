@@ -10,10 +10,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "rocketbox-threejs": "0.1.4",
+    "rocketbox-threejs": "0.1.5",
     "three": "0.187.0"
   },
   "devDependencies": {
-    "vite": "8.4.2"
+    "vite": "8.4.4"
   }
 }

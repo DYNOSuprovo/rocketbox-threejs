@@ -177,6 +177,8 @@ npm run build:lib   # src/dist/ を出力します。クローン直後はこれ
 export default { resolve: { dedupe: ['three'] } };
 ```
 
+ローダーは three の `WebGPURenderer` でも動作します。three r187 で、WebGPU とその WebGL 2 フォールバックの両方でテストしています。`three/webgpu` から import し、最初のフレームの前に `await renderer.init()` を呼び、`three` と `three/webgpu` が同じ 1 つの three になるようにしてください。詳しくは[レンダラー](docs/api.md#renderers)を参照してください。
+
 `.glb` ファイルは git には含まれていません。[リリースの zip](#ダウンロード) から入手するか、自分でビルドし（[ソースからビルドする](#ソースからビルドする)を参照）、たとえば `/avatars/` からアプリで配信してください。
 
 ### アバターを読み込む
@@ -189,6 +191,26 @@ scene.add(avatar.scene);
 ```
 
 `lod` には `'high'`、`'mid'`（デフォルト）、`'low'`、`'full'` を指定します。`id` には空でない値を指定してください。`baseUrl` に付けたクエリは、ファイル URL の末尾に残ります。`loadAvatar` は通常の URL（`'/avatars/Female_Adult_01.full.glb'`）も受け付け、独自の `GLTFLoader` を任意で渡すこともできます。その場合は meshopt デコーダーを設定しておく必要があります。
+
+新しい選択が読み込みを追い越したとき（アバター選択など）は、`AbortSignal` で取り消せます。読み込みは `AbortError` で reject され、ダウンロードは止まり、すでに読み込んだものはライブラリが解放します。`loadClipSet` も `signal` を受け取ります。
+
+```ts
+let latest: AbortController | undefined;
+let shown: Avatar | undefined;
+
+async function show(id: string) {
+  latest?.abort(); // 追い越された読み込みは止まり、読み込んだものは解放される
+  latest = new AbortController();
+  try {
+    const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    shown?.dispose(); // シーンからも取り除かれる
+    shown = avatar;
+    scene.add(avatar.scene);
+  } catch (error) {
+    if ((error as Error).name !== 'AbortError') throw error;
+  }
+}
+```
 
 ### フェイスシェイプを設定する
 

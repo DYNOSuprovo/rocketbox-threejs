@@ -128,7 +128,7 @@ Remove duplicate accessors, textures and materials, and anything unused.
 
 The face shapes never move the body primitive. But glTF gives every primitive of a mesh the same morph-target list, so the body carries 175 targets of zeros. three.js would upload a morph texture for the body's ~3,000 vertices × 175 targets: about 16 MB of GPU memory per avatar, plus 0.25 MB of file.
 
-The pipeline finds the primitives whose targets are all still (every position delta under 0.01 mm and every normal delta under 1e-3, which is export noise), moves them into a second mesh without targets, and puts that mesh on a new node with the same skin and transform. In the output, `<code>_hipoly_…` holds the head and the hair/lashes with face shapes, and `…_static` holds the body.
+The pipeline finds the primitives whose targets are all still (no position delta of 0.01 mm or more), moves them into a second mesh without targets, and puts that mesh on a new node with the same skin and transform. Normal deltas do not count: a primitive whose vertices do not move keeps its faces, and the few normal deltas such primitives carry are export noise (the same delta on two or three vertices in every ARKit shape, on Business_Male_07's and Female_Adult_08's bodies and on Male_Adult_03's and Male_Adult_09's hair). In the output, `<code>_hipoly_…` holds the head and the hair/lashes with face shapes, and `…_static` holds the body. Four avatars differ. Female_Adult_16 is one primitive, and the shapes move 34 vertices of Female_Adult_10's body (up to 5 mm), so neither has a `_static` mesh. The shapes also move the collar under the chin on Fire_Female_01 (24 body vertices, up to 2.9 mm) and Fire_Female_03 (16, up to 1.3 mm): their bodies keep the shapes, and their `_static` mesh holds the flashlight and one more part but not the body.
 
 ### `weld` and `simplify` (`low` only)
 
@@ -165,7 +165,7 @@ Every output file uses three extensions: `EXT_meshopt_compression`, `EXT_texture
 
 `out/report.json` records, for each avatar, what was found in the FBX and, for the raw file and each level:
 
-- `bytes` and `gzipBytes` (gzip level 9, what a server that gzips `.glb` sends);
+- `bytes`, and for each level `gzipBytes` (gzip level 9, what a server that gzips `.glb` sends; the raw file is never served, so its gzip size is not measured);
 - `textureBytes` and `otherBytes` (geometry and JSON);
 - `triangles`, `vertices`, `bones`, `morphTargets` and `morphTargetNames`;
 - every texture with its name, format, size in pixels and bytes;
@@ -175,4 +175,4 @@ Each entry also has the avatar's category, gender, age and profession, its thumb
 
 ## Time
 
-Per avatar, from `out/report.json` (the last run of each step, on an Apple M3 Pro): Blender 6.8 s on average (at most 13.5 s), and 4.9 s (at most 8.7 s) to optimise all four levels, make the thumbnail and measure the gzip sizes. A clean build of all 115 avatars with `--jobs 4` took 216 s of wall time.
+Per avatar, from `out/report.json` (the last run of each step, on an Apple M3 Pro): Blender 6.8 s on average (at most 13.5 s), and 4.9 s (at most 8.7 s) to optimise all four levels, make the thumbnail and measure the gzip sizes. That optimise figure predates the raw export's gzip measurement being dropped and `full` reusing the textures `mid` encoded at the same size, so current runs are faster. A clean build of all 115 avatars with `--jobs 4` took 216 s of wall time.

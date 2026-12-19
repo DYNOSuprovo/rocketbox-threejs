@@ -17,6 +17,7 @@
 
 /* global document, window, requestAnimationFrame */
 
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { browserArgs, canvasVerdict, serveFixtureSite, upperRows } from './test-site.mjs';
 
@@ -241,6 +242,63 @@ try {
   await card.click();
   const opened = await shown(id);
 
+  if (opened) {
+    const dimensions = () => page.locator('#scene').evaluate((canvas) => [canvas.width, canvas.height].join('x'));
+    const before = await dimensions();
+    const downloads = [];
+    const recordDownload = (file) => downloads.push(file);
+    page.on('download', recordDownload);
+    await page.locator('#picture').click();
+    check('As shown reports the drawing buffer size',
+      (await page.locator('#picture-size option').first().textContent()).includes(before.replace('x', ' × ')));
+    // Hold the first real PNG until the next dialog has finished its download.
+    await page.evaluate(() => {
+      const canvas = document.getElementById('scene');
+      const encode = canvas.toBlob.bind(canvas);
+      canvas.toBlob = (done, type) => {
+        delete canvas.toBlob;
+        const encoded = new Promise((resolve) => encode(resolve, type));
+        window.finishOldPicture = async () => done(await encoded);
+      };
+      document.getElementById('picture-size').value = '2048';
+      document.getElementById('save-png').click();
+      document.getElementById('picture-options').close();
+      document.getElementById('picture').click();
+    });
+    if (await page.locator('#save-png').isDisabled()) throw new Error('The old export blocked the reopened dialog');
+    await page.locator('#picture-size').selectOption('1024');
+    await page.locator('#transparent').check();
+    const pending = page.waitForEvent('download');
+    await page.locator('#save-png').click();
+    const download = await pending;
+    const png = await readFile(await download.path());
+    await page.evaluate(async () => {
+      await window.finishOldPicture();
+      delete window.finishOldPicture;
+    });
+    // Playwright receives download events asynchronously, after the encoder callback returns.
+    await page.waitForTimeout(500);
+    check('only the new export downloads', downloads.length === 1 && Math.max(png.readUInt32BE(16), png.readUInt32BE(20)) === 1024);
+    page.off('download', recordDownload);
+    check('PNG carries the avatar credit and software name',
+      png.includes('tEXtCopyright\0Microsoft Rocketbox, MIT License') && png.includes('tEXtSoftware\0rocketbox-threejs'));
+    const image = await page.locator('#open-png').evaluate(async (link) => {
+      const img = document.createElement('img');
+      img.src = link.href;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, 64, 64);
+      const alpha = ctx.getImageData(0, 0, 64, 64).data.filter((_, i) => i % 4 === 3);
+      return Math.max(img.width, img.height) === 1024 && alpha.includes(0) && alpha.some((a) => a > 0);
+    });
+    check('the 1024 px PNG contains an avatar and transparent pixels', image);
+    await page.keyboard.press('Escape');
+    check('Escape closes only the picture dialog', await page.locator('#picture').isVisible() && !await page.locator('#picture-options').isVisible());
+    check('saving restores the viewer size', await dimensions() === before);
+  }
+
   // Use the actual sequential focus order, not a programmatic jump to Copy
   // or a CSS ordering check. The fixture has both Viseme and ARKit sliders.
   if (opened) {
@@ -338,12 +396,54 @@ try {
     await page.emulateMedia({ forcedColors: 'none' });
   }
 
+  // The Props switch: on from the start; a clip that mimes holding something
+  // gets its object in the hand, and the switch takes it away and gives it
+  // back. On the fixture (three clips that hold nothing) this only proves
+  // the switch's state: the prop path runs only with DEMO_URL against a full
+  // site, whose clip set has phone_talk.
+  if (opened) {
+    const button = page.locator('#anim-props');
+    const held = () => page.evaluate(() => JSON.stringify(window.rocketboxDemo.props()));
+    check('the Props switch starts on', (await button.getAttribute('aria-pressed')) === 'true');
+    const phone = JSON.stringify([{ hand: 'right', grip: 'phone' }]);
+    if (await page.locator('#clip-phone_talk').count() === 0 && await page.locator('#anim-cat-action').count()) {
+      await page.locator('label[for="anim-cat-action"]').click();
+    }
+    const withPhone = (await page.locator('#clip-phone_talk').count()) > 0;
+    if (withPhone) await page.locator('label[for="clip-phone_talk"]').click();
+    const before = await held();
+    check(withPhone ? 'phone_talk puts a phone in the right hand' : 'a clip that holds nothing gets no props', before === (withPhone ? phone : '[]'), before);
+    await button.click();
+    const off = await held();
+    check('the Props switch takes the props away', (await button.getAttribute('aria-pressed')) === 'false' && off === '[]', off);
+    await button.click();
+    const on = await held();
+    check('the Props switch gives them back', (await button.getAttribute('aria-pressed')) === 'true' && on === before, on);
+  }
+
   // Without a viewer there is no Next to press.
   if (opened && cards.length > 1) {
     // The next avatar: in the fixture, the other skeleton and its clip set.
     const next = cards[1];
+    // Pick an expression and step on while a second one is still fading in:
+    // the next avatar must show the second expression whole, nothing of the first.
+    await page.selectOption('#expression', 'happy');
+    await page.waitForTimeout(500);
+    await page.selectOption('#expression', 'surprised');
+    await page.waitForTimeout(100);
     await page.locator('#next').click();
     await shown(next);
+    const slider = (name) => page.locator(`#m-${name}`).inputValue().then(Number);
+    const face = { select: await page.inputValue('#expression'), smile: await slider('AK_44_MouthSmileLeft'), jaw: await slider('AK_25_JawOpen') };
+    check('an expression fading when the avatar changes lands whole on the next one',
+      face.select === 'surprised' && face.smile === 0 && face.jaw === 0.5, JSON.stringify(face));
+    // A slider moved off the expression: the picker says Custom, and picking the expression again re-applies it.
+    await page.locator('#m-AK_25_JawOpen').fill('0.2');
+    const custom = await page.inputValue('#expression');
+    await page.selectOption('#expression', 'surprised');
+    await page.waitForFunction(() => document.getElementById('m-AK_25_JawOpen').value === '0.5', null, { timeout: 5000 }).catch(() => {});
+    check('a slider tweak makes the picker say Custom, and the expression re-applies',
+      custom === 'custom' && (await slider('AK_25_JawOpen')) === 0.5, JSON.stringify({ custom, jaw: await slider('AK_25_JawOpen') }));
   }
 
   // ---------- back ----------

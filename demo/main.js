@@ -522,7 +522,7 @@ async function init() {
     return route({ traversal: true });
   });
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || document.body.dataset.view !== 'viewer' || e.defaultPrevented) return;
+    if (e.key !== 'Escape' || document.body.dataset.view !== 'viewer' || e.defaultPrevented || $('picture-options').open) return;
     const t = e.target;
     if (t instanceof HTMLElement && t.closest('input:not([type=range]):not([type=radio]), select, textarea')) return;
     navigate(location.pathname);

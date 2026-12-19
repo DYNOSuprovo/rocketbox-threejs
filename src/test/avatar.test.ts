@@ -1,5 +1,6 @@
 import { DataTexture, type Material, type Mesh, MeshStandardMaterial, Scene, type SkinnedMesh, Texture } from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   Avatar,
@@ -7,7 +8,6 @@ import {
   avatarFromGltf,
   avatarUrl,
   boneKey,
-  defaultAvatarLoader,
   type HairOptions,
   loadAvatar,
 } from '../lib/index.js';
@@ -135,7 +135,19 @@ describe('loadAvatar', () => {
     expect(spy).toHaveBeenCalledOnce();
     expect((custom as GLTFLoader & { meshoptDecoder: unknown }).meshoptDecoder).toBeTruthy();
     expect(avatar.skinnedMeshes.length).toBeGreaterThan(0);
-    expect(defaultAvatarLoader()).toBe(defaultAvatarLoader());
+  });
+
+  it('keeps an existing meshopt decoder on a custom GLTFLoader', async () => {
+    const { GLTFLoader: Loader } = await import('three/addons/loaders/GLTFLoader.js');
+    const custom = new Loader();
+    const existing = { supported: true };
+    custom.setMeshoptDecoder(existing as never);
+    const spy = vi.spyOn(custom, 'setMeshoptDecoder');
+    const glb = buildFixtureGlb();
+    vi.spyOn(custom, 'loadAsync').mockImplementation(() => custom.parseAsync(glb, ''));
+    await loadAvatar('/avatars/Female_Adult_01.low.glb', { loader: custom });
+    expect(spy).not.toHaveBeenCalled();
+    expect((custom as GLTFLoader & { meshoptDecoder: unknown }).meshoptDecoder).toBe(existing);
   });
 });
 
@@ -351,5 +363,75 @@ describe('hair option', () => {
     avatarFromGltf(gltf, { hair: { alphaTest: undefined, renderOrder: undefined } as unknown as HairOptions });
     expect((head.material as Material).alphaTest).toBe(0.02);
     expect(head.renderOrder).toBe(1);
+  });
+});
+
+describe('wrapping a glTF again', () => {
+  async function withBitmaps() {
+    const { GLTFLoader: Loader } = await import('three/addons/loaders/GLTFLoader.js');
+    const gltf = await new Loader().parseAsync(buildFixtureGlb(), '');
+    const close = vi.fn();
+    const texture = new Texture({ width: 1, height: 1, close } as unknown as ImageBitmap);
+    gltf.scene.traverse((object) => {
+      const mesh = object as Mesh;
+      if (mesh.isMesh) (mesh.material as MeshStandardMaterial).map = texture;
+    });
+    return { gltf, close, texture };
+  }
+
+  it('throws a clear error after its last avatar was disposed', async () => {
+    const { gltf, close } = await withBitmaps();
+    avatarFromGltf(gltf).dispose();
+    expect(close).toHaveBeenCalled();
+    expect(() => avatarFromGltf(gltf)).toThrow(/consumed/);
+  });
+
+  it('can be wrapped again after dispose({ keepImages: true })', async () => {
+    const { gltf, close } = await withBitmaps();
+    avatarFromGltf(gltf).dispose({ keepImages: true });
+    expect(close).not.toHaveBeenCalled();
+    const again = avatarFromGltf(gltf);
+    expect(again.disposed).toBe(false);
+    again.dispose();
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('two scenes that share textures, wrapped apart, free them with the last', async () => {
+    const { gltf, close, texture } = await withBitmaps();
+    const freed = vi.fn();
+    texture.addEventListener('dispose', freed);
+    const first = avatarFromGltf(gltf);
+    const second = avatarFromGltf({ scene: cloneSkinned(gltf.scene) });
+    first.dispose();
+    expect(freed).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    second.dispose();
+    expect(freed).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('two scenes whose textures share one image, wrapped apart, close it with the last', async () => {
+    const { gltf, close, texture } = await withBitmaps();
+    const other = cloneSkinned(gltf.scene);
+    other.traverse((object) => {
+      const mesh = object as Mesh;
+      if (!mesh.isMesh) return;
+      const material = (mesh.material as MeshStandardMaterial).clone();
+      material.map = texture.clone(); // a new Texture on the same image
+      mesh.material = material;
+    });
+    const first = avatarFromGltf(gltf);
+    const second = avatarFromGltf({ scene: other });
+    first.dispose();
+    expect(close).not.toHaveBeenCalled();
+    second.dispose();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('can be wrapped again once the closed image was replaced', async () => {
+    const { gltf, texture } = await withBitmaps();
+    avatarFromGltf(gltf).dispose();
+    texture.image = { width: 1, height: 1, close: vi.fn() } as unknown as ImageBitmap;
+    expect(() => avatarFromGltf(gltf).dispose()).not.toThrow();
   });
 });

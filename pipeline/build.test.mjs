@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Document, NodeIO } from '@gltf-transform/core';
 import sharp from 'sharp';
 import { findBlender, probeBlender } from './blender.mjs';
+import { isStill, splitStaticMorphs } from './build.mjs';
 import { COPYRIGHT } from './copyright.mjs';
 
 test('the report entry names each level file by its bare basename', () => {
@@ -23,6 +24,98 @@ test('the report entry names each level file by its bare basename', () => {
 test('basename yields a bare name on POSIX and Windows paths alike', () => {
   assert.equal(basename(join('out', 'A.mid.glb')), 'A.mid.glb');
   assert.equal(win32.basename(win32.join('C:\\repo\\out', 'A.mid.glb')), 'A.mid.glb');
+});
+
+// --------------------------------------------------------------------------- the static split
+//
+// A skinned mesh like the exports: a body, a head and a lash primitive that
+// share two face shapes. `deltas(n, moves)` gives a target attribute of `n`
+// vertices, zero but for `moves`, a map of vertex index to [x, y, z].
+
+const deltas = (n, moves = {}) => {
+  const a = new Float32Array(n * 3);
+  for (const [i, d] of Object.entries(moves)) a.set(d, Number(i) * 3);
+  return a;
+};
+
+function faceDoc(shapes) {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const accessor = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+  const mesh = doc.createMesh('avatar').setWeights(shapes.head.map(() => 0))
+    .setExtras({ targetNames: shapes.head.map((_, i) => `AK_0${i + 1}`) });
+  for (const [name, targets] of Object.entries(shapes)) {
+    const n = 4;
+    const prim = doc.createPrimitive().setMaterial(doc.createMaterial(name))
+      .setAttribute('POSITION', accessor('VEC3', deltas(n, { 1: [1, 0, 0], 2: [0, 1, 0], 3: [0, 0, 1] })))
+      .setAttribute('NORMAL', accessor('VEC3', deltas(n, { 0: [0, 0, 1], 1: [0, 0, 1], 2: [0, 0, 1], 3: [0, 0, 1] })))
+      .setIndices(accessor('SCALAR', new Uint16Array([0, 1, 2, 0, 2, 3])));
+    for (const t of targets) {
+      const target = doc.createPrimitiveTarget().setAttribute('POSITION', accessor('VEC3', deltas(n, t.position)));
+      if (t.normal) target.setAttribute('NORMAL', accessor('VEC3', deltas(n, t.normal)));
+      prim.addTarget(target);
+    }
+    mesh.addPrimitive(prim);
+  }
+  const skin = doc.createSkin().addJoint(doc.createNode('root'));
+  doc.createScene().addChild(doc.createNode('avatar').setMesh(mesh).setSkin(skin));
+  return doc;
+}
+
+// Material name -> its target count, per mesh, by node.
+const meshesByNode = (doc) => Object.fromEntries(doc.getRoot().listNodes().filter((node) => node.getMesh()).map((node) => [
+  node.getName(),
+  Object.fromEntries(node.getMesh().listPrimitives().map((p) => [p.getMaterial().getName(), p.listTargets().length])),
+]));
+
+test('a body whose shapes turn a few normals but move no vertex goes to the static mesh', async () => {
+  // Business_Male_07: the same normal delta, up to 0.1, on 3 body vertices in
+  // every ARKit shape, and no position delta over 0.3 micrometres.
+  const noise = { 0: [0.054, -0.059, 0.061], 3: [0.054, -0.059, 0.061] };
+  const doc = faceDoc({
+    head: [{ position: { 1: [0, -0.01, 0.002] }, normal: { 1: [0.3, 0, 0] } }, { position: { 2: [0.004, 0, 0] } }],
+    body: [{ position: { 2: [2.4e-7, 0, 0] }, normal: noise }, { position: {}, normal: noise }],
+    lashes: [{ position: {} }, { position: { 0: [0, 0, 3e-5] } }],
+  });
+  await doc.transform(splitStaticMorphs());
+  assert.deepEqual(meshesByNode(doc), {
+    avatar: { head: 2, lashes: 2 },
+    avatar_static: { body: 0 },
+  });
+  const twin = doc.getRoot().listNodes().find((node) => node.getName() === 'avatar_static');
+  assert.equal(twin.getSkin(), doc.getRoot().listSkins()[0], 'the static body keeps the skin');
+  assert.deepEqual(doc.getRoot().listScenes()[0].listChildren().map((node) => node.getName()), ['avatar', 'avatar_static']);
+});
+
+test('a body that a shape moves keeps its targets, even by one vertex', async () => {
+  // Female_Adult_10: shapes move 34 body vertices, up to 5 mm. Here one
+  // vertex moves 0.011 mm in one shape, just over the bound, and the other
+  // shape only turns normals.
+  const doc = faceDoc({
+    head: [{ position: { 1: [0, -0.01, 0] } }, { position: { 2: [0.004, 0, 0] } }],
+    body: [{ position: {}, normal: { 0: [0.05, 0, 0] } }, { position: { 3: [0, 1.1e-5, 0] }, normal: { 3: [0, 0, 0.01] } }],
+  });
+  await doc.transform(splitStaticMorphs());
+  assert.deepEqual(meshesByNode(doc), { avatar: { head: 2, body: 2 } });
+});
+
+test('isStill judges a target on its positions: 0.01 mm is the bound, normals do not count', () => {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const target = (position, normal) => {
+    const t = doc.createPrimitiveTarget()
+      .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(deltas(2, position)).setBuffer(buffer));
+    if (normal) t.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(deltas(2, normal)).setBuffer(buffer));
+    return t;
+  };
+  assert.equal(isStill(target({})), true);
+  assert.equal(isStill(target({ 1: [9e-6, -9e-6, 9e-6] })), true);
+  assert.equal(isStill(target({}, { 0: [1.96, 0, 0] })), true, 'a flipped normal on a vertex that does not move is noise');
+  // At the bound itself: 1e-5 as a float32 is just under it, the next float up is not.
+  assert.equal(isStill(target({ 1: [0, 0, -1e-5] })), true);
+  assert.equal(isStill(target({ 1: [0, 0, -1.0000001e-5] })), false);
+  assert.equal(isStill(target({ 1: [0, 0, -1.1e-5] })), false);
+  assert.equal(isStill(target({ 0: [0, 0.005, 0] }, {})), false);
 });
 
 // --------------------------------------------------------------------------- a build keeps what it cannot replace
@@ -82,13 +175,31 @@ async function fillCache(root, name) {
 // A stand-in for Blender: answers --version, then "converts" by copying
 // $FAKE_GLB to --output and writing an empty --report, fails when
 // $FAKE_BLENDER_FAILS is set, or writes its pid to the file $FAKE_BLENDER_HANGS
-// and waits.
-async function fakeBlender(root) {
+// and waits. With `textures`, the export's material carries a colour and a
+// normal map, so the optimise step has images to encode.
+async function fakeBlender(root, { textures = false } = {}) {
   const doc = new Document();
   const buffer = doc.createBuffer();
   const position = doc.createAccessor().setType('VEC3').setArray(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])).setBuffer(buffer);
   const indices = doc.createAccessor().setType('SCALAR').setArray(new Uint16Array([0, 1, 2])).setBuffer(buffer);
-  const prim = doc.createPrimitive().setAttribute('POSITION', position).setIndices(indices).setMaterial(doc.createMaterial('body'));
+  const material = doc.createMaterial('body');
+  if (textures) {
+    // Noisy maps of different sizes, so the two encode to different images
+    // and a swap between them cannot hide behind equal byte counts (a flat
+    // colour map is pruned away as a no-op, which is how this went unnoticed).
+    const png = (seed, width, height) => {
+      const raw = Buffer.alloc(width * height * 3);
+      for (let i = 0; i < raw.length; i++) raw[i] = (i * seed + (i >> 3)) % 256;
+      return sharp(raw, { raw: { width, height, channels: 3 } }).png().toBuffer();
+    };
+    material
+      .setBaseColorTexture(doc.createTexture('body_color').setImage(await png(40, 64, 64)).setMimeType('image/png'))
+      .setNormalTexture(doc.createTexture('body_normal').setImage(await png(80, 96, 32)).setMimeType('image/png'));
+  }
+  // TEXCOORD_0 as well, or prune drops the colour map as unused.
+  const uv = doc.createAccessor().setType('VEC2').setArray(new Float32Array([0, 0, 1, 0, 0, 1])).setBuffer(buffer);
+  const prim = doc.createPrimitive().setAttribute('POSITION', position).setAttribute('TEXCOORD_0', uv)
+    .setIndices(indices).setMaterial(material);
   doc.createScene().addChild(doc.createNode('avatar').setMesh(doc.createMesh('avatar').addPrimitive(prim)));
   const glb = join(root, 'fake.glb');
   writeFileSync(glb, await new NodeIO().writeBinary(doc));
@@ -130,6 +241,24 @@ const levelFiles = (root, name) => Object.fromEntries(
 );
 const oldLevels = (name) => Object.fromEntries(LEVELS.map((lod) => [lod, `old ${name}.${lod}.glb`]));
 const report = (root) => JSON.parse(readFileSync(join(root, 'out', 'report.json'), 'utf8'));
+
+// The image bytes of every texture in a .glb, by texture name, read straight
+// from the JSON and binary chunks (the files require meshopt, which a plain
+// NodeIO read would need a decoder for).
+function glbImages(file) {
+  const data = readFileSync(file);
+  const jsonLength = data.readUInt32LE(12);
+  const json = JSON.parse(data.subarray(20, 20 + jsonLength).toString('utf8'));
+  const binStart = 20 + jsonLength + 8;
+  const images = {};
+  for (const texture of json.textures ?? []) {
+    const image = json.images[texture.extensions?.EXT_texture_webp?.source ?? texture.source];
+    const view = json.bufferViews[image.bufferView];
+    const start = binStart + (view.byteOffset ?? 0);
+    images[texture.name ?? image.name] = data.subarray(start, start + view.byteLength);
+  }
+  return images;
+}
 
 test('--skip-blender without out/raw/ leaves out/ as it was', (t) => {
   const root = sandbox(t);
@@ -235,6 +364,31 @@ test('a build of some avatars keeps the files and report entries of the others',
   assert.deepEqual(after.stale, []);
   assert.equal(after.failed.length, 38);
   assert.ok(after.failed.every((f) => f.stage === 'inputs' && ![A, B, C].includes(f.name)));
+});
+
+test('the raw entry carries no gzip size, and mid and full share their encoded textures', async (t) => {
+  const root = sandbox(t);
+  await fillCache(root, A);
+  const res = build(root, ['--only', A], await fakeBlender(root, { textures: true }));
+  assert.equal(res.status, 0, res.stderr);
+  const entry = report(root).avatars.find((a) => a.name === A);
+  // Nothing reads the raw export's gzip size, so it is not measured.
+  assert.ok(!('gzipBytes' in entry.raw), 'raw.gzipBytes should be absent');
+  assert.match(res.stdout, new RegExp(`${A}\\s+raw\\s+\\S+ MB\\s+-\\s`));
+  for (const lod of LEVELS) assert.ok(entry.lods[lod].gzipBytes > 0, `${lod} keeps its gzip size`);
+  // `full` reuses the images `mid` encoded at the same 1024 size: same
+  // textures, WebP, and the extension that declares them.
+  assert.deepEqual(entry.lods.full.textures, entry.lods.mid.textures);
+  assert.ok(entry.lods.full.textures.every((texture) => texture.mimeType === 'image/webp'));
+  assert.ok(entry.lods.full.extensions.includes('EXT_texture_webp'));
+  assert.deepEqual(entry.lods.full.extensions, entry.lods.mid.extensions);
+  // The reuse itself: each texture in `full` carries the very image bytes
+  // `mid` encoded for that name (the two maps differ, so a swap would show).
+  const mid = glbImages(join(root, 'out', `${A}.mid.glb`));
+  const full = glbImages(join(root, 'out', `${A}.full.glb`));
+  assert.deepEqual(Object.keys(full).sort(), ['body_color', 'body_normal']);
+  assert.notDeepEqual(mid.body_color, mid.body_normal);
+  for (const name of Object.keys(mid)) assert.deepEqual(full[name], mid[name], name);
 });
 
 test('findBlender takes $BLENDER as given, else the first install path that exists', () => {
