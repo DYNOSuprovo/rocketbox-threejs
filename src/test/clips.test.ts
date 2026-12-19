@@ -793,9 +793,24 @@ describe('where a clip leaves the pelvis', () => {
     expect(() => startForEnd(elsewhere, place)).toThrow(/"sit".*not from a rocketbox-threejs clip set/);
     const old = walk(); // the info of a 0.1 clip file: no start or end
     expect(clipInfo(old)).toMatchObject({ start: null, end: null });
-    expect(() => startForEnd(old, place)).toThrow(/startForEnd .*"walk".*older than rocketbox-threejs 0\.2\.0/);
+    expect(() => startForEnd(old, place)).toThrow(/startForEnd: "walk" .*older than rocketbox-threejs 0\.2\.0/);
     const sit = sitSet('female').get('sit_down_chair')!;
-    expect(() => placementAfter(sit, place, old)).toThrow(/placementAfter .*"walk".*older/);
+    expect(() => placementAfter(sit, place, old)).toThrow(/placementAfter: "walk" .*older/);
     expect(() => placementAfter(elsewhere, place, sit)).toThrow(/not from a rocketbox-threejs clip set/);
+  });
+
+  it('refuses a travelling clip whose end is missing or malformed, never falling back to its start', () => {
+    const place = { position: new Vector3(1, 0, 1), yaw: 0 };
+    for (const end of [undefined, null, { position: [0, 0.6, Number.NaN], yaw: 0 }]) {
+      const sit = sitSet('female').get('sit_down_chair')!;
+      sit.userData['end'] = end;
+      expect(clipInfo(sit)?.end).toBeNull();
+      expect(clipInfo(sit)?.start).not.toBeNull();
+      expect(() => startForEnd(sit, place)).toThrow(
+        /startForEnd: "sit_down_chair" .*its end pose is missing or malformed/,
+      );
+      const idle = sitSet('female').get('sit_chair_idle')!;
+      expect(() => placementAfter(sit, place, idle)).toThrow(/its end pose is missing or malformed/);
+    }
   });
 });

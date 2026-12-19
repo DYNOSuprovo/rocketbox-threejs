@@ -118,18 +118,20 @@ function wrapAngle(a: number): number {
   return w === -Math.PI ? Math.PI : w;
 }
 
-/** The pelvis pose a helper needs: `which` of the clip's, falling back to the start; throws without one. */
+/**
+ * The pelvis pose a helper needs: the start, or the end (the start for an
+ * in-place clip, which ends where it starts). Throws without it.
+ */
 function poseOf(clip: AnimationClip, which: 'start' | 'end', caller: string): RootPose {
   const info = clipInfo(clip);
-  // an in-place clip ends where it starts
-  const pose = which === 'end' ? (info?.end ?? info?.start) : info?.start;
+  const pose = which === 'end' && info?.rootMotion !== 'none' ? info?.end : info?.start;
   if (pose) return pose;
-  throw new Error(
-    `rocketbox-threejs: ${caller} needs to know where "${clip.name}" has the pelvis, and the clip does not say. ` +
-      (info
-        ? 'Its clip file is older than rocketbox-threejs 0.2.0: use the animations of the 0.2.0 release or later.'
-        : 'It is not from a rocketbox-threejs clip set (no clip info in its userData).'),
-  );
+  const why = !info
+    ? 'it is not from a rocketbox-threejs clip set'
+    : info.start || info.end
+      ? `its ${which} pose is missing or malformed`
+      : 'its clip file is older than rocketbox-threejs 0.2.0';
+  throw new Error(`rocketbox-threejs: ${caller}: "${clip.name}" does not say where the pelvis is (${why}).`);
 }
 
 /**
