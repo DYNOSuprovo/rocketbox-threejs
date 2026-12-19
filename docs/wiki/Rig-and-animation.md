@@ -262,6 +262,20 @@ On the real clips and avatars (a woman, a man, a woman on the male skeleton, a b
 
 `Police_Female_01`, `Fire_Female_01`, `Fire_Female_02` and `Fire_Female_03` are built on the male skeleton (pelvis at 0.895 m, the arms of the male rest pose). With the female set, `Police_Female_01`'s feet went 2.7 cm into the floor when seated. So do not choose the set by gender alone: `clipSkeletonFor(avatar)` compares the avatar's leg length with the two reference rigs and returns `'female'` or `'male'` when it is within 0.5 % of one of them, else `null` (the children). Use it first and fall back to the gender, as the demo does.
 
+### Objects in the hand
+
+Five clips mime holding something: `phone_talk` and `phone_text` a phone, `drink` a cup, `newspaper` a folded paper (in the left hand) and `work_table` a pen. The rig has no prop bone, and the hand bone's axes are the Biped's (x along the fingers, y out of the palm, z towards the right thumb), so `attachToHand` puts the object on a palm frame measured once on the two reference rigs, scaled to the hand's length:
+
+```ts
+import { attachToHand, clipProps } from 'rocketbox-threejs';
+
+const [held] = clipProps('phone_talk'); // { hand: 'right', grip: 'phone' }
+// phone: a 7 × 14 cm box; detach() takes it out again, and the phone is yours to dispose
+const detach = held ? attachToHand(avatar, phone, held.hand, held.grip) : () => {};
+```
+
+The clips' fingers do not close around an object, so the grips were set by eye per clip: the phone covers the ear in `phone_talk` and the cup's rim reaches the lips in `drink` on women, men and children; in `work_table` the pen sits right only while the hand pinches. `clone()` leaves held objects out, and each detail level has its own skeleton: attach an object to each copy. The grips and the object sizes they expect are in the [API reference](https://github.com/ch-bas/rocketbox-threejs/blob/main/docs/api.md#hands-and-props).
+
 ### Inverse bind matrices are not rest poses
 
 The build quantizes the meshes and folds the dequantization transform into every inverse bind matrix. So `skeleton.boneInverses[i]`, inverted, is not the bone's rest pose: read that way, the pelvis of an adult comes out at 0.09 m. Combining two bones' inverse bind matrices cancels the shared part. `restMeasures(avatar)` does this and returns `{ legLength, hipHeight }`. The values come from the skin, so they do not change while the avatar plays. Code that reads rest poses from `boneInverses` must do the same.

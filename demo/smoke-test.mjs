@@ -396,6 +396,31 @@ try {
     await page.emulateMedia({ forcedColors: 'none' });
   }
 
+  // The Props switch: on from the start; a clip that mimes holding something
+  // gets its object in the hand, and the switch takes it away and gives it
+  // back. On the fixture (three clips that hold nothing) this only proves
+  // the switch's state: the prop path runs only with DEMO_URL against a full
+  // site, whose clip set has phone_talk.
+  if (opened) {
+    const button = page.locator('#anim-props');
+    const held = () => page.evaluate(() => JSON.stringify(window.rocketboxDemo.props()));
+    check('the Props switch starts on', (await button.getAttribute('aria-pressed')) === 'true');
+    const phone = JSON.stringify([{ hand: 'right', grip: 'phone' }]);
+    if (await page.locator('#clip-phone_talk').count() === 0 && await page.locator('#anim-cat-action').count()) {
+      await page.locator('label[for="anim-cat-action"]').click();
+    }
+    const withPhone = (await page.locator('#clip-phone_talk').count()) > 0;
+    if (withPhone) await page.locator('label[for="clip-phone_talk"]').click();
+    const before = await held();
+    check(withPhone ? 'phone_talk puts a phone in the right hand' : 'a clip that holds nothing gets no props', before === (withPhone ? phone : '[]'), before);
+    await button.click();
+    const off = await held();
+    check('the Props switch takes the props away', (await button.getAttribute('aria-pressed')) === 'false' && off === '[]', off);
+    await button.click();
+    const on = await held();
+    check('the Props switch gives them back', (await button.getAttribute('aria-pressed')) === 'true' && on === before, on);
+  }
+
   // Without a viewer there is no Next to press.
   if (opened && cards.length > 1) {
     // The next avatar: in the fixture, the other skeleton and its clip set.
