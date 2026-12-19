@@ -6,8 +6,8 @@
   },
   "sizes": {
     "dist/animator.js": {
-      "raw": 16630,
-      "gzip": 5116
+      "raw": 25981,
+      "gzip": 7890
     },
     "dist/asset-url.js": {
       "raw": 312,
@@ -18,40 +18,52 @@
       "gzip": 147
     },
     "dist/avatar.js": {
-      "raw": 9944,
-      "gzip": 3336
+      "raw": 18131,
+      "gzip": 5934
     },
     "dist/clips.js": {
-      "raw": 10398,
-      "gzip": 3703
+      "raw": 16347,
+      "gzip": 5599
     },
     "dist/dispose.js": {
-      "raw": 2730,
-      "gzip": 1072
+      "raw": 4253,
+      "gzip": 1513
     },
     "dist/expressions.js": {
       "raw": 5721,
       "gzip": 2100
     },
+    "dist/hand-holders.js": {
+      "raw": 425,
+      "gzip": 266
+    },
+    "dist/hands.js": {
+      "raw": 6752,
+      "gzip": 2671
+    },
     "dist/index.js": {
-      "raw": 284,
-      "gzip": 176
+      "raw": 438,
+      "gzip": 255
     },
     "dist/lod.js": {
-      "raw": 1823,
-      "gzip": 867
+      "raw": 1798,
+      "gzip": 854
     },
     "dist/names.js": {
       "raw": 567,
       "gzip": 388
     },
     "dist/skin-bounds.js": {
-      "raw": 8823,
-      "gzip": 3068
+      "raw": 12426,
+      "gzip": 4014
+    },
+    "dist/tracks.js": {
+      "raw": 608,
+      "gzip": 337
     },
     "bundle: import { loadAvatar }": {
-      "raw": 5779,
-      "gzip": 2229
+      "raw": 9858,
+      "gzip": 3703
     }
   }
 }
