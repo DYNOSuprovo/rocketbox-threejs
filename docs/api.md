@@ -216,7 +216,7 @@ Sets every face shape to 0.
 clone(): Avatar;
 ```
 
-A second copy with its own bones and face weights (three's `SkeletonUtils.clone`). Geometries, materials and textures are shared and reference counted: they are freed when the last copy is disposed. Throws when the avatar is already disposed.
+A second copy with its own bones and face weights (three's `SkeletonUtils.clone`). Geometries, materials and textures are shared and reference counted: they are freed when the last copy is disposed. Objects put in a hand with [`attachToHand`](#attachtohandavatar-object-hand-grip) are left out of the copy. Throws when the avatar is already disposed.
 
 ### `dispose(options?)`
 
@@ -752,11 +752,11 @@ Adds `object` under a small `Object3D` (named `right hand prop` or `left hand pr
 
 The palm frame has its origin in the middle of the palm's skin, +Y along the thumb and +Z out of the palm; +X runs towards the wrist on the right hand and towards the fingers on the left, because the left hand is the mirror image of the right: a grip is written for the right hand and mirrored for the left. The palm is placed from the nearer of the two reference rigs ([`HAND_RIGS`](#hand_rigs)) and scaled by the hand's own length (hand bone to the middle finger's base), so it fits a child's hand too; the grip's offset and the object are not scaled, since a phone is as big in any hand. An avatar you scale scales the object with it.
 
-It returns `detach`, which takes the object out of the holder and removes the holder from the bone, leaving the avatar as it was. `detach` does not dispose the object (you own it, and `Avatar.dispose()` does not free it either) and can be called twice; when the object was moved elsewhere meanwhile, it stays there. `attachToHand` throws when the avatar has no such hand bone, and a `RangeError` for a hand or grip name it does not know.
+It returns `detach`, which takes the object out of the holder and removes the holder from the bone, leaving the avatar as it was. `detach` does not dispose the object (you own it, and `Avatar.dispose()` does not free it either) and can be called twice; when the object was moved elsewhere meanwhile, it stays there. `attachToHand` throws when the avatar has no such hand bone, and a `RangeError` for a hand or grip name it does not know or a `HandGrip` whose numbers are not all finite.
 
-Attach after cloning: [`clone()`](#clone) copies whatever the hand holds at that moment (the copy shares the object's geometry and materials), and no `detach` removes that copy. Attach to each copy with an object of its own.
+[`clone()`](#clone) leaves what a hand holds out of the copy, so an avatar used as a template for a crowd gives clones with empty hands: attach to each copy with an object of its own (one object can sit in only one hand). The same goes for detail levels: each level's copy has its own skeleton, so an object attached to the `mid` copy is hidden with it when [`avatarLod`](#avatarlod) shows `low`. Attach an object to each level's copy.
 
-The grips were set by eye on the clips that use them, on women, men and children. The clips' fingers do not close around an object, so a grip can only come close: in `work_table` the hand opens and closes while it works, and the pen then rests loosely between the thumb and the fingers.
+The grips were set by eye on the clips that use them, on women, men and children. The clips' fingers do not close around an object, so a grip can only come close. In `work_table` the hand opens, pinches and closes while it works: the pen sits right only while the hand pinches, and rests loosely between the thumb and the fingers the rest of the time.
 
 ### `clipProps(clip)`
 

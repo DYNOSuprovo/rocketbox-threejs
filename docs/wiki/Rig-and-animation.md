@@ -211,11 +211,11 @@ Five clips mime holding something: `phone_talk` and `phone_text` a phone, `drink
 import { attachToHand, clipProps } from 'rocketbox-threejs';
 
 const [held] = clipProps('phone_talk'); // { hand: 'right', grip: 'phone' }
-const detach = attachToHand(avatar, phone, held.hand, held.grip); // phone: a 7 × 14 cm box
-// later: detach() takes it out again; the phone is yours to dispose
+// phone: a 7 × 14 cm box; detach() takes it out again, and the phone is yours to dispose
+const detach = held ? attachToHand(avatar, phone, held.hand, held.grip) : () => {};
 ```
 
-The clips' fingers do not close around an object, so the grips were set by eye per clip: the phone covers the ear in `phone_talk` and the cup's rim reaches the lips in `drink` on women, men and children. Attach to a clone after cloning: `clone()` copies what the hand holds. The grips and the object sizes they expect are in the [API reference](https://github.com/ch-bas/rocketbox-threejs/blob/main/docs/api.md#hands-and-props).
+The clips' fingers do not close around an object, so the grips were set by eye per clip: the phone covers the ear in `phone_talk` and the cup's rim reaches the lips in `drink` on women, men and children; in `work_table` the pen sits right only while the hand pinches. `clone()` leaves held objects out, and each detail level has its own skeleton: attach an object to each copy. The grips and the object sizes they expect are in the [API reference](https://github.com/ch-bas/rocketbox-threejs/blob/main/docs/api.md#hands-and-props).
 
 ### Inverse bind matrices are not rest poses
 

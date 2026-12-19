@@ -397,8 +397,10 @@ try {
   }
 
   // The Props switch: on from the start; a clip that mimes holding something
-  // (only in a full clip set: the fixture's three clips hold nothing) gets
-  // its object in the hand, and the switch takes it away and gives it back.
+  // gets its object in the hand, and the switch takes it away and gives it
+  // back. On the fixture (three clips that hold nothing) this only proves
+  // the switch's state: the prop path runs only with DEMO_URL against a full
+  // site, whose clip set has phone_talk.
   if (opened) {
     const button = page.locator('#anim-props');
     const held = () => page.evaluate(() => JSON.stringify(window.rocketboxDemo.props()));
