@@ -166,7 +166,7 @@ How the variants fit three.js:
 
 Each clip was transferred in Blender onto the rig of a reference avatar (`Female_Adult_01` for the female set, `Male_Adult_01` for the male set) and exported as plain glTF animation: a rotation track per body bone at 30 fps, one translation track on `Bip01 Pelvis`, no scale tracks, and face bones only when they move. So the tracks bind by bone name, with nothing to convert, and every other bone keeps the avatar's own length. The files hold no mesh and no skin, and they need the meshopt decoder. In the release they are in `rocketbox-threejs-animations.zip`. The full report, with every clip's duration, speed and size, and the known problems: [docs/phase3.md](https://github.com/ch-bas/rocketbox-threejs/blob/main/docs/phase3.md).
 
-Each clip's `userData` (from the glTF extras) holds `category`, `loop`, `rootMotion` (`'none'`, `'xy'` or `'xyz'`, from the upstream variant), `speed` (m/s, walks only) and `source` (the upstream clip). `clipInfo(clip)` reads them with types.
+Each clip's `userData` (from the glTF extras) holds `category`, `loop`, `rootMotion` (`'none'`, `'xy'` or `'xyz'`, from the upstream variant), `speed` (m/s, walks only), `source` (the upstream clip), and since 0.2.0 where the pelvis is at the first and the last frame: `start` and `end`, each `{ position: [x, y, z], yaw }` in the clip's own space (`end` only for a clip that travels). `clipInfo(clip)` reads them with types.
 
 ### Playing them: `ClipSet` and `clipFor`
 
@@ -199,6 +199,50 @@ So `clipFor` scales the pelvis translation, and the clip's `speed`, by the avata
 
 Leg length (pelvis to ankle) was tried first, but it left the girls 1.7 to 2 cm above the ground, because their legs are long for their hip height.
 
+### Sit at a chair
+
+A sit-down clip carries the hips onto a seat that is not where the avatar stands: `sit_down_chair` sits 0.45 m back, and `sit_down_table` steps 0.65 m forward while it turns the avatar a quarter to its right. Guess the start and the avatar sits in the air beside the chair. Each clip knows where it leaves the pelvis (`clipInfo(clip).end`, measured by the build on the clip files' own rigs and scaled to the body by `clipFor`), and two functions use it:
+
+- `startForEnd(clip, seat)`: where to stand the avatar, and facing which way, so that playing `clip` to its end puts the pelvis on `seat.position`, facing `seat.yaw`.
+- `placementAfter(done, placement, next)`: where the avatar must stand for `next` once `done` has finished, so the pelvis carries on from where `done` left it. Switch with `fade: 0`, because the object moves at that moment.
+
+```ts
+import { Vector3 } from 'three';
+import { AvatarAnimator, type AvatarPlacement, placementAfter, startForEnd } from 'rocketbox-threejs';
+
+const clip = (name: string) => clips.clipFor(name, avatar)!; // fitted to this body
+const animator = new AvatarAnimator(avatar);
+const seat = { position: new Vector3(2, 0.6, -1), yaw: chair.rotation.y }; // the hips' spot, the chair's facing
+const place = (at: AvatarPlacement) => {
+  avatar.scene.position.copy(at.position);
+  avatar.scene.rotation.y = at.yaw;
+};
+
+// 1. Stand where sitting down ends on the seat, on the floor, and sit down.
+let at = startForEnd(clip('sit_down_chair'), seat);
+at.position.y = 0; // the floor: the clip lowers the hips by its own amount
+place(at);
+animator.play(clip('sit_down_chair')); // plays once and holds its last frame
+
+// 2. Each time a clip has finished, carry on from where it left the avatar.
+let playing = 'sit_down_chair';
+const then = (next: string) => {
+  at = placementAfter(clip(playing), at, clip(next));
+  place(at);
+  animator.play(clip(next), { fade: 0 });
+  playing = next;
+};
+animator.mixer.addEventListener('finished', () => {
+  if (playing === 'sit_down_chair') then('sit_chair_idle');
+  else if (playing === 'stand_up_chair') then('idle');
+});
+
+// 3. Later, to stand up again:
+then('stand_up_chair');
+```
+
+On the real clips and avatars (a woman, a man, a woman on the male skeleton, a boy and a girl), the pelvis ends within 0.3 mm of the seat and the switch to the seated idle moves it by 0.2 mm. A table works the same with `sit_down_table`, `sit_table_idle` and `stand_up_table`; the turns and `walk_start` and `walk_stop` chain the same way. Played `inPlace`, a clip keeps its horizontal travel to itself, and neither function applies. Clip files from releases before 0.2.0 do not carry the poses: both functions then throw and say so. The travel of each clip is in the [API reference](https://github.com/ch-bas/rocketbox-threejs/blob/main/docs/api.md#sitting-on-a-chair).
+
 ### Four women use the male skeleton
 
 `Police_Female_01`, `Fire_Female_01`, `Fire_Female_02` and `Fire_Female_03` are built on the male skeleton (pelvis at 0.895 m, the arms of the male rest pose). With the female set, `Police_Female_01`'s feet went 2.7 cm into the floor when seated. So do not choose the set by gender alone: `clipSkeletonFor(avatar)` compares the avatar's leg length with the two reference rigs and returns `'female'` or `'male'` when it is within 0.5 % of one of them, else `null` (the children). Use it first and fall back to the gender, as the demo does.
@@ -210,7 +254,7 @@ The build quantizes the meshes and folds the dequantization transform into every
 ### Known problems
 
 - Seated female clips put the toes about 1 cm into the floor; this is in the source clips.
-- Sitting needs a seat in your scene, 0.45 m behind the avatar's start. The turns end turned by 90°: rotate the object when you switch clips.
+- Sitting needs a seat in your scene, 0.45 m behind the avatar's start. The turns end turned by 90°: rotate the object when you switch clips. `startForEnd` and `placementAfter` work both out (see [Sit at a chair](#sit-at-a-chair)).
 - There are no child clips upstream: children play the adult clips of their gender, scaled.
 - A talk clip moves the jaw and eyes through bones; it does not drive the visemes.
 

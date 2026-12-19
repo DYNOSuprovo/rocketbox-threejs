@@ -22,8 +22,10 @@ import {
   defaultAvatarLoader,
   loadAvatar,
   loadClipSet,
+  placementAfter,
   restMeasures,
   scaleRootMotion,
+  startForEnd,
 } from 'rocketbox-threejs';
 ```
 
@@ -35,7 +37,7 @@ import {
 - [Face expressions](#face-expressions): `FaceExpression`, `EXPRESSIONS`
 - [`avatarLod`](#avatarlod)
 - [`boneKey`](#bonekey)
-- [Clip sets](#clip-sets): `loadClipSet`, `clearClipSetCache`, `clipSetFromGltf`, `clipSetUrl`, `clipSkeletonFor`, `ClipSet`, `clipInfo`, `restMeasures`, `scaleRootMotion`, `CLIP_RIG_LEG_LENGTHS`
+- [Clip sets](#clip-sets): `loadClipSet`, `clearClipSetCache`, `clipSetFromGltf`, `clipSetUrl`, `clipSkeletonFor`, `ClipSet`, `clipInfo`, `restMeasures`, `scaleRootMotion`, `startForEnd`, `placementAfter`, `CLIP_RIG_LEG_LENGTHS`
 - [Types](#types)
 - [Renderers](#renderers): `WebGLRenderer` and `WebGPURenderer`
 
@@ -625,7 +627,7 @@ The clip with its pelvis track scaled to the avatar (see `scaleFor`), cached per
 function clipInfo(clip: AnimationClip): ClipInfo | null;
 ```
 
-What the build stored on a clip (`clip.userData`): `category`, `loop`, `rootMotion` (`'none'`, `'xy'` or `'xyz'`), `speed` (m/s, `xy` clips) and `source`; see [`ClipInfo`](#clipinfo). `null` for a clip from elsewhere (no `category` string in its `userData`). Fields the file left out take defaults: `loop` is `true` unless stored `false`, `rootMotion` is `'none'`, `speed` is `null` and `source` is `''`.
+What the build stored on a clip (`clip.userData`): `category`, `loop`, `rootMotion` (`'none'`, `'xy'` or `'xyz'`), `speed` (m/s, `xy` clips), `source`, and where the pelvis is at the first and the last frame (`start`, `end`); see [`ClipInfo`](#clipinfo). `null` for a clip from elsewhere (no `category` string in its `userData`). Fields the file left out take defaults: `loop` is `true` unless stored `false`, `rootMotion` is `'none'`, `speed` is `null`, `source` is `''`, and `start` and `end` are `null`. `end` is `null` for an in-place clip (`rootMotion` `'none'`) too, and a pose that is not three finite numbers and a finite yaw reads as `null`. Clip files from releases before 0.2.0 carry no `start` or `end`.
 
 The info is in the file as glTF extras. GLTFLoader copies them to `clip.userData` from three r180; on r160 to r179 `loadClipSet` and `clipSetFromGltf` copy them, so the result is the same on every supported three. A clip you take from a `GLTFLoader` result yourself on those versions has no info until it has been through `clipSetFromGltf`.
 
@@ -643,7 +645,86 @@ The [`RestMeasures`](#restmeasures) of the bind pose, in metres, read from the s
 function scaleRootMotion(clip: AnimationClip, scale: number): AnimationClip;
 ```
 
-A copy of the clip with the `Bip01 Pelvis` translation (and `speed` in its info) scaled. Only that track is new: the copy shares every other track, and the key times, with the source. When `scale` is 1 (within 1e-6) the clip itself is returned.
+A copy of the clip with the `Bip01 Pelvis` translation (and, in its info, `speed` and the `start` and `end` positions) scaled; the headings stay. Only that track is new: the copy shares every other track, and the key times, with the source. When `scale` is 1 (within 1e-6) the clip itself is returned.
+
+### `startForEnd(clip, target)`
+
+```ts
+function startForEnd(clip: AnimationClip, target: AvatarPlacement): AvatarPlacement;
+```
+
+Where to stand the avatar, and facing which way, so that playing `clip` to its end (not `inPlace`) leaves its pelvis at `target.position`, with the avatar facing `target.yaw`. For `sit_down_chair` and `sit_down_table` the target is the seat: where the hips go, and the way the seat faces. The result is in the same space as the target: set it on the avatar's object (`avatar.scene.position`, `avatar.scene.rotation.y`), which must be unscaled and turned about +Y only. Pass the clip `clipFor` fitted to the avatar, so the travel is this body's own.
+
+The returned height is the target's less the clip's pelvis height at the end. A clip lowers the hips by its own amount (0.31 m on the female rig) whatever the seat, so most scenes keep their floor's height instead (`position.y = floorY`): the hips then end over the seat, at the clip's own sitting height. An in-place clip ends where it starts, so for one of those the result is where to stand it to begin with. See [Sitting on a chair](#sitting-on-a-chair).
+
+Throws when the clip does not know where its pelvis ends: a clip from elsewhere (no [`ClipInfo`](#clipinfo)), and one from a clip file older than 0.2.0 (no `start` or `end`). The message says which.
+
+### `placementAfter(done, placement, next)`
+
+```ts
+function placementAfter(done: AnimationClip, placement: AvatarPlacement, next: AnimationClip): AvatarPlacement;
+```
+
+Where the avatar must stand for `next` after it stood at `placement` and played `done` to its end, so the pelvis carries on from where `done` left it: the travel and the turn `done` made are moved onto the object. Call it when you switch clips, and switch with `fade: 0`: the object moves at that moment, so a crossfade would blend two poses that are in different places. The clips were made to follow each other (`sit_down_chair` ends in the first pose of `sit_chair_idle`, which starts like `stand_up_chair`), so the cut does not show. The height stays the placement's. Throws as `startForEnd` does, when `done` does not know where its pelvis ends or `next` where it starts.
+
+### Sitting on a chair
+
+The sit clips carry the hips onto a seat behind the avatar (`sit_down_chair`, 0.45 m back) or beside a table (`sit_down_table`, 0.65 m forward while the avatar turns a quarter to its right). [`startForEnd`](#startforendclip-target) says where to stand the avatar so the hips land on your seat, and [`placementAfter`](#placementafterdone-placement-next) moves the avatar onto the spot each clip left it, so the next one starts there.
+
+```ts
+import { Vector3 } from 'three';
+import { AvatarAnimator, type AvatarPlacement, placementAfter, startForEnd } from 'rocketbox-threejs';
+
+// `clips` is the avatar's clip set (see the top of this section), `chair` your chair's object.
+
+const clip = (name: string) => clips.clipFor(name, avatar)!; // fitted to this body
+const animator = new AvatarAnimator(avatar);
+
+// The seat: where the hips go, and the way the chair faces (its rotation.y; 0 faces +Z).
+const seat = { position: new Vector3(2, 0.6, -1), yaw: chair.rotation.y };
+
+const place = (at: AvatarPlacement) => {
+  avatar.scene.position.copy(at.position);
+  avatar.scene.rotation.y = at.yaw;
+};
+
+// 1. Stand where sitting down ends on the seat, on the floor, and sit down.
+let at = startForEnd(clip('sit_down_chair'), seat);
+at.position.y = 0; // the floor
+place(at);
+animator.play(clip('sit_down_chair')); // plays once and holds its last frame
+
+// 2. Each time a clip has finished, carry on from where it left the avatar.
+let playing = 'sit_down_chair';
+const then = (next: string) => {
+  at = placementAfter(clip(playing), at, clip(next));
+  place(at);
+  animator.play(clip(next), { fade: 0 });
+  playing = next;
+};
+animator.mixer.addEventListener('finished', () => {
+  if (playing === 'sit_down_chair') then('sit_chair_idle'); // sit there, looping
+  else if (playing === 'stand_up_chair') then('idle');
+});
+
+// 3. Later, to stand up:
+then('stand_up_chair');
+```
+
+For a table, play `sit_down_table`, `sit_table_idle` and `stand_up_table` the same way. The turns (`turn_left_90`, `turn_right_90`) and `walk_start` and `walk_stop` chain the same: `placementAfter` turns the object by the 90° the clip turned the body. Played `inPlace`, a clip keeps its horizontal travel to itself, so neither helper applies.
+
+The pelvis travel of each clip, measured on the two rigs the clips were made on (forward is +Z, left is +X, the heading positive to the left):
+
+| Clip | Female: travel, heading | Male: travel, heading |
+| --- | --- | --- |
+| `sit_down_chair` | 0.45 m back, 0.31 m down, -6° | 0.46 m back, 0.30 m down, 0° |
+| `sit_down_table` | 0.65 m forward, 0.31 m down, -96° | 0.65 m forward, 0.32 m down, -90° |
+| `stand_up_chair` | 0.40 m forward, 0.31 m up, +6° | 0.42 m forward, 0.30 m up, 0° |
+| `stand_up_table` | 0.39 m left, 0.16 m forward, 0.31 m up, +96° | 0.55 m left, 0.25 m forward, 0.32 m up, +90° |
+| `turn_left_90` | 0.06 m left, +90° | no travel, +90° |
+| `turn_right_90` | 0.15 m right, -90° | no travel, -90° |
+
+`clipInfo(clip).start` and `.end` hold the exact values, scaled to the body in a clip from `clipFor`.
 
 ### `CLIP_RIG_LEG_LENGTHS`
 
@@ -680,10 +761,34 @@ interface ClipInfo {
   rootMotion: RootMotion;
   speed: number | null; // ground speed in m/s on the clip's own skeleton (walk clips), else null
   source: string; // the upstream clip, e.g. 'f_walk_neutral_01'
+  start: RootPose | null; // the pelvis at the first frame
+  end: RootPose | null; // the pelvis at the last frame of an 'xy' or 'xyz' clip; null for an in-place clip
 }
 ```
 
-What the build stored with each clip, in the glTF extras; read it with [`clipInfo`](#clipinfoclip) or `ClipSet.info`.
+What the build stored with each clip, in the glTF extras; read it with [`clipInfo`](#clipinfoclip) or `ClipSet.info`. `start` and `end` are `null` in clip files from releases before 0.2.0.
+
+#### `RootPose`
+
+```ts
+interface RootPose {
+  position: [number, number, number]; // metres: x to the avatar's left, y up from the floor, z forward
+  yaw: number; // heading in radians, positive to the left (a turn about +Y); 0 is the rest pose's facing
+}
+```
+
+Where a clip has the pelvis (`Bip01 Pelvis`) at one frame, in the clip's own space: the avatar's root, with the feet on y = 0 and the rest pose facing +Z. The heading is the turn of the pelvis's left-right axis about the vertical, so tipping the hips back to sit does not change it. Every clip starts at x = z = 0; the seated clips start with the heading the sit-down clips end with (-6° on the female set), so they follow on without a turn.
+
+#### `AvatarPlacement`
+
+```ts
+interface AvatarPlacement {
+  position: Vector3;
+  yaw: number; // the object's rotation.y, in radians
+}
+```
+
+Where an avatar stands, in the space of its object's parent: what [`startForEnd`](#startforendclip-target) takes and returns, and [`placementAfter`](#placementafterdone-placement-next) too.
 
 #### `RestMeasures`
 
