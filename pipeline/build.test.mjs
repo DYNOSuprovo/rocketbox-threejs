@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { Document, NodeIO } from '@gltf-transform/core';
 import sharp from 'sharp';
 import { findBlender, probeBlender } from './blender.mjs';
+import { isStill, splitStaticMorphs } from './build.mjs';
 import { COPYRIGHT } from './copyright.mjs';
 
 test('the report entry names each level file by its bare basename', () => {
@@ -23,6 +24,93 @@ test('the report entry names each level file by its bare basename', () => {
 test('basename yields a bare name on POSIX and Windows paths alike', () => {
   assert.equal(basename(join('out', 'A.mid.glb')), 'A.mid.glb');
   assert.equal(win32.basename(win32.join('C:\\repo\\out', 'A.mid.glb')), 'A.mid.glb');
+});
+
+// --------------------------------------------------------------------------- the static split
+//
+// A skinned mesh like the exports: a body, a head and a lash primitive that
+// share two face shapes. `deltas(n, moves)` gives a target attribute of `n`
+// vertices, zero but for `moves`, a map of vertex index to [x, y, z].
+
+const deltas = (n, moves = {}) => {
+  const a = new Float32Array(n * 3);
+  for (const [i, d] of Object.entries(moves)) a.set(d, Number(i) * 3);
+  return a;
+};
+
+function faceDoc(shapes) {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const accessor = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+  const mesh = doc.createMesh('avatar').setWeights(shapes.head.map(() => 0))
+    .setExtras({ targetNames: shapes.head.map((_, i) => `AK_0${i + 1}`) });
+  for (const [name, targets] of Object.entries(shapes)) {
+    const n = 4;
+    const prim = doc.createPrimitive().setMaterial(doc.createMaterial(name))
+      .setAttribute('POSITION', accessor('VEC3', deltas(n, { 1: [1, 0, 0], 2: [0, 1, 0], 3: [0, 0, 1] })))
+      .setAttribute('NORMAL', accessor('VEC3', deltas(n, { 0: [0, 0, 1], 1: [0, 0, 1], 2: [0, 0, 1], 3: [0, 0, 1] })))
+      .setIndices(accessor('SCALAR', new Uint16Array([0, 1, 2, 0, 2, 3])));
+    for (const t of targets) {
+      const target = doc.createPrimitiveTarget().setAttribute('POSITION', accessor('VEC3', deltas(n, t.position)));
+      if (t.normal) target.setAttribute('NORMAL', accessor('VEC3', deltas(n, t.normal)));
+      prim.addTarget(target);
+    }
+    mesh.addPrimitive(prim);
+  }
+  const skin = doc.createSkin().addJoint(doc.createNode('root'));
+  doc.createScene().addChild(doc.createNode('avatar').setMesh(mesh).setSkin(skin));
+  return doc;
+}
+
+// Material name -> its target count, per mesh, by node.
+const meshesByNode = (doc) => Object.fromEntries(doc.getRoot().listNodes().filter((node) => node.getMesh()).map((node) => [
+  node.getName(),
+  Object.fromEntries(node.getMesh().listPrimitives().map((p) => [p.getMaterial().getName(), p.listTargets().length])),
+]));
+
+test('a body whose shapes turn a few normals but move no vertex goes to the static mesh', async () => {
+  // Business_Male_07: the same normal delta, up to 0.1, on 3 body vertices in
+  // every ARKit shape, and no position delta over 0.3 micrometres.
+  const noise = { 0: [0.054, -0.059, 0.061], 3: [0.054, -0.059, 0.061] };
+  const doc = faceDoc({
+    head: [{ position: { 1: [0, -0.01, 0.002] }, normal: { 1: [0.3, 0, 0] } }, { position: { 2: [0.004, 0, 0] } }],
+    body: [{ position: { 2: [2.4e-7, 0, 0] }, normal: noise }, { position: {}, normal: noise }],
+    lashes: [{ position: {} }, { position: { 0: [0, 0, 3e-5] } }],
+  });
+  await doc.transform(splitStaticMorphs());
+  assert.deepEqual(meshesByNode(doc), {
+    avatar: { head: 2, lashes: 2 },
+    avatar_static: { body: 0 },
+  });
+  const twin = doc.getRoot().listNodes().find((node) => node.getName() === 'avatar_static');
+  assert.equal(twin.getSkin(), doc.getRoot().listSkins()[0], 'the static body keeps the skin');
+  assert.deepEqual(doc.getRoot().listScenes()[0].listChildren().map((node) => node.getName()), ['avatar', 'avatar_static']);
+});
+
+test('a body that a shape moves keeps its targets, however small its normal deltas', async () => {
+  // Female_Adult_10: shapes move 34 body vertices, up to 5 mm.
+  const doc = faceDoc({
+    head: [{ position: { 1: [0, -0.01, 0] } }, { position: { 2: [0.004, 0, 0] } }],
+    body: [{ position: {} }, { position: { 3: [0, 0.005, 0] } }],
+  });
+  await doc.transform(splitStaticMorphs());
+  assert.deepEqual(meshesByNode(doc), { avatar: { head: 2, body: 2 } });
+});
+
+test('isStill judges a target on its positions: 0.01 mm is the bound, normals do not count', () => {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const target = (position, normal) => {
+    const t = doc.createPrimitiveTarget()
+      .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(deltas(2, position)).setBuffer(buffer));
+    if (normal) t.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(deltas(2, normal)).setBuffer(buffer));
+    return t;
+  };
+  assert.equal(isStill(target({})), true);
+  assert.equal(isStill(target({ 1: [9e-6, -9e-6, 9e-6] })), true);
+  assert.equal(isStill(target({}, { 0: [1.96, 0, 0] })), true, 'a flipped normal on a vertex that does not move is noise');
+  assert.equal(isStill(target({ 1: [0, 0, -1.1e-5] })), false);
+  assert.equal(isStill(target({ 0: [0, 0.005, 0] }, {})), false);
 });
 
 // --------------------------------------------------------------------------- a build keeps what it cannot replace
