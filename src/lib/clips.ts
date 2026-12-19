@@ -14,6 +14,18 @@ export type ClipSkeleton = 'female' | 'male';
 export type RootMotion = 'none' | 'xy' | 'xyz';
 
 /**
+ * Where a clip has the pelvis (`Bip01 Pelvis`) at one frame, in the clip's
+ * own space: the avatar's root, with the feet on y = 0 and the rest pose
+ * facing +Z.
+ */
+export interface RootPose {
+  /** In metres: x to the avatar's left, y up from the floor, z forward. */
+  position: [number, number, number];
+  /** Heading in radians, positive to the left (a turn about +Y); 0 is the rest pose's facing. */
+  yaw: number;
+}
+
+/**
  * What the build stored with each clip, in the glTF extras. GLTFLoader puts
  * them in `clip.userData` from three r180; on older three `clipSetFromGltf`
  * does.
@@ -27,6 +39,19 @@ export interface ClipInfo {
   speed: number | null;
   /** The upstream clip, e.g. `f_walk_neutral_01`. */
   source: string;
+  /** The pelvis at the first frame; null when the file does not say (clip files before 0.2.0). */
+  start: RootPose | null;
+  /** The pelvis at the last frame of an `xy` or `xyz` clip; null for an in-place clip and when the file does not say. */
+  end: RootPose | null;
+}
+
+/**
+ * Where an avatar stands: its object's position, and its turn about +Y
+ * (`rotation.y`, radians). In the space of the object's parent, at scale 1.
+ */
+export interface AvatarPlacement {
+  position: Vector3;
+  yaw: number;
 }
 
 export interface LoadClipSetOptions {
@@ -54,16 +79,96 @@ function userDataOf(clip: AnimationClip): Record<string, unknown> {
   return (clip as { userData?: Record<string, unknown> }).userData ?? {};
 }
 
+/** A stored root pose, checked and copied; null unless it is three finite numbers and a finite yaw. */
+function readRootPose(value: unknown): RootPose | null {
+  if (!value || typeof value !== 'object') return null;
+  const { position, yaw } = value as { position?: unknown; yaw?: unknown };
+  if (!Array.isArray(position) || position.length !== 3) return null;
+  const [x, y, z] = position as unknown[];
+  if (![x, y, z, yaw].every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
+  return { position: [x as number, y as number, z as number], yaw: yaw as number };
+}
+
 /** The info the build stored on a clip, or null for a clip from elsewhere. */
 export function clipInfo(clip: AnimationClip): ClipInfo | null {
-  const data = userDataOf(clip) as Partial<ClipInfo>;
+  const data = userDataOf(clip) as Partial<Record<keyof ClipInfo, unknown>>;
   if (typeof data.category !== 'string') return null;
+  const rootMotion = data.rootMotion === 'xy' || data.rootMotion === 'xyz' ? data.rootMotion : 'none';
   return {
     category: data.category,
     loop: data.loop !== false,
-    rootMotion: data.rootMotion === 'xy' || data.rootMotion === 'xyz' ? data.rootMotion : 'none',
+    rootMotion,
     speed: typeof data.speed === 'number' ? data.speed : null,
     source: typeof data.source === 'string' ? data.source : '',
+    start: readRootPose(data.start),
+    end: rootMotion === 'none' ? null : readRootPose(data.end),
+  };
+}
+
+/** Turns (x, z) about +Y by `yaw`, as `Object3D.rotation.y` does. */
+function turned(x: number, z: number, yaw: number): [number, number] {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  return [c * x + s * z, -s * x + c * z];
+}
+
+/** An angle in (-π, π]. */
+function wrapAngle(a: number): number {
+  const w = a - 2 * Math.PI * Math.floor((a + Math.PI) / (2 * Math.PI));
+  return w === -Math.PI ? Math.PI : w;
+}
+
+/** The pelvis pose a helper needs: `which` of the clip's, falling back to the start; throws without one. */
+function poseOf(clip: AnimationClip, which: 'start' | 'end', caller: string): RootPose {
+  const info = clipInfo(clip);
+  // an in-place clip ends where it starts
+  const pose = which === 'end' ? (info?.end ?? info?.start) : info?.start;
+  if (pose) return pose;
+  throw new Error(
+    `rocketbox-threejs: ${caller} needs to know where "${clip.name}" has the pelvis, and the clip does not say. ` +
+      (info
+        ? 'Its clip file is older than rocketbox-threejs 0.2.0: use the animations of the 0.2.0 release or later.'
+        : 'It is not from a rocketbox-threejs clip set (no clip info in its userData).'),
+  );
+}
+
+/**
+ * Where to stand an avatar, and facing which way, so that playing `clip`
+ * (not in place) ends with its pelvis at `target.position` and the avatar
+ * facing `target.yaw`: the seat and its facing for `sit_down_chair` or
+ * `sit_down_table`. Pass the clip `clipFor` fitted to the avatar, so the
+ * travel is the body's own. The returned height is the target's less the
+ * clip's pelvis height at the end; keep your floor's height instead when
+ * the seat is not where the clip puts the hips. An in-place clip ends where
+ * it starts. Throws for a clip that does not know where its pelvis ends.
+ */
+export function startForEnd(clip: AnimationClip, target: AvatarPlacement): AvatarPlacement {
+  const end = poseOf(clip, 'end', 'startForEnd');
+  const yaw = wrapAngle(target.yaw - end.yaw);
+  const [x, z] = turned(end.position[0], end.position[2], yaw);
+  return {
+    position: new Vector3(target.position.x - x, target.position.y - end.position[1], target.position.z - z),
+    yaw,
+  };
+}
+
+/**
+ * Where an avatar that stood at `placement` and played `done` to its end
+ * must stand for `next`, so the pelvis carries on from where `done` left it:
+ * the travel and the turn are moved onto the object. Call it when you switch
+ * clips: `sit_down_chair` to `sit_chair_idle` to `stand_up_chair`, or a turn
+ * to a walk. The height stays the placement's. Throws when either clip does
+ * not know where its pelvis is.
+ */
+export function placementAfter(done: AnimationClip, placement: AvatarPlacement, next: AnimationClip): AvatarPlacement {
+  const end = poseOf(done, 'end', 'placementAfter');
+  const from = poseOf(next, 'start', 'placementAfter');
+  const yaw = wrapAngle(placement.yaw + end.yaw - from.yaw);
+  const [ex, ez] = turned(end.position[0], end.position[2], placement.yaw);
+  const [sx, sz] = turned(from.position[0], from.position[2], yaw);
+  return {
+    position: new Vector3(placement.position.x + ex - sx, placement.position.y, placement.position.z + ez - sz),
+    yaw,
   };
 }
 
@@ -153,7 +258,7 @@ export function clipSkeletonFor(avatar: AvatarTarget): ClipSkeleton | null {
 /**
  * A clip with the pelvis translation scaled by `scale`, so the hips ride at
  * the right height and the steps cover the right ground on a body of another
- * size. Only the pelvis position track is new (its key times still shared);
+ * size; the speed and the pelvis's `start` and `end` in its info with it. Only the pelvis position track is new (its key times still shared);
  * every other track is the source's own object, so fitting a clip to a body
  * copies no rotation keys. Returns the clip itself when `scale` is 1.
  */
@@ -171,6 +276,10 @@ export function scaleRootMotion(clip: AnimationClip, scale: number): AnimationCl
   const copy = new AnimationClip(clip.name, clip.duration, tracks, clip.blendMode);
   const data = { ...userDataOf(clip) };
   if (typeof data['speed'] === 'number') data['speed'] *= scale;
+  for (const key of ['start', 'end'] as const) {
+    const pose = readRootPose(data[key]);
+    if (pose) data[key] = { position: pose.position.map((v) => v * scale), yaw: pose.yaw };
+  }
   copy.userData = data;
   return copy;
 }

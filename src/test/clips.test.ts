@@ -25,8 +25,10 @@ import {
   clipSetUrl,
   clipSkeletonFor,
   loadClipSet,
+  placementAfter,
   restMeasures,
   scaleRootMotion,
+  startForEnd,
 } from '../lib/index.js';
 import { CLIP_RIGS } from './clip-rigs.js';
 import { buildFixtureGlb } from './fixture.js';
@@ -104,6 +106,8 @@ describe('clip info', () => {
       rootMotion: 'xy',
       speed: 1.2,
       source: 'f_walk_neutral_01',
+      start: null,
+      end: null,
     });
     expect(clipInfo(new AnimationClip('x', 1, []))).toBeNull();
   });
@@ -402,8 +406,16 @@ describe('clip info on three before r180 (no AnimationClip.userData)', () => {
       rootMotion: 'xy',
       speed: 1.25,
       source: 'f_walk_neutral_01',
+      start: { position: [0, 0.9167, 0], yaw: -0.0524 },
+      end: { position: [0, 0.9167, 1.4565], yaw: -0.0524 },
     });
-    expect(set.info('wave')).toMatchObject({ category: 'actions', loop: false, speed: null });
+    expect(set.info('wave')).toMatchObject({
+      category: 'actions',
+      loop: false,
+      speed: null,
+      start: { position: [0, 0.9194, 0], yaw: 0 },
+      end: null,
+    });
     const wave = set.get('wave');
     expect(wave && clipInfo(wave)?.loop).toBe(false);
   });
@@ -562,5 +574,228 @@ describe('loadClipSet', () => {
     await expect(loadClipSet('/avatars/Female_Adult_01.mid.glb', { loader })).rejects.toThrow(
       /Female_Adult_01\.mid\.glb contains no clips/,
     );
+  });
+});
+
+describe('where a clip leaves the pelvis', () => {
+  const DEG = Math.PI / 180;
+  type Pose = { position: [number, number, number]; yaw: number };
+  const pose = (position: [number, number, number], yawDeg: number): Pose => ({ position, yaw: yawDeg * DEG });
+
+  /**
+   * The pelvis start and end the build measured on the two clip files' rigs
+   * (heading in degrees, + to the left); see pipeline/build-anims.mjs rootPoses.
+   */
+  const MEASURED = {
+    female: {
+      hip: 0.9233,
+      sit_down_chair: [pose([0, 0.9194, 0], 0), pose([0, 0.6112, -0.4534], -5.9)],
+      sit_chair_idle: [pose([0, 0.6112, 0], -5.9), null],
+      stand_up_chair: [pose([0, 0.6112, 0], -5.9), pose([0, 0.9194, 0.4007], 0)],
+      sit_down_table: [pose([0, 0.9194, 0], 0), pose([0.0383, 0.6112, 0.651], -95.9)],
+      sit_table_idle: [pose([0, 0.6112, 0], -5.9), null],
+      stand_up_table: [pose([0, 0.6112, 0], -5.9), pose([0.388, 0.9194, 0.1621], 90)],
+    },
+    male: {
+      hip: 0.8952,
+      sit_down_chair: [pose([0, 0.8952, 0], 0), pose([0, 0.5911, -0.4606], 0.4)],
+      sit_chair_idle: [pose([0, 0.5911, 0], 0.4), null],
+      stand_up_chair: [pose([0, 0.5911, 0], 0.4), pose([0.0163, 0.8952, 0.4229], 0)],
+      sit_down_table: [pose([0, 0.8952, 0], 0), pose([0, 0.5787, 0.6493], -89.6)],
+      sit_table_idle: [pose([0, 0.5787, 0], 0.4), null],
+      stand_up_table: [pose([0, 0.5787, 0], 0.4), pose([0.5525, 0.8952, 0.2535], 90.2)],
+    },
+  } as const;
+  type ClipName = Exclude<keyof (typeof MEASURED)['female'], 'hip'>;
+
+  /** The pelvis rotation at a heading, tipped back by `tip` (seated), on the rig's rest orientation. */
+  const pelvisAt = (yaw: number, tip = 0) =>
+    new Quaternion()
+      .setFromAxisAngle(new Vector3(0, 1, 0), yaw)
+      .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), tip))
+      .multiply(PELVIS_Q);
+
+  /** A clip set whose clips move the pelvis as measured, with the info the build stores. */
+  function sitSet(skeleton: 'female' | 'male'): ClipSet {
+    const measured = MEASURED[skeleton];
+    const { root } = leg(measured.hip);
+    const scene = new Group();
+    scene.add(root);
+    scene.userData = { rocketbox: { skeleton, restPelvisHeight: measured.hip } };
+    const names = Object.keys(measured).filter((k) => k !== 'hip') as ClipName[];
+    const clips = names.map((name) => {
+      const [start, stored] = measured[name];
+      const end = stored ?? start;
+      const seated = (p: Pose) => (p.position[1] < 0.7 ? -0.3 : 0);
+      const mid = start.position.map((v, i) => (v + end.position[i]!) / 2 + (i === 1 ? -0.1 : 0));
+      const clip = new AnimationClip(name, 2, [
+        new VectorKeyframeTrack('Bip01_Pelvis.position', [0, 1, 2], [...start.position, ...mid, ...end.position]),
+        new QuaternionKeyframeTrack(
+          'Bip01_Pelvis.quaternion',
+          [0, 2],
+          [...pelvisAt(start.yaw, seated(start)).toArray(), ...pelvisAt(end.yaw, seated(end)).toArray()],
+        ),
+      ]);
+      clip.userData = {
+        category: 'sit',
+        loop: stored === null,
+        rootMotion: stored === null ? 'none' : 'xyz',
+        speed: null,
+        source: `${skeleton[0]}_${name}`,
+        start,
+        end: stored,
+      };
+      return clip;
+    });
+    return clipSetFromGltf({ scene, animations: clips });
+  }
+
+  const bodies = {
+    woman: () => ({ set: sitSet('female'), ...leg(MEASURED.female.hip) }),
+    man: () => ({ set: sitSet('male'), ...leg(MEASURED.male.hip) }),
+    child: () => ({ set: sitSet('female'), ...leg(0.7, 0.76) }),
+  };
+
+  /** The avatar under a parent that is placed and turned, playing one clip at a time to its end. */
+  function stage(which: keyof typeof bodies) {
+    const { set, root, bones } = bodies[which]();
+    skin(root, bones);
+    const avatar = new Group();
+    avatar.add(root);
+    const world = new Group();
+    world.add(avatar);
+    const animator = new AvatarAnimator(avatar);
+    const pelvis = bones[0]!;
+    return {
+      set,
+      clip: (name: ClipName) => set.clipFor(name, avatar)!,
+      place(p: { position: Vector3; yaw: number }) {
+        avatar.position.copy(p.position);
+        avatar.rotation.set(0, p.yaw, 0);
+      },
+      playToEnd(clip: AnimationClip) {
+        animator.play(clip, { fade: 0, loop: false });
+        animator.update(clip.duration + 0.5);
+        world.updateMatrixWorld(true);
+      },
+      pelvis: () => pelvis.getWorldPosition(new Vector3()),
+      /** The pelvis's heading in the world, from its left-right axis, as the build measures it. */
+      heading() {
+        const side = new Vector3(1, 0, 0).applyQuaternion(PELVIS_Q.clone().invert());
+        side.applyQuaternion(pelvis.getWorldQuaternion(new Quaternion()));
+        return Math.atan2(-side.z, side.x);
+      },
+      scale: () => set.scaleFor(avatar),
+      dispose: () => animator.dispose(),
+    };
+  }
+
+  const angle = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+  for (const who of ['woman', 'man', 'child'] as const) {
+    for (const name of ['sit_down_chair', 'sit_down_table'] as const) {
+      it(`seats a ${who} with ${name}: the pelvis ends within 2 cm of the seat, facing its way`, () => {
+        const s = stage(who);
+        const clip = s.clip(name);
+        expect(clipInfo(clip)?.end).not.toBeNull();
+        const seat = { position: new Vector3(2.4, 0.55, -1.3), yaw: 2.2 };
+        const start = startForEnd(clip, seat);
+        s.place(start);
+        s.playToEnd(clip);
+        expect(s.pelvis().distanceTo(seat.position)).toBeLessThan(0.02);
+        expect(angle(s.heading(), seat.yaw)).toBeLessThan(0.5 * DEG);
+        if (who === 'child') expect(s.scale()).toBeLessThan(0.8);
+        s.dispose();
+      });
+    }
+  }
+
+  it('turns the avatar a quarter to the right for the table: the stand is 0.65 m behind the seat', () => {
+    const s = stage('woman');
+    const seat = { position: new Vector3(0, 0.6112, 0), yaw: 0 };
+    const start = startForEnd(s.clip('sit_down_table'), seat);
+    expect(start.yaw).toBeCloseTo(95.9 * DEG, 6);
+    expect(start.position.y).toBeCloseTo(0, 6);
+    // the pelvis steps 0.65 m along the avatar's forward, which is turned to the seat's left
+    expect(Math.hypot(start.position.x, start.position.z)).toBeCloseTo(Math.hypot(0.0383, 0.651), 4);
+    expect(start.position.x).toBeLessThan(-0.6);
+    s.dispose();
+  });
+
+  for (const who of ['woman', 'man', 'child'] as const) {
+    it(`chains sit down, sit and stand up on a ${who} without a jump`, () => {
+      const s = stage(who);
+      const seat = { position: new Vector3(-1, 0.5, 3), yaw: -0.7 };
+      for (const [down, idle, up] of [
+        ['sit_down_chair', 'sit_chair_idle', 'stand_up_chair'],
+        ['sit_down_table', 'sit_table_idle', 'stand_up_table'],
+      ] as const) {
+        let at = startForEnd(s.clip(down), seat);
+        at = { position: at.position.setY(0), yaw: at.yaw }; // on the floor: the pelvis ends at the clip's height
+        s.place(at);
+        s.playToEnd(s.clip(down));
+        const seated = s.pelvis();
+        const facing = s.heading();
+        for (const next of [idle, up] as const) {
+          const previous = next === idle ? down : idle;
+          at = placementAfter(s.clip(previous), at, s.clip(next));
+          expect(at.position.y).toBe(0);
+          s.place(at);
+          s.playToEnd(s.clip(next));
+          if (next === idle) {
+            expect(s.pelvis().distanceTo(seated)).toBeLessThan(0.001);
+            expect(angle(s.heading(), facing)).toBeLessThan(0.01 * DEG);
+          }
+        }
+        // stood up: the pelvis is back at standing height, beside the seat, and turned as the clip turns it
+        expect(s.pelvis().y).toBeGreaterThan(0.69 * s.scale());
+        const { end } = clipInfo(s.clip(up))!;
+        const { start } = clipInfo(s.clip(idle))!;
+        expect(angle(s.heading(), facing + end!.yaw - start!.yaw)).toBeLessThan(0.01 * DEG);
+      }
+      s.dispose();
+    });
+  }
+
+  it('scales the start and the end with the pelvis track, and keeps the heading', () => {
+    const set = sitSet('female');
+    const clip = set.get('sit_down_table')!;
+    const half = scaleRootMotion(clip, 0.5);
+    expect(clipInfo(half)?.end?.position).toEqual([0.0383 / 2, 0.6112 / 2, 0.651 / 2]);
+    expect(clipInfo(half)?.start?.position).toEqual([0, 0.9194 / 2, 0]);
+    expect(clipInfo(half)?.end?.yaw).toBe(clipInfo(clip)?.end?.yaw);
+    expect(clipInfo(clip)?.end?.position[2]).toBe(0.651); // the source is untouched
+  });
+
+  it('has an end only for a clip that travels; an in-place clip ends where it starts', () => {
+    const set = sitSet('male');
+    expect(set.info('sit_chair_idle')).toMatchObject({ rootMotion: 'none', end: null });
+    expect(set.info('sit_chair_idle')?.start?.position).toEqual([0, 0.5911, 0]);
+    const idle = set.get('sit_chair_idle')!;
+    const at = startForEnd(idle, { position: new Vector3(1, 0.5911, 1), yaw: 0.4 * DEG });
+    expect(at.position.toArray().map((v) => +v.toFixed(6))).toEqual([1, 0, 1]);
+    expect(at.yaw).toBeCloseTo(0, 9);
+  });
+
+  it('ignores a malformed pose and an end stored on an in-place clip', () => {
+    const clip = walk();
+    clip.userData['start'] = { position: [0, 1], yaw: 0 };
+    clip.userData['end'] = { position: [0, 1, Number.NaN], yaw: 0 };
+    expect(clipInfo(clip)).toMatchObject({ start: null, end: null });
+    clip.userData['rootMotion'] = 'none';
+    clip.userData['end'] = { position: [0, 1, 2], yaw: 0 };
+    expect(clipInfo(clip)?.end).toBeNull();
+  });
+
+  it('refuses a clip from elsewhere and one from an older clip file, and says why', () => {
+    const elsewhere = new AnimationClip('sit', 1, []);
+    const place = { position: new Vector3(), yaw: 0 };
+    expect(() => startForEnd(elsewhere, place)).toThrow(/"sit".*not from a rocketbox-threejs clip set/);
+    const old = walk(); // the info of a 0.1 clip file: no start or end
+    expect(clipInfo(old)).toMatchObject({ start: null, end: null });
+    expect(() => startForEnd(old, place)).toThrow(/startForEnd .*"walk".*older than rocketbox-threejs 0\.2\.0/);
+    const sit = sitSet('female').get('sit_down_chair')!;
+    expect(() => placementAfter(sit, place, old)).toThrow(/placementAfter .*"walk".*older/);
+    expect(() => placementAfter(elsewhere, place, sit)).toThrow(/not from a rocketbox-threejs clip set/);
   });
 });
