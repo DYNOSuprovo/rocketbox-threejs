@@ -113,7 +113,7 @@ const TEXTURE_FORMAT = 'webp';
 const QUALITY = { color: 85, normal: 90 };
 const THUMB_SIZE = 256;
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const args = {
     skipBlender: false, only: null, category: null, jobs: 4, resume: false,
     morphs: DEFAULT_MORPHS, worker: null,
@@ -161,7 +161,7 @@ function avatarList() {
 // Keep only the face shapes whose names match one of `sets`, on every
 // primitive of every mesh, with the mesh's and nodes' weights and the
 // targetNames in step.
-function keepMorphs(sets) {
+export function keepMorphs(sets) {
   return (doc) => {
     if (sets === 'all') return;
     const keep = (name) => sets.some((set) => MORPH_SETS[set].test(name));
