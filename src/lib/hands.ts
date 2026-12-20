@@ -118,19 +118,25 @@ function gripMatrix(handBone: Object3D, hand: Hand, grip: HandGrip | null): Matr
   return matrix.multiply(new Matrix4().compose(position, rotation, new Vector3(1, 1, 1)));
 }
 
+/** True when `value` is an array of exactly three finite numbers. */
+function isFiniteVec3(value: unknown): value is readonly [number, number, number] {
+  return Array.isArray(value) && value.length === 3 && value.every((n) => typeof n === 'number' && Number.isFinite(n));
+}
+
 /**
  * Puts `object` in the avatar's hand: it is added under a small `Object3D`
  * on `Bip01 L Hand` or `Bip01 R Hand`, placed on the palm with the grip's
- * offset, so it follows the hand through any clip. Without a grip the
- * object sits at the palm frame's origin (see `HAND_GRIPS`). The palm is
+ * offset, so it follows the hand through any clip. Without a grip (`undefined`)
+ * the object sits at the palm frame's origin (see `HAND_GRIPS`). The palm is
  * scaled to the hand's own length, so the grip fits bodies of any size.
  *
  * Returns `detach`: it takes the object out of the hand and removes the
  * holder, leaving the avatar as it was. The object is not disposed: the
  * caller owns it. Calling `detach` twice, or after the object was moved
  * elsewhere, does nothing to the object. Throws when the avatar has no such
- * hand bone, and a `RangeError` for an unknown hand or grip name or a grip
- * whose numbers are not finite.
+ * hand bone, and a `RangeError` for an unknown hand or grip name, `null`, or
+ * a `HandGrip` whose `position` or `rotation` is not an array of three finite
+ * numbers.
  *
  * `avatar.clone()` leaves held objects out: attach to each copy with an
  * object of its own.
@@ -140,8 +146,16 @@ export function attachToHand(avatar: AvatarTarget, object: Object3D, hand: Hand,
   if (typeof grip === 'string' && !Object.hasOwn(HAND_GRIPS, grip)) {
     throw new RangeError(`rocketbox-threejs: unknown grip ${JSON.stringify(grip)}`);
   }
-  if (typeof grip === 'object' && ![...grip.position, ...grip.rotation].every((n) => Number.isFinite(n))) {
-    throw new RangeError('rocketbox-threejs: a grip needs three finite numbers in position and in rotation');
+  if (grip !== undefined && typeof grip !== 'string') {
+    const candidate = grip as Partial<HandGrip> | null;
+    if (
+      !candidate ||
+      typeof candidate !== 'object' ||
+      !isFiniteVec3(candidate.position) ||
+      !isFiniteVec3(candidate.rotation)
+    ) {
+      throw new RangeError('rocketbox-threejs: a grip needs three finite numbers in position and in rotation');
+    }
   }
   const name = `Bip01 ${SIDE[hand]} Hand`;
   const handBone = findBone(avatarScene(avatar), name);
