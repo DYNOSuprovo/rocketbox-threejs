@@ -27,7 +27,7 @@ The repository is an npm workspace: the root holds the pipeline, the demo and th
 ## The loader (`src/`)
 
 ```bash
-npm run lint       # ESLint on src/, demo/ and pipeline/*.mjs; Prettier on src/
+npm run lint       # ESLint on src/, demo/, pipeline/*.mjs and scripts/; Prettier on src/
 npm run format     # Prettier --write (src/ only)
 npm run typecheck
 npm test           # Vitest, no browser or GPU needed
@@ -109,9 +109,25 @@ node pipeline/build.mjs --only Male_Adult_01
 node pipeline/build.mjs --skip-blender     # re-optimise from out/raw/ without Blender
 ```
 
+The pipeline's tests run on the root install (`npm install` above), without Blender or the downloads. CI runs them on every push and pull request (`.github/workflows/ci.yml`):
+
+```bash
+node --test 'pipeline/*.test.mjs'
+```
+
 Never commit the downloaded sources (`cache/`) or the build output (`out/`); both are in `.gitignore`. Converted `.glb` files are published as release assets.
 
 When a change affects the output, say so in the pull request with numbers: file sizes from `out/report.json` before and after, and, for anything visible, a screenshot from the demo (`npm run demo`, `npm run screenshots`).
+
+## The examples (`examples/`)
+
+CI runs these tests on every push and pull request (`.github/workflows/ci.yml`). They run on the root install; none needs an install inside an example:
+
+```bash
+node --test examples/examples.test.mjs                            # dependencies, workflows, staged copies of the plain examples
+node --test examples/react-avatar-table/avatar-manifest.test.mjs  # the avatar table's dev server: its avatar list and its 404s
+node --test examples/face-tracking/framing.test.mjs               # the face tracking example's camera framing
+```
 
 ## The docs check
 
@@ -195,6 +211,7 @@ A release is the tag `v<version>` on a commit whose files all say `<version>`, a
 When the tag is pushed, the Release check workflow (`.github/workflows/release-check.yml`) runs the check once more on the tagged commit with the tag's own name.
 
 A release of the avatar files alone, with no new npm package, is the exception: pass `--files-only` to `scripts/publish-release.sh` (or to `check-release.mjs`). `src/package.json` may then stay at its version, and the output records that it was not compared. The workflow on the tag does not know about the exception and will fail on such a tag; that is the record that the versions differ.
+
 Before tagging, bring the translated READMEs up to date with `README.md`: `node scripts/check-docs.mjs --strict` must pass (without `--strict`, a translation that is behind only warns; see [The docs check](#the-docs-check)).
 
 After `npm publish` of a new `rocketbox-threejs` version, move the three Vite examples (`examples/vite-library`, `examples/react-three-fiber` and `examples/react-avatar-table`) to it. Each pins the published version in its `package.json` and lockfile, so that it runs from a fresh clone:
