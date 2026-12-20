@@ -68,6 +68,7 @@ import sharp from 'sharp';
 import { findBlender, probeBlender } from './blender.mjs';
 import { COPYRIGHT } from './copyright.mjs';
 import { avatarFiles } from './download.mjs';
+import { byCodeUnit } from './order.mjs';
 import { checkId, flagValue, inside, isMain, jobCount } from './paths.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
@@ -809,8 +810,8 @@ async function main() {
     lods: LODS,
     totals: totals(entries),
     avatars: entries,
-    failed: [...newFailures, ...keptFailures].sort((a, b) => a.name.localeCompare(b.name)),
-    stale: [...newStale, ...keptStale].sort((a, b) => a.name.localeCompare(b.name)),
+    failed: [...newFailures, ...keptFailures].sort((a, b) => byCodeUnit(a.name, b.name)),
+    stale: [...newStale, ...keptStale].sort((a, b) => byCodeUnit(a.name, b.name)),
   };
   if (report.morphs === 'mixed') console.warn('warning: avatars in out/ were built with different --morphs sets');
   // Renamed into place, so a run killed here never leaves half a report.

@@ -118,7 +118,7 @@ function fixture(t) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'pipeline'));
   mkdirSync(join(root, 'out'));
-  for (const name of ['package.mjs', 'paths.mjs', 'copyright.mjs']) cpSync(join(PIPELINE, name), join(root, 'pipeline', name));
+  for (const name of ['package.mjs', 'order.mjs', 'paths.mjs', 'copyright.mjs']) cpSync(join(PIPELINE, name), join(root, 'pipeline', name));
   writeFileSync(join(root, 'pipeline', 'avatars.json'), JSON.stringify({ avatars: [] }));
   writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '9.9.9' }));
   for (const name of ['LICENSE-ROCKETBOX.md', 'CREDITS.md']) writeFileSync(join(root, name), `${name}\n`);

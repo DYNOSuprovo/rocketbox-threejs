@@ -54,6 +54,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { copyrightProblem, LICENSE, requireCopyright } from './copyright.mjs';
+import { byCodeUnit } from './order.mjs';
 import { checkId, inside } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -68,14 +69,14 @@ const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 // A minimal zip writer: deflate (or store when that is not smaller), no zip64
 // (each archive must stay under 4 GB), DOS time fixed at 1980-01-01. Entries
-// are sorted by code unit (< on strings), not localeCompare: a locale sort
+// are sorted by code unit (byCodeUnit), not localeCompare: a locale sort
 // (cs_CZ puts "Chef" after "Fire") would change the archive bytes, and so
 // its sha256, with the machine's locale.
 export function zip(entries) {
   const locals = [];
   const centrals = [];
   let offset = 0;
-  for (const { name, data } of [...entries].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+  for (const { name, data } of [...entries].sort((a, b) => byCodeUnit(a.name, b.name))) {
     const nameBuf = Buffer.from(name, 'utf8');
     const deflated = deflateRawSync(data, { level: 9 });
     const stored = deflated.length >= data.length;
