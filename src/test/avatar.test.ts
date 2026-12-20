@@ -36,6 +36,42 @@ describe('boneKey', () => {
 });
 
 describe('loadAvatar', () => {
+  it('suggests { id } when a bare name fails to load', async () => {
+    const cause = new SyntaxError('Unexpected token \'<\', "<!doctype "... is not valid JSON');
+    const loader = { loadAsync: vi.fn().mockRejectedValue(cause) } as unknown as GLTFLoader;
+    const error = await loadAvatar('Female_Adult_01', { loader }).catch((e: unknown) => e);
+
+    expect((error as Error).message).toContain('could not load Female_Adult_01');
+    expect((error as Error).message).toContain(
+      "Female_Adult_01 looks like an avatar id: pass { id: 'Female_Adult_01', baseUrl } or avatarUrl(...)",
+    );
+    expect((error as Error).cause).toBe(cause);
+  });
+
+  it('does not suggest { id } for a file path', async () => {
+    const cause = new SyntaxError('Unexpected token \'<\', "<!doctype "... is not valid JSON');
+    const loader = { loadAsync: vi.fn().mockRejectedValue(cause) } as unknown as GLTFLoader;
+    const error = await loadAvatar('./avatars/Female_Adult_01.mid.glb', { loader }).catch((e: unknown) => e);
+
+    expect((error as Error).message).toContain('could not load ./avatars/Female_Adult_01.mid.glb');
+    expect((error as Error).message).not.toContain('looks like an avatar id');
+    expect((error as Error).cause).toBe(cause);
+  });
+
+  it('leaves an abort reason alone for a bare name', async () => {
+    const controller = new AbortController();
+    const reason = new Error('stopped');
+    const loader = {
+      loadAsync: vi.fn(() => {
+        controller.abort(reason);
+        return Promise.reject(new Error('aborted'));
+      }),
+    } as unknown as GLTFLoader;
+    const error = await loadAvatar('Female_Adult_01', { loader, signal: controller.signal }).catch((e: unknown) => e);
+
+    expect(error).toBe(reason);
+    expect(reason.message).toBe('stopped');
+  });
   it('names the file and preserves the parse error when the host returns HTML', async () => {
     const cause = new SyntaxError('Unexpected token \'<\', "<!doctype "... is not valid JSON');
     const loader = { loadAsync: vi.fn().mockRejectedValue(cause) } as unknown as GLTFLoader;

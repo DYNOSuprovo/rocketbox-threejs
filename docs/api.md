@@ -86,7 +86,7 @@ Loads an avatar file and wraps it in an [`Avatar`](#avatar).
 - `options.signal`: an `AbortSignal` that cancels the load. See [Cancelling a load](#cancelling-a-load).
 - `options.castShadow`, `options.receiveShadow`, `options.hair`: see [`AvatarOptions`](#avataroptions).
 
-If loading fails, the error names the URL and keeps the loader's error as `cause`. Its hint follows the cause: a 404 or an HTML page served for a missing file points at the path, while a loader without the meshopt decoder is told to set one. An empty URL is refused before loading, and a file with no meshes (a clip set, say) is refused instead of giving an avatar with nothing in it.
+If loading fails, the error names the URL and keeps the loader's error as `cause`. Its hint follows the cause: a 404 or an HTML page served for a missing file points at the path, while a loader without the meshopt decoder is told to set one. A plain name with no `/`, `.` or `:`, such as `'Female_Adult_01'`, is also told to pass `{ id: 'Female_Adult_01' }` instead. An empty URL is refused before loading, and a file with no meshes (a clip set, say) is refused instead of giving an avatar with nothing in it.
 
 ```ts
 const avatar = await loadAvatar({ id: 'Female_Adult_01', lod: 'mid', baseUrl: '/avatars' });

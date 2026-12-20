@@ -306,13 +306,27 @@ export async function loadGltf(
   }
 }
 
+/** True for a plain name such as `Female_Adult_01`: no `/`, `.` or `:`, so not a path or URL. */
+function isBareName(source: string | AvatarRef): source is string {
+  return typeof source === 'string' && !source.includes('/') && !source.includes('.') && !source.includes(':');
+}
+
 /** Loads an avatar by URL or by name and detail level. */
 export async function loadAvatar(source: string | AvatarRef, options: LoadAvatarOptions = {}): Promise<Avatar> {
   const url = typeof source === 'string' ? source : avatarUrl(source);
   if (!url) throw new Error('rocketbox-threejs: avatar URL must not be empty');
   const loader = resolveLoader(options.loader);
   const { signal } = options;
-  const gltf = await loadGltf(url, loader, signal, options.onProgress);
+  let gltf: GLTF;
+  try {
+    gltf = await loadGltf(url, loader, signal, options.onProgress);
+  } catch (error) {
+    // an abort is rethrown as it is: its reason is not a load failure
+    if (!signal?.aborted && error instanceof Error && isBareName(source)) {
+      error.message += ` ${source} looks like an avatar id: pass { id: '${source}', baseUrl } or avatarUrl(...).`;
+    }
+    throw error;
+  }
   if (signal?.aborted) {
     if (gltf.scene) disposeLoaded(gltf.scene);
     throw signal.reason;
