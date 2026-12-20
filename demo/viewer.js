@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { picture } from './picture.js';
-import { TALK_SEQUENCE, animParams, faceWeights, fmtCount, groupMorphs, loadingFraction, lodNote, lodSummary, morphLabel, snippet } from './avatars.js';
+import { TALK_SEQUENCE, animParams, faceWeights, fmtCount, groupMorphs, loadingFraction, lodNote, lodSummary, morphLabel, snippet, threeSnippet } from './avatars.js';
 
 const $ = (id) => document.getElementById(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -445,7 +445,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     const tex = s.textures?.[0];
     const rows = [
       ['File', s.file],
-      ['Download', `${fmtMB(s.bytes)} (${fmtMB(s.gzipBytes)} gzipped)`],
+      ['File size', `${fmtMB(s.bytes)} (${fmtMB(s.gzipBytes)} gzipped)`],
       ['Textures', tex ? `${s.textures.length} × ${tex.width} px ${tex.mimeType.split('/')[1]}, ${fmtMB(s.textureBytes)}` : fmtMB(s.textureBytes)],
       ['Geometry', fmtMB(s.otherBytes)],
       ['Triangles', fmtCount(tris)],
@@ -517,7 +517,23 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     $('prev').setAttribute('aria-label', `Previous avatar: ${prev.name}`);
     $('next').href = viewerHref(next.id, lod);
     $('next').setAttribute('aria-label', `Next avatar: ${next.name}`);
-    $('snippet').textContent = snippet(record.id, lod);
+
+    const { file, bytes } = record.report.lods[lod];
+    const download = $('download');
+    download.href = encodeURIComponent(file);
+    download.download = file;
+    download.textContent = `Download .glb (${fmtMB(bytes)})`;
+
+    // The link resolves the file against the demo's own path, including on GitHub Pages.
+    function updateSnippet() {
+      const plain = $('loader-three').checked;
+      $('snippet').textContent = plain ? threeSnippet(download.href) : snippet(record.id, lod);
+      $('rocketbox-hint').hidden = plain;
+      $('three-hint').hidden = !plain;
+      $('copy').textContent = 'Copy';
+    }
+    $('loaders').onchange = updateSnippet;
+    updateSnippet();
   }
 
   // ---------- loading ----------

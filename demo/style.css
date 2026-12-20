@@ -335,7 +335,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
 .code { position: relative; margin-top: 12px !important; }
 .code .btn { position: absolute; top: 8px; right: 8px; }
 .code pre {
-  margin: 0; padding: 12px; padding-top: 44px; overflow-x: auto;
+  margin: 0; padding: 12px; padding-top: 44px; white-space: pre-wrap; overflow-wrap: anywhere;
   border-radius: 8px; background: var(--bg); border: 1px solid var(--border);
   font-size: 12.5px; line-height: 1.55; color: #dbe4ec;
 }
