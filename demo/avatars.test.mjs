@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { animParams, faceWeights, filterAvatars, groupMorphs, loadingFraction, lodNote, lodSummary, mergeAvatars, morphLabel, paramOff, pageMeta, resolveRequest, snippet, viewFor } from './avatars.js';
+import { animParams, faceWeights, filterAvatars, groupMorphs, loadingFraction, lodNote, lodSummary, mergeAvatars, morphLabel, paramOff, pageMeta, resolveRequest, snippet, threeSnippet, viewFor } from './avatars.js';
 const catalog = [
   { id: 'Female_Adult_01', category: 'adults', gender: 'female', age: 'adult', profession: null },
   { id: 'Male_Child_01', category: 'children', gender: 'male', age: 'child', profession: null },
@@ -146,6 +146,16 @@ test('morph names group and read as labels', () => {
 test('snippet uses the typed ref for every level', () => {
   assert.match(snippet('Male_Adult_01', 'low'), /loadAvatar\(\{ id: 'Male_Adult_01', lod: 'low'/);
   assert.match(snippet('Male_Adult_01', 'high'), /loadAvatar\(\{ id: 'Male_Adult_01', lod: 'high'/);
+});
+
+test('plain three.js snippet loads the exact file with meshopt and no Rocketbox dependency', () => {
+  const url = "https://example.org/demo/Chris's%20Avatar.full.glb";
+  const code = threeSnippet(url);
+  assert.ok(code.includes("from 'three/addons/loaders/GLTFLoader.js'"));
+  assert.ok(code.includes("from 'three/addons/libs/meshopt_decoder.module.js'"));
+  assert.ok(code.includes('setMeshoptDecoder(MeshoptDecoder)'));
+  assert.ok(code.includes(JSON.stringify(url)));
+  assert.doesNotMatch(code, /from ['"]rocketbox-threejs['"]/);
 });
 
 test('animParams reads the animation switches of one URL', () => {

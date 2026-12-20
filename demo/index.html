@@ -257,15 +257,26 @@
           <details class="card" open>
             <summary>Stats</summary>
             <dl id="stats" class="stats"></dl>
+            <p class="row-controls hint">
+              <a class="btn btn-small" id="download" download></a>
+              <a href="./LICENSE-ROCKETBOX.md">MIT licence</a>
+            </p>
           </details>
 
           <details class="card" open>
             <summary>Load it in your app</summary>
+            <div class="chips" id="loaders" role="radiogroup" aria-label="Code example">
+              <input type="radio" name="loader" id="loader-rocketbox" checked />
+              <label for="loader-rocketbox">rocketbox-threejs</label>
+              <input type="radio" name="loader" id="loader-three" />
+              <label for="loader-three">Plain three.js</label>
+            </div>
             <div class="code">
               <button class="btn btn-small" type="button" id="copy">Copy</button>
               <pre tabindex="0" aria-label="Code to load this avatar"><code id="snippet"></code></pre>
             </div>
-            <p class="hint">Serve the <code>.glb</code> files from <code>/avatars/</code>, or change the path.</p>
+            <p class="hint" id="rocketbox-hint">Serve the <code>.glb</code> files from <code>/avatars/</code>, or change the path.</p>
+            <p class="hint" id="three-hint" hidden>Loads the avatar directly from this site using only <code>three</code>.</p>
           </details>
 
           <details class="card" id="face-card" open>

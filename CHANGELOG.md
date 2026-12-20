@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The demo lets you download the selected avatar and copy a plain three.js example with the file's full URL. Both follow the selected level of detail ([#45](https://github.com/ch-bas/rocketbox-threejs/issues/45)).
 - The demo viewer can save the current pose as a PNG at three sizes, with the scene backdrop or a transparent background. Thanks to [@linyshdhhcb](https://github.com/linyshdhhcb) ([#220](https://github.com/ch-bas/rocketbox-threejs/pull/220), [#217](https://github.com/ch-bas/rocketbox-threejs/issues/217)).
 - `AvatarAnimator.bindReport(clip)` lists the tracks a clip kept and dropped on an avatar, and `play` warns once per clip when a clip matches no bone at all (a clip made for another rig), instead of standing still in silence. Clips that only lack the face bones stay silent; the `warnUnmatched` option turns the warning off ([#58](https://github.com/ch-bas/rocketbox-threejs/issues/58)).
 - `AvatarAnimator.release(clip)` and `releaseIdle()` let an animator drop the clips it no longer plays, with their mixer actions ([#176](https://github.com/ch-bas/rocketbox-threejs/issues/176)).

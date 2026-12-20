@@ -421,6 +421,29 @@ try {
     check('the Props switch gives them back', (await button.getAttribute('aria-pressed')) === 'true' && on === before, on);
   }
 
+  // The fixture starts at mid and also has low. Leave the plain example
+  // selected while changing level so a stale URL in either control fails.
+  if (opened && site) {
+    const code = page.locator('#snippet');
+    const download = page.locator('#download');
+    await page.locator('label[for="loader-three"]').click();
+    for (const lod of ['mid', 'low']) {
+      if (lod === 'low') {
+        await page.locator('label[for="lod-low"]').click();
+        await page.waitForFunction(() => window.rocketboxDemo.current()?.lod === 'low', null, { timeout: TIMEOUT });
+      }
+      const file = `${id}.${lod}.glb`;
+      const url = new URL(file, base).href;
+      const size = await page.locator('#lods input:checked + label .seg-size').textContent();
+      check(`${lod}: the download matches the selected file and size`,
+        await download.getAttribute('download') === file && await download.evaluate((a) => a.href) === url &&
+        await download.textContent() === `Download .glb (${size})`);
+      check(`${lod}: plain three.js uses the full download URL`, (await code.textContent()).includes(url));
+    }
+    await page.locator('label[for="loader-rocketbox"]').click();
+    check('the Rocketbox example follows the level too', (await code.textContent()).includes("lod: 'low'"));
+  }
+
   // Without a viewer there is no Next to press.
   if (opened && cards.length > 1) {
     // The next avatar: in the fixture, the other skeleton and its clip set.
