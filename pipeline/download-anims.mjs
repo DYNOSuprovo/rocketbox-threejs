@@ -40,14 +40,31 @@ const HOSTS = [
 ];
 export const SKELETONS = { female: 'f', male: 'm' };
 
+const USAGE = `Usage: node pipeline/download-anims.mjs [options]
+
+Download animation FBX files into cache/.
+--only <clip>     Download a single animation clip.
+--jobs <n>        Parallel downloads (default: 4).
+--check           Verify cached files without downloading.
+--no-space-check  Skip free disk space check.
+--help, -h        Show this message without reading or writing.`;
+
+function requireValue(argv, i, flag) {
+  if (i + 1 >= argv.length || argv[i + 1].startsWith('-')) {
+    throw new Error(`${flag} requires a value (see --help)`);
+  }
+  return argv[i + 1];
+}
+
 function parseArgs(argv) {
-  const args = { only: null, jobs: 4, check: false, noSpaceCheck: false };
+  const args = { only: null, jobs: 4, check: false, noSpaceCheck: false, help: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--only') args.only = argv[++i];
+    if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
+    else if (argv[i] === '--only') args.only = requireValue(argv, i++, '--only');
     else if (argv[i] === '--check') args.check = true;
     else if (argv[i] === '--no-space-check') args.noSpaceCheck = true;
-    else if (argv[i] === '--jobs') args.jobs = Math.max(1, Number(argv[++i]) || 1);
-    else throw new Error(`unknown argument ${argv[i]}`);
+    else if (argv[i] === '--jobs') args.jobs = Math.max(1, Number(requireValue(argv, i++, '--jobs')) || 1);
+    else throw new Error(`unknown argument ${argv[i]} (see --help)`);
   }
   return args;
 }
@@ -129,7 +146,17 @@ async function mapLimit(items, limit, fn) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
+  let args;
+  try {
+    args = parseArgs(process.argv.slice(2));
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  }
+  if (args.help) {
+    console.log(USAGE);
+    return;
+  }
   const clips = shortlist.clips.filter((c) => !args.only || c.name === args.only || c.source === args.only);
   if (!clips.length) throw new Error('no clip matches --only');
   const files = animationFiles(clips);

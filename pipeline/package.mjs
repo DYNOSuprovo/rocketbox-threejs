@@ -332,18 +332,34 @@ function checkReleaseDir(release) {
   return entries;
 }
 
+const USAGE = `Usage: node pipeline/package.mjs [options]
+
+Assemble release assets and manifest from out/.
+--out <dir>      Output folder for release files (default: out/release).
+--allow-partial  Package even if some avatars failed or are missing.
+--help, -h       Show this message without reading or writing.`;
+
 function parseArgs(argv) {
-  const args = { allowPartial: false, release: join(OUT, 'release') };
+  const args = { allowPartial: false, release: join(OUT, 'release'), help: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--allow-partial') args.allowPartial = true;
-    else if (argv[i] === '--out' && argv[i + 1]) args.release = resolve(argv[++i]);
-    else throw new Error(`unknown argument ${argv[i]}`);
+    if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
+    else if (argv[i] === '--allow-partial') args.allowPartial = true;
+    else if (argv[i] === '--out') {
+      if (i + 1 >= argv.length || argv[i + 1].startsWith('-')) {
+        throw new Error('--out requires a value (see --help)');
+      }
+      args.release = resolve(argv[++i]);
+    } else throw new Error(`unknown argument ${argv[i]} (see --help)`);
   }
   return args;
 }
 
 function main() {
-  const { allowPartial, release: RELEASE } = parseArgs(process.argv.slice(2));
+  const { allowPartial, release: RELEASE, help } = parseArgs(process.argv.slice(2));
+  if (help) {
+    console.log(USAGE);
+    return;
+  }
   // Checked before anything is read or written: a refused folder loses nothing.
   const earlier = checkReleaseDir(RELEASE);
   const reportFile = join(OUT, 'report.json');
@@ -475,4 +491,11 @@ function isMain() {
   }
 }
 
-if (isMain()) main();
+if (isMain()) {
+  try {
+    main();
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  }
+}

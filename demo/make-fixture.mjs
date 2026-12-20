@@ -130,12 +130,28 @@ export function manifest({ version, report, files, thumbnails, animations }) {
   };
 }
 
+const USAGE = `Usage: node demo/make-fixture.mjs [options]
+
+Build a small demo fixture from converted assets.
+--from <dir>  Source build output folder (default: out).
+--to <dir>    Destination fixture folder (default: demo/fixture).
+--help, -h    Show this message without reading or writing.`;
+
 export function parseArgs(argv) {
-  const args = { from: join(ROOT, 'out'), to: join(ROOT, 'demo', 'fixture') };
+  const args = { from: join(ROOT, 'out'), to: join(ROOT, 'demo', 'fixture'), help: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--from' && argv[i + 1]) args.from = resolve(argv[++i]);
-    else if (argv[i] === '--to' && argv[i + 1]) args.to = resolve(argv[++i]);
-    else throw new Error(`unknown argument ${argv[i]}`);
+    if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
+    else if (argv[i] === '--from') {
+      if (i + 1 >= argv.length || argv[i + 1].startsWith('-')) {
+        throw new Error('--from requires a value (see --help)');
+      }
+      args.from = resolve(argv[++i]);
+    } else if (argv[i] === '--to') {
+      if (i + 1 >= argv.length || argv[i + 1].startsWith('-')) {
+        throw new Error('--to requires a value (see --help)');
+      }
+      args.to = resolve(argv[++i]);
+    } else throw new Error(`unknown argument ${argv[i]} (see --help)`);
   }
   return args;
 }
@@ -292,7 +308,11 @@ async function loadTools() {
 }
 
 async function main() {
-  const { from, to } = parseArgs(process.argv.slice(2));
+  const { from, to, help } = parseArgs(process.argv.slice(2));
+  if (help) {
+    console.log(USAGE);
+    return;
+  }
   const need = (path, hint) => {
     if (!existsSync(path)) throw new Error(`no ${path}: ${hint}`);
     return path;

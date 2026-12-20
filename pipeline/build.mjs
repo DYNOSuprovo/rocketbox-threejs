@@ -113,20 +113,40 @@ const TEXTURE_FORMAT = 'webp';
 const QUALITY = { color: 85, normal: 90 };
 const THUMB_SIZE = 256;
 
+const USAGE = `Usage: node pipeline/build.mjs [options]
+
+Convert downloaded avatars into WebGL-ready GLB assets.
+--only <id>        Build a single avatar by id.
+--category <name>  Build only avatars in this category.
+--jobs <n>         Parallel workers (default: 4).
+--resume           Skip avatars already built in out/.
+--skip-blender     Reuse existing intermediate exports.
+--morphs <sets>    Morph target sets ("all" or comma-separated list).
+--worker <id>      Internal worker mode for a single avatar.
+--help, -h         Show this message without reading or writing.`;
+
+function requireValue(argv, i, flag) {
+  if (i + 1 >= argv.length || argv[i + 1].startsWith('-')) {
+    throw new Error(`${flag} requires a value (see --help)`);
+  }
+  return argv[i + 1];
+}
+
 function parseArgs(argv) {
   const args = {
     skipBlender: false, only: null, category: null, jobs: 4, resume: false,
-    morphs: DEFAULT_MORPHS, worker: null,
+    morphs: DEFAULT_MORPHS, worker: null, help: false,
   };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--skip-blender') args.skipBlender = true;
-    else if (argv[i] === '--only') args.only = checkId(argv[++i]);
-    else if (argv[i] === '--category') args.category = argv[++i]?.toLowerCase();
-    else if (argv[i] === '--jobs') args.jobs = Math.max(1, Number(argv[++i]) || 1);
+    if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
+    else if (argv[i] === '--skip-blender') args.skipBlender = true;
+    else if (argv[i] === '--only') args.only = checkId(requireValue(argv, i++, '--only'));
+    else if (argv[i] === '--category') args.category = requireValue(argv, i++, '--category').toLowerCase();
+    else if (argv[i] === '--jobs') args.jobs = Math.max(1, Number(requireValue(argv, i++, '--jobs')) || 1);
     else if (argv[i] === '--resume') args.resume = true;
-    else if (argv[i] === '--morphs') args.morphs = parseMorphs(argv[++i]);
-    else if (argv[i] === '--worker') args.worker = checkId(argv[++i]);
-    else throw new Error(`unknown argument ${argv[i]}`);
+    else if (argv[i] === '--morphs') args.morphs = parseMorphs(requireValue(argv, i++, '--morphs'));
+    else if (argv[i] === '--worker') args.worker = checkId(requireValue(argv, i++, '--worker'));
+    else throw new Error(`unknown argument ${argv[i]} (see --help)`);
   }
   return args;
 }
@@ -596,6 +616,10 @@ function totals(entries) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.help) {
+    console.log(USAGE);
+    return;
+  }
   if (args.worker) return worker(args.worker, args.morphs);
 
   const all = avatarList();
@@ -793,6 +817,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err);
+  console.error(err instanceof Error ? err.message : err);
   process.exit(1);
 });

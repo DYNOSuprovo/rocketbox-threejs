@@ -37,15 +37,33 @@ const HOSTS = [
   `https://media.githubusercontent.com/media/${repository}/${commit}/`,
 ];
 
+const USAGE = `Usage: node pipeline/download.mjs [options]
+
+Download avatar source assets into cache/.
+--only <id>        Download a single avatar by id.
+--category <name>  Download only avatars in this category.
+--jobs <n>         Parallel downloads (default: 6).
+--check            Verify cached files without downloading.
+--no-space-check   Skip free disk space check.
+--help, -h         Show this message without reading or writing.`;
+
+function requireValue(argv, i, flag) {
+  if (i + 1 >= argv.length || argv[i + 1].startsWith('-')) {
+    throw new Error(`${flag} requires a value (see --help)`);
+  }
+  return argv[i + 1];
+}
+
 function parseArgs(argv) {
-  const args = { only: null, category: null, jobs: 6, check: false, noSpaceCheck: false };
+  const args = { only: null, category: null, jobs: 6, check: false, noSpaceCheck: false, help: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--only') args.only = checkId(argv[++i]);
+    if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
+    else if (argv[i] === '--only') args.only = checkId(requireValue(argv, i++, '--only'));
     else if (argv[i] === '--check') args.check = true;
     else if (argv[i] === '--no-space-check') args.noSpaceCheck = true;
-    else if (argv[i] === '--category') args.category = argv[++i]?.toLowerCase();
-    else if (argv[i] === '--jobs') args.jobs = Math.max(1, Number(argv[++i]) || 1);
-    else throw new Error(`unknown argument ${argv[i]}`);
+    else if (argv[i] === '--category') args.category = requireValue(argv, i++, '--category').toLowerCase();
+    else if (argv[i] === '--jobs') args.jobs = Math.max(1, Number(requireValue(argv, i++, '--jobs')) || 1);
+    else throw new Error(`unknown argument ${argv[i]} (see --help)`);
   }
   return args;
 }
@@ -137,7 +155,17 @@ async function check(files, jobs) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
+  let args;
+  try {
+    args = parseArgs(process.argv.slice(2));
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  }
+  if (args.help) {
+    console.log(USAGE);
+    return;
+  }
   const avatars = catalogue.avatars
     .filter((a) => !args.only || a.id === args.only)
     .filter((a) => !args.category || a.category === args.category);

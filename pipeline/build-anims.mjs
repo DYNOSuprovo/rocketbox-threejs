@@ -71,14 +71,31 @@ const HEAD = 'Bip01 Head';
 /** The most a packed loop may still be off at its seam, in degrees. */
 const MAX_PACKED_SEAM_DEG = 0.05;
 
+const USAGE = `Usage: node pipeline/build-anims.mjs [options]
+
+Bake and pack animation clips into out/animations/.
+--only <clip>  Build a single animation clip.
+--jobs <n>     Parallel workers, 1-4 (default: 4).
+--force        Rebuild even if outputs already exist.
+--pack-only    Repack existing baked animations without running Blender.
+--help, -h     Show this message without reading or writing.`;
+
+function requireValue(argv, i, flag) {
+  if (i + 1 >= argv.length || argv[i + 1].startsWith('-')) {
+    throw new Error(`${flag} requires a value (see --help)`);
+  }
+  return argv[i + 1];
+}
+
 function parseArgs(argv) {
-  const args = { jobs: 4, force: false, only: null, packOnly: false };
+  const args = { jobs: 4, force: false, only: null, packOnly: false, help: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--jobs') args.jobs = Math.max(1, Math.min(4, Number(argv[++i]) || 1));
+    if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
+    else if (argv[i] === '--jobs') args.jobs = Math.max(1, Math.min(4, Number(requireValue(argv, i++, '--jobs')) || 1));
     else if (argv[i] === '--force') args.force = true;
-    else if (argv[i] === '--only') args.only = argv[++i];
+    else if (argv[i] === '--only') args.only = requireValue(argv, i++, '--only');
     else if (argv[i] === '--pack-only') args.packOnly = true;
-    else throw new Error(`unknown argument ${argv[i]}`);
+    else throw new Error(`unknown argument ${argv[i]} (see --help)`);
   }
   return args;
 }
@@ -481,6 +498,10 @@ async function pack(io, skeleton, entries) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.help) {
+    console.log(USAGE);
+    return;
+  }
   const clips = shortlist.clips.filter((c) => !args.only || c.name === args.only);
   if (!clips.length) throw new Error('no clip matches --only');
   const files = animationFiles(clips);
@@ -574,7 +595,7 @@ async function main() {
 
 if (isMain(import.meta.url)) {
   main().catch((err) => {
-    console.error(err);
+    console.error(err instanceof Error ? err.message : err);
     process.exit(1);
   });
 }
