@@ -133,6 +133,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   // ---------- state ----------
 
   let current = null; // { avatar, record, lod }
+  let refreshSnippet = () => {}; // rewrites the code box for the avatar shown
   let shown = null; // { record, lod } last asked for
   let loadToken = 0;
   let morphNames = [];
@@ -410,6 +411,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     const radio = document.getElementById(`clip-${name}`);
     if (radio && !radio.checked) radio.checked = true;
     playClip({ restart: true });
+    refreshSnippet();
   }
 
   /** Sets up the clips for a freshly loaded avatar. */
@@ -527,12 +529,15 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     // The link resolves the file against the demo's own path, including on GitHub Pages.
     function updateSnippet() {
       const plain = $('loader-three').checked;
-      $('snippet').textContent = plain ? threeSnippet(download.href) : snippet(record.id, lod);
+      const clip = current?.record === record && current.animator ? { clip: anim.clip, skeleton: current.skeleton } : {};
+      $('snippet').textContent = plain ? threeSnippet(download.href) : snippet(record.id, lod, clip);
+      $('anim-hint').hidden = !clip.clip || clip.clip === 'idle';
       $('rocketbox-hint').hidden = plain;
       $('three-hint').hidden = !plain;
       $('copy').textContent = 'Copy';
     }
     $('loaders').onchange = updateSnippet;
+    refreshSnippet = updateSnippet;
     updateSnippet();
   }
 
