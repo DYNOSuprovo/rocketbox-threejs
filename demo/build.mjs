@@ -15,9 +15,10 @@
 // the build passes.
 
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import { build, createLogger } from 'vite';
+import { isMain } from '../pipeline/paths.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -82,7 +83,7 @@ async function main() {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (isMain(import.meta.url)) {
   main().catch((err) => {
     console.error(err);
     process.exit(1);

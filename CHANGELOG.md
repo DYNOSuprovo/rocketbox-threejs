@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `demo/build.mjs` (`npm run demo:build`), `demo/make-fixture.mjs` and `demo/test-site.mjs` run when started through a symlinked path instead of silently exiting 0; they use the shared `isMain` helper in `pipeline/paths.mjs`, as the pipeline scripts do ([#263](https://github.com/ch-bas/rocketbox-threejs/issues/263)).
+
 ## [0.2.0] - 2026-12-20
 
 New features for the library, the pipeline, the demo and the examples, with many fixes from outside contributors: facial expressions by name, objects in the hand, clips that say where they leave the avatar so it can sit on a chair you placed, loads you can cancel, one default loader for avatars and clip sets with progress, a lot less GPU memory for two avatars, clearer errors for wrong arguments in the library and the pipeline, and a demo that saves a picture and offers a direct download with a plain three.js example. The clip files and four avatars are rebuilt for this release.

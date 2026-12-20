@@ -27,7 +27,8 @@ import { spawn } from 'node:child_process';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { isMain } from '../pipeline/paths.mjs';
 import { slimGalleryReport } from './gallery-report.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -303,7 +304,7 @@ async function main() {
   process.exit(code);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (isMain(import.meta.url)) {
   main().catch((err) => {
     console.error(err.message ?? err);
     process.exit(1);
