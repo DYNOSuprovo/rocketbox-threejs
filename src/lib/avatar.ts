@@ -140,7 +140,13 @@ export async function loadAvatar(source: string | AvatarRef, options: LoadAvatar
   try {
     gltf = await loader.loadAsync(url, options.onProgress);
   } catch (cause) {
-    throw loadFailure(url, cause);
+    const error = loadFailure(url, cause);
+    const isBareName =
+      typeof source === 'string' && !source.includes('/') && !source.includes('.') && !source.includes(':');
+    if (isBareName) {
+      error.message += ` ${source} looks like an avatar id: pass { id: '${source}', baseUrl } or avatarUrl(...).`;
+    }
+    throw error;
   }
   let hasMesh = false;
   gltf.scene?.traverse((object) => {
