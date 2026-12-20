@@ -24,6 +24,7 @@ import {
   clipSetFromGltf,
   clipSetUrl,
   clipSkeletonFor,
+  defaultAvatarLoader,
   loadClipSet,
   placementAfter,
   restMeasures,
@@ -97,6 +98,15 @@ describe('clip info', () => {
 
   it('uses a relative path for an explicitly empty clip base', () => {
     expect(clipSetUrl('male', '')).toBe('rocketbox-anims-male.glb');
+  });
+
+  it('accepts an options object with baseUrl', () => {
+    expect(clipSetUrl('female', { baseUrl: '/anims/' })).toBe('/anims/rocketbox-anims-female.glb');
+    expect(clipSetUrl('male', { baseUrl: '' })).toBe('rocketbox-anims-male.glb');
+    expect(clipSetUrl('female', {})).toBe('./animations/rocketbox-anims-female.glb');
+    expect(clipSetUrl('female', { baseUrl: undefined } as unknown as { baseUrl?: string })).toBe(
+      './animations/rocketbox-anims-female.glb',
+    );
   });
 
   it('reads the stored info and refuses clips from elsewhere', () => {
@@ -574,6 +584,72 @@ describe('loadClipSet', () => {
     await expect(loadClipSet('/avatars/Female_Adult_01.mid.glb', { loader })).rejects.toThrow(
       /Female_Adult_01\.mid\.glb contains no clips/,
     );
+  });
+
+  it('fans out onProgress across shared calls and stops notifying an aborted call', async () => {
+    let emit!: (event: ProgressEvent) => void;
+    let finish!: (value: ReturnType<typeof result>) => void;
+    const pending = new Promise<ReturnType<typeof result>>((resolve) => {
+      finish = resolve;
+    });
+    const loadAsync = vi.fn((_url: string, onProgress?: (event: ProgressEvent) => void) => {
+      emit = onProgress!;
+      return pending;
+    });
+    const loader = { loadAsync } as unknown as GLTFLoader;
+    const sharedProgress = vi.fn();
+    const secondProgress = vi.fn();
+    const abortController = new AbortController();
+
+    const first = loadClipSet(url, { loader, onProgress: sharedProgress });
+    const second = loadClipSet(url, { loader, onProgress: secondProgress });
+    const cancelled = loadClipSet(url, { loader, onProgress: sharedProgress, signal: abortController.signal });
+    const cancelledCheck = expect(cancelled).rejects.toThrow();
+
+    const event1 = { type: 'progress', lengthComputable: true, loaded: 50, total: 100 } as ProgressEvent;
+    emit(event1);
+    expect(sharedProgress).toHaveBeenCalledTimes(2);
+    expect(secondProgress).toHaveBeenCalledOnce();
+
+    abortController.abort(new Error('cancelled'));
+    await cancelledCheck;
+
+    const event2 = { type: 'progress', lengthComputable: true, loaded: 100, total: 100 } as ProgressEvent;
+    emit(event2);
+    expect(sharedProgress).toHaveBeenCalledTimes(3);
+    expect(secondProgress).toHaveBeenCalledTimes(2);
+
+    finish(result());
+    await Promise.all([first, second]);
+
+    const lateProgress = vi.fn();
+    await loadClipSet(url, { loader, onProgress: lateProgress });
+    expect(lateProgress).not.toHaveBeenCalled();
+  });
+
+  it('uses defaultAvatarLoader when none is given and clears its cache entry', async () => {
+    const shared = defaultAvatarLoader();
+    const sharedLoad = vi.spyOn(shared, 'loadAsync').mockImplementation(async () => result() as never);
+    const cacheUrl = 'http://x.test/shared-default.glb';
+    try {
+      const first = await loadClipSet(cacheUrl);
+      expect(first.names).toEqual(['walk']);
+      expect(sharedLoad).toHaveBeenCalledTimes(1);
+      clearClipSetCache(cacheUrl);
+      await loadClipSet(cacheUrl);
+      expect(sharedLoad).toHaveBeenCalledTimes(2);
+      clearClipSetCache(cacheUrl);
+    } finally {
+      sharedLoad.mockRestore();
+    }
+  });
+
+  it('sets the meshopt decoder on a custom loader that lacks one', async () => {
+    const custom = new GLTFLoader();
+    const setDecoder = vi.spyOn(custom, 'setMeshoptDecoder');
+    vi.spyOn(custom, 'loadAsync').mockImplementation(async () => result() as never);
+    await loadClipSet('http://x.test/custom-loader.glb', { loader: custom });
+    expect(setDecoder).toHaveBeenCalledOnce();
   });
 });
 

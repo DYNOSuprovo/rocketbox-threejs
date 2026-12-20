@@ -190,7 +190,7 @@ const avatar = await loadAvatar({ id: 'Female_Adult_01', lod: 'mid', baseUrl: '/
 scene.add(avatar.scene);
 ```
 
-`lod` is `'high'`, `'mid'` (the default), `'low'` or `'full'`. Use a nonempty `id`. A query on `baseUrl` stays at the end of the file URL. `loadAvatar` also takes a plain URL (`'/avatars/Female_Adult_01.full.glb'`) and an optional `GLTFLoader` of your own, which must have the meshopt decoder set.
+`lod` is `'high'`, `'mid'` (the default), `'low'` or `'full'`. Use a nonempty `id`. A query on `baseUrl` stays at the end of the file URL. `loadAvatar` also takes a plain URL (`'/avatars/Female_Adult_01.full.glb'`) and an optional `GLTFLoader` of your own; if your loader has no meshopt decoder, `loadAvatar` sets `MeshoptDecoder` on it (this changes your loader; a decoder you set yourself is kept).
 
 When a newer choice overtakes a load (an avatar picker, say), cancel it with an `AbortSignal`: the load rejects with an `AbortError`, the download stops, and the library frees what it had already loaded. `loadClipSet` takes a `signal` too.
 
@@ -263,7 +263,7 @@ if (walk) {
 }
 ```
 
-`direction` is a unit `Vector3` on the ground; the avatars face +Z. `clipSkeletonFor` returns `'female'`, `'male'` or `null`. Four women are built on the male skeleton, and it finds the right set for them. The clip files need the meshopt decoder: `loadClipSet` makes a `GLTFLoader` with it, or takes your own as `{ loader }`. Calls with the same URL and loader share one set; treat its clips as read-only. Use [`clearClipSetCache`](docs/api.md#clearclipsetcacheurl-options) to release a cached entry.
+`direction` is a unit `Vector3` on the ground; the avatars face +Z. `clipSkeletonFor` returns `'female'`, `'male'` or `null`. Four women are built on the male skeleton, and it finds the right set for them. The clip files need the meshopt decoder: `loadClipSet` uses `defaultAvatarLoader()`, or takes your own as `{ loader }` (setting `MeshoptDecoder` on it if it has none; a decoder you set yourself is kept). Calls with the same URL and loader share one set; treat its clips as read-only. Use [`clearClipSetCache`](docs/api.md#clearclipsetcacheurl-options) to release a cached entry.
 
 `AvatarAnimator` also plays any other `AnimationClip` whose tracks use the Biped bone names (`Bip01 Pelvis` or `Bip01_Pelvis`, …). `Timer` replaces `Clock`, which three.js deprecates since r183 (it logs a warning). It is part of `three` since r179: on r160 to r178, import it from `three/addons/misc/Timer.js` instead, and before r174 also leave out `timer.connect(document)`, which that version does by itself.
 

@@ -81,7 +81,7 @@ function loadAvatar(source: string | AvatarRef, options?: LoadAvatarOptions): Pr
 Loads an avatar file and wraps it in an [`Avatar`](#avatar).
 
 - `source`: a URL, or an [`AvatarRef`](#avatarref) (`{ id, lod?, baseUrl? }`) that resolves through [`avatarUrl`](#avatarurlref).
-- `options.loader`: a `GLTFLoader` of your own, for example one with a `LoadingManager`. It must have the meshopt decoder set (`loader.setMeshoptDecoder(MeshoptDecoder)`), because every converted file uses `EXT_meshopt_compression`. When left out, [`defaultAvatarLoader()`](#defaultavatarloader) is used.
+- `options.loader`: a `GLTFLoader` of your own, for example one with a `LoadingManager`. Every converted file uses `EXT_meshopt_compression`, so when your loader has no meshopt decoder, `loadAvatar` sets `MeshoptDecoder` on it (this changes your loader; a decoder you set yourself is kept). When left out, [`defaultAvatarLoader()`](#defaultavatarloader) is used.
 - `options.onProgress`: passed to `GLTFLoader.loadAsync`; with a `signal`, called as the bytes arrive, as three's `FileLoader` does (where there is no `ProgressEvent`, as in Node, with a plain object carrying the same `type`, `lengthComputable`, `loaded` and `total`). On a compressed response (a host that gzip-encodes `.glb` files, as GitHub Pages does) the event's `total` is the compressed `Content-Length` while `loaded` counts decoded bytes, so `loaded / total` reaches 1 before the file has arrived; divide `loaded` by the file's decoded size when you know it.
 - `options.signal`: an `AbortSignal` that cancels the load. See [Cancelling a load](#cancelling-a-load).
 - `options.castShadow`, `options.receiveShadow`, `options.hair`: see [`AvatarOptions`](#avataroptions).
@@ -160,7 +160,7 @@ avatarUrl({ id: 'Male_Adult_01', lod: 'low', baseUrl: 'https://cdn.example.com/r
 function defaultAvatarLoader(): GLTFLoader;
 ```
 
-The loader `loadAvatar` uses when none is given: one shared `GLTFLoader` with three's `MeshoptDecoder` set. It is created on first use.
+The loader `loadAvatar` and `loadClipSet` use when none is given: one shared `GLTFLoader` with three's `MeshoptDecoder` set. It is created on first use.
 
 ## `Avatar`
 
@@ -527,7 +527,7 @@ new AvatarAnimator(avatar).play(clips.clipFor('idle', avatar)!);
 function loadClipSet(url: string, options?: LoadClipSetOptions): Promise<ClipSet>;
 ```
 
-Loads a clip file and returns a [`ClipSet`](#clipset). `options.loader` is your own `GLTFLoader`; it must have the meshopt decoder set, because the clip files use `EXT_meshopt_compression`. When left out, one shared loader with the decoder is made on first use. See [`LoadClipSetOptions`](#loadclipsetoptions). A failed load throws as `loadAvatar` does: the error names the URL, keeps the loader's error as `cause`, and hints at the path or at the missing decoder, as the cause says. An empty URL is refused before loading, and a file with no clips (an avatar, say) is refused instead of giving an empty set.
+Loads a clip file and returns a [`ClipSet`](#clipset). `options.loader` is your own `GLTFLoader`; every converted clip file uses `EXT_meshopt_compression`, so when your loader has no meshopt decoder, `loadClipSet` sets `MeshoptDecoder` on it (this changes your loader; a decoder you set yourself is kept). When left out, [`defaultAvatarLoader()`](#defaultavatarloader) is used. `options.onProgress` is called as a shared download progresses when the call that started the download passed an `onProgress` callback; a call that finds the set already loaded gets no events, and an aborted call stops receiving events (see [`loadAvatar`](#loadavatarsource-options) for the compressed-response note). See [`LoadClipSetOptions`](#loadclipsetoptions). A failed load throws as `loadAvatar` does: the error names the URL, keeps the loader's error as `cause`, and hints at the path or at the missing decoder, as the cause says. An empty URL is refused before loading, and a file with no clips (an avatar, say) is refused instead of giving an empty set.
 
 `options.signal` cancels this call as it does for [`loadAvatar`](#cancelling-a-load): it rejects with the signal's reason (an `AbortError` by default). The load is shared, so one cancelled call never breaks the others: the download stops only when every call waiting on it was cancelled, and then the entry is dropped so the next call starts afresh. A call without a signal keeps the load going. The fetch can be stopped only when the first call had a signal and no call without one joined; otherwise the load runs to its end (through the loader as before when the first call had no signal). A call whose signal aborts after the set arrived changes nothing.
 
@@ -551,17 +551,18 @@ The same for a file you loaded yourself: pass the whole object `GLTFLoader` retu
 
 The build stores the set's skeleton and rest pelvis height in the scene's extras. Without them (a file from elsewhere, or one whose extras were stripped), `skeleton` is `null`, `restPelvisHeight` falls back to the `Bip01 Pelvis` node's own `position.y` (`0` when the scene has no such node), and `rest` is still measured from the scene's rig (or `null` when it lacks the bones [`restMeasures`](#restmeasuresavatar) needs). The clips' info is unaffected: it comes from each animation's own extras, not the scene's (see [`clipInfo`](#clipinfoclip)).
 
-### `clipSetUrl(skeleton, baseUrl?)`
+### `clipSetUrl(skeleton, base?)`
 
 ```ts
-function clipSetUrl(skeleton: ClipSkeleton, baseUrl?: string): string;
+function clipSetUrl(skeleton: ClipSkeleton, base?: string | { baseUrl?: string | undefined }): string;
 ```
 
-Joins the base path and `rocketbox-anims-<skeleton>.glb`, keeping any query string or fragment after the file name. `baseUrl` defaults to `./animations/`; an empty base gives a relative file name.
+Joins the base path and `rocketbox-anims-<skeleton>.glb`, keeping any query string or fragment after the file name. `base` accepts a string or `{ baseUrl }` and defaults to `./animations/`; an empty base gives a relative file name.
 
 ```ts
 clipSetUrl('female'); // './animations/rocketbox-anims-female.glb'
 clipSetUrl('male', '/animations/?v=2'); // '/animations/rocketbox-anims-male.glb?v=2'
+clipSetUrl('male', { baseUrl: '/animations/' }); // '/animations/rocketbox-anims-male.glb'
 ```
 
 ### `clipSkeletonFor(avatar)`
@@ -826,7 +827,8 @@ Body measures of a rig in its bind (rest) pose. `legLength` tells the two clip s
 
 ```ts
 interface LoadClipSetOptions {
-  loader?: GLTFLoader; // your own; it needs the meshopt decoder
+  loader?: GLTFLoader; // your own; MeshoptDecoder is set if missing (changes your loader)
+  onProgress?: (event: ProgressEvent) => void; // receives progress for shared downloads started with onProgress; none for cached sets
   signal?: AbortSignal; // cancels this call
 }
 ```

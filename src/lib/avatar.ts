@@ -64,7 +64,8 @@ const HAIR_DEFAULTS: Required<HairOptions> = { alphaTest: 0.02, renderOrder: 1 }
 
 /** Applies the hair settings to every mesh whose material is alpha-blended. */
 function applyHair(scene: Object3D, hair: HairOptions): void {
-  const { alphaTest, renderOrder } = { ...HAIR_DEFAULTS, ...hair };
+  const alphaTest = hair.alphaTest ?? HAIR_DEFAULTS.alphaTest;
+  const renderOrder = hair.renderOrder ?? HAIR_DEFAULTS.renderOrder;
   scene.traverse((object) => {
     const mesh = object as Mesh;
     if (!mesh.isMesh) return;
@@ -81,7 +82,13 @@ function applyHair(scene: Object3D, hair: HairOptions): void {
 }
 
 export interface LoadAvatarOptions extends AvatarOptions {
-  /** A loader of your own (say, with a LoadingManager or KTX2 support). The default has the meshopt decoder set. */
+  /**
+   * A loader of your own (say, with a LoadingManager or KTX2 support). Every
+   * converted file uses `EXT_meshopt_compression`, so when your loader has no
+   * meshopt decoder, `loadAvatar` sets `MeshoptDecoder` on it (this changes
+   * your loader; a decoder you set yourself is kept). When left out,
+   * `defaultAvatarLoader()` is used.
+   */
   loader?: GLTFLoader;
   /**
    * Passed to `GLTFLoader.loadAsync`; with a `signal`, called as the bytes
@@ -122,10 +129,34 @@ export function avatarUrl(ref: AvatarRef): string {
 
 let sharedLoader: GLTFLoader | undefined;
 
-/** The loader `loadAvatar` uses when none is given: GLTFLoader with the meshopt decoder. */
+/** The loader `loadAvatar` and `loadClipSet` use when none is given: GLTFLoader with the meshopt decoder. */
 export function defaultAvatarLoader(): GLTFLoader {
   sharedLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   return sharedLoader;
+}
+
+/** Returns the default loader only if it has already been created. */
+export function peekDefaultAvatarLoader(): GLTFLoader | undefined {
+  return sharedLoader;
+}
+
+/**
+ * Returns `defaultAvatarLoader()` when omitted, or ensures a custom loader has
+ * the meshopt decoder attached when it exposes `setMeshoptDecoder` and none is set.
+ * Shared by `loadAvatar` and `loadClipSet`.
+ */
+export function resolveLoader(loader?: GLTFLoader): GLTFLoader {
+  if (!loader) return defaultAvatarLoader();
+  // GLTFLoader already declares both members in @types/three; widen only for
+  // non-GLTFLoader stubs/mocks that omit them.
+  const gltfLoader = loader as GLTFLoader & {
+    meshoptDecoder?: unknown;
+    setMeshoptDecoder?: (decoder: typeof MeshoptDecoder) => GLTFLoader;
+  };
+  if (!gltfLoader.meshoptDecoder && typeof gltfLoader.setMeshoptDecoder === 'function') {
+    gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+  }
+  return loader;
 }
 
 /**
@@ -279,7 +310,7 @@ export async function loadGltf(
 export async function loadAvatar(source: string | AvatarRef, options: LoadAvatarOptions = {}): Promise<Avatar> {
   const url = typeof source === 'string' ? source : avatarUrl(source);
   if (!url) throw new Error('rocketbox-threejs: avatar URL must not be empty');
-  const loader = options.loader ?? defaultAvatarLoader();
+  const loader = resolveLoader(options.loader);
   const { signal } = options;
   const gltf = await loadGltf(url, loader, signal, options.onProgress);
   if (signal?.aborted) {

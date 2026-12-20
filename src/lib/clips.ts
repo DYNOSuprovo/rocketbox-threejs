@@ -1,7 +1,6 @@
 import { AnimationClip, Matrix4, type Object3D, PropertyBinding, Quaternion, type SkinnedMesh, Vector3 } from 'three';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { loadGltf, untilAborted } from './avatar.js';
+import type { GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGltf, peekDefaultAvatarLoader, resolveLoader, untilAborted } from './avatar.js';
 import { avatarScene, type AvatarTarget } from './avatar-target.js';
 import { boneKey } from './names.js';
 import { joinAssetUrl } from './asset-url.js';
@@ -55,8 +54,24 @@ export interface AvatarPlacement {
 }
 
 export interface LoadClipSetOptions {
-  /** Your own GLTFLoader; it needs the meshopt decoder. One with it is made when left out. */
+  /**
+   * A loader of your own. Every converted clip file uses
+   * `EXT_meshopt_compression`, so when your loader has no meshopt decoder,
+   * `loadClipSet` sets `MeshoptDecoder` on it (this changes your loader; a
+   * decoder you set yourself is kept). When left out, `defaultAvatarLoader()`
+   * is used.
+   */
   loader?: GLTFLoader;
+  /**
+   * Called as the shared download progresses. For a shared load, only callers
+   * joining a download started with an `onProgress` callback receive events;
+   * a call that finds the set already loaded gets no events, and an aborted
+   * call stops receiving events. On a compressed response `event.total` is the
+   * compressed Content-Length while `event.loaded` counts decoded bytes, so
+   * `loaded / total` can reach 1 early; divide by the decoded size when you
+   * know it.
+   */
+  onProgress?: (event: ProgressEvent) => void;
   /**
    * Cancels this call: it rejects with the signal's reason (an `AbortError`
    * unless you gave `abort()` one). The shared download stops only when
@@ -70,7 +85,11 @@ const FOOT = boneKey('Bip01 L Foot');
 const TOE = boneKey('Bip01 L Toe0');
 
 /** The clip set URL, with the file name before any query string or fragment. */
-export function clipSetUrl(skeleton: ClipSkeleton, baseUrl = './animations/'): string {
+export function clipSetUrl(
+  skeleton: ClipSkeleton,
+  base: string | { baseUrl?: string | undefined } = './animations/',
+): string {
+  const baseUrl = typeof base === 'string' ? base : (base.baseUrl ?? './animations/');
   return joinAssetUrl(baseUrl, `rocketbox-anims-${skeleton}.glb`);
 }
 
@@ -406,15 +425,15 @@ export function clipSetFromGltf(gltf: ClipSetSource | GLTF): ClipSet {
   return new ClipSet(gltf.animations, height, nodeMeasures(gltf.scene), skeleton);
 }
 
-let sharedLoader: GLTFLoader | undefined;
-
-/** One shared load, and how to stop it when no call waits on it any more. */
+/** One shared load, its progress listeners, and how to stop it when no call waits on it any more. */
 interface SharedLoad {
   readonly promise: Promise<ClipSet>;
   /** Stops the download; null once the load settled or a call without a signal pinned it. */
   controller: AbortController | null;
   /** Calls with a signal still waiting, while the load can be stopped. */
   waiting: number;
+  /** Active progress listeners for callers sharing this download. */
+  progress: Set<(event: ProgressEvent) => void>;
 }
 
 const clipSets = new WeakMap<GLTFLoader, Map<string, SharedLoad>>();
@@ -424,40 +443,65 @@ const clipSets = new WeakMap<GLTFLoader, Map<string, SharedLoad>>();
  * keep their set, and a pending load is not cancelled.
  */
 export function clearClipSetCache(url: string, options: LoadClipSetOptions = {}): void {
-  const loader = options.loader ?? sharedLoader;
+  const loader = options.loader ?? peekDefaultAvatarLoader();
   if (loader) clipSets.get(loader)?.delete(url);
 }
 
 /** Loads and shares a clip set per loader and URL. Treat shared clips as read-only. */
 export async function loadClipSet(url: string, options: LoadClipSetOptions = {}): Promise<ClipSet> {
   if (!url) throw new Error('rocketbox-threejs: clip set URL must not be empty');
-  const loader = options.loader ?? (sharedLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
+  const loader = resolveLoader(options.loader);
   let cache = clipSets.get(loader);
   if (!cache) clipSets.set(loader, (cache = new Map()));
-  const { signal } = options;
+  const { signal, onProgress } = options;
   if (signal?.aborted) throw signal.reason;
 
   let load = cache.get(url);
   if (!load) {
     // a first call without a signal can never cancel the load: load as usual
     const controller = signal ? new AbortController() : null;
-    const entry: SharedLoad = { promise: parseClipSet(url, loader, controller?.signal), controller, waiting: 0 };
+    const progress = new Set<(event: ProgressEvent) => void>();
+    // Only pass a progress callback when the initiating call asked for one,
+    // avoiding unnecessary byte counting (and missing ProgressEvent in Node).
+    const dispatchProgress = onProgress
+      ? (event: ProgressEvent) => {
+          for (const listener of [...progress]) listener(event);
+        }
+      : undefined;
+    const entry: SharedLoad = {
+      promise: parseClipSet(url, loader, controller?.signal, dispatchProgress),
+      controller,
+      waiting: 0,
+      progress,
+    };
     entry.promise.then(
-      () => (entry.controller = null),
       () => {
         entry.controller = null;
+        entry.progress.clear();
+      },
+      () => {
+        entry.controller = null;
+        entry.progress.clear();
         if (cache.get(url) === entry) cache.delete(url);
       },
     );
     cache.set(url, (load = entry));
   }
   const shared = load;
+  // Wrap each callback so two calls passing the same function each get events
+  // and aborting one only removes its own subscription.
+  const listener = onProgress && shared.progress ? (event: ProgressEvent) => onProgress(event) : undefined;
+  if (listener) shared.progress.add(listener);
   if (!signal || !shared.controller) {
     if (!signal) shared.controller = null;
-    return signal ? untilAborted(shared.promise, signal, () => {}) : shared.promise;
+    if (!signal) return shared.promise;
+    return untilAborted(shared.promise, signal, () => {
+      if (listener) shared.progress.delete(listener);
+    });
   }
   shared.waiting += 1;
   return untilAborted(shared.promise, signal, () => {
+    if (listener) shared.progress.delete(listener);
     shared.waiting -= 1;
     if (shared.waiting > 0 || !shared.controller) return;
     // nobody wants it any more: stop the download and let the next call start afresh
@@ -466,8 +510,13 @@ export async function loadClipSet(url: string, options: LoadClipSetOptions = {})
   });
 }
 
-async function parseClipSet(url: string, loader: GLTFLoader, signal: AbortSignal | undefined): Promise<ClipSet> {
-  const gltf: GLTF = await loadGltf(url, loader, signal);
+async function parseClipSet(
+  url: string,
+  loader: GLTFLoader,
+  signal: AbortSignal | undefined,
+  onProgress?: (event: ProgressEvent) => void,
+): Promise<ClipSet> {
+  const gltf: GLTF = await loadGltf(url, loader, signal, onProgress);
   if (!gltf.animations?.length) {
     throw new Error(
       `rocketbox-threejs: ${url} contains no clips, so it is not a clip set. Check the path: it may be an avatar file.`,
