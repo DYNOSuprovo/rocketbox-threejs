@@ -116,9 +116,26 @@ export interface MorphBinding {
 
 const LEVELS: readonly AvatarLodLevel[] = ['high', 'mid', 'low', 'full'];
 
-/** The URL of an avatar file. Throws on an empty id or a level the pipeline does not write. */
+/**
+ * The URL of an avatar file. Throws on an id that is empty or only
+ * whitespace, on a file name ending in `.glb` (with the id and level to pass
+ * instead), and on a level the pipeline does not write.
+ */
 export function avatarUrl(ref: AvatarRef): string {
-  if (!ref.id) throw new Error('rocketbox-threejs: avatar id must not be empty');
+  // trimmed, so a file name pasted with a trailing space is caught too
+  const trimmed = ref.id ? ref.id.trim() : '';
+  if (!trimmed) {
+    throw new Error('rocketbox-threejs: provide a non-empty avatar id, such as "Female_Adult_01"');
+  }
+  if (/\.glb$/i.test(trimmed)) {
+    // '.glb' alone has no id in it to suggest
+    const fileName = /^(.+?)(?:\.(high|mid|low|full))?\.glb$/i.exec(trimmed);
+    const id = fileName?.[1] ?? 'Female_Adult_01';
+    const lod = fileName?.[2] ? `, lod: ${JSON.stringify(fileName[2].toLowerCase())}` : '';
+    throw new Error(
+      `rocketbox-threejs: ${JSON.stringify(ref.id)} is a file name, not an avatar id; pass { id: ${JSON.stringify(id)}${lod} }`,
+    );
+  }
   const lod = ref.lod ?? 'mid';
   if (!LEVELS.includes(lod)) {
     throw new Error(`rocketbox-threejs: unknown level ${JSON.stringify(lod)}; expected ${LEVELS.join(', ')}`);
@@ -306,9 +323,18 @@ export async function loadGltf(
   }
 }
 
-/** True for a plain name such as `Female_Adult_01`: no `/`, `.` or `:`, so not a path or URL. */
+/**
+ * True for a plain name such as `Female_Adult_01`: no `/`, `.` or `:`, so not
+ * a path or URL. A blank string is not one: `avatarUrl` refuses it as an id.
+ */
 function isBareName(source: string | AvatarRef): source is string {
-  return typeof source === 'string' && !source.includes('/') && !source.includes('.') && !source.includes(':');
+  return (
+    typeof source === 'string' &&
+    source.trim() !== '' &&
+    !source.includes('/') &&
+    !source.includes('.') &&
+    !source.includes(':')
+  );
 }
 
 /** Loads an avatar by URL or by name and detail level. */

@@ -146,7 +146,7 @@ Wrap only a glTF that nothing else holds on to. A loader cache such as drei's `u
 function avatarUrl(ref: AvatarRef): string;
 ```
 
-The file URL for an avatar: `<baseUrl>/<id>.<lod>.glb`. `lod` defaults to `mid`, and any other value than `high`, `mid`, `low` or `full` throws (so `loadAvatar` rejects before loading anything); the `id` must be nonempty and is URL-encoded. A missing or empty `baseUrl` gives a relative file name. The file name goes after the directory and before any query or fragment.
+The file URL for an avatar: `<baseUrl>/<id>.<lod>.glb`. `lod` defaults to `mid`, and any other value than `high`, `mid`, `low` or `full` throws (so `loadAvatar` rejects before loading anything); the `id` is URL-encoded and must not be empty or only whitespace. An id that ends in `.glb` throws too, with the id and level to pass instead: `avatarUrl({ id: 'Male_Adult_05.low.glb' })` says to pass `{ id: "Male_Adult_05", lod: "low" }`. A missing or empty `baseUrl` gives a relative file name. The file name goes after the directory and before any query or fragment.
 
 ```ts
 avatarUrl({ id: 'Male_Adult_01' }); // 'Male_Adult_01.mid.glb'

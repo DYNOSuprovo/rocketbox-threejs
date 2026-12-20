@@ -6,6 +6,30 @@ import { Avatar, type AvatarLodLevel, avatarFromGltf, avatarUrl, boneKey, loadAv
 import { buildFixtureGlb, FIXTURE_BONES, loadFixture } from './fixture.js';
 
 describe('avatarUrl', () => {
+  it.each([' ', '   ', '\t', '\n'])('refuses an id that is only whitespace: %j', (id) => {
+    expect(() => avatarUrl({ id })).toThrow(/non-empty avatar id/i);
+  });
+
+  it.each([
+    ['Male_Adult_05.low.glb', '{ id: "Male_Adult_05", lod: "low" }'],
+    ['X.mid.glb', '{ id: "X", lod: "mid" }'],
+    ['X.HIGH.GLB', '{ id: "X", lod: "high" }'],
+    ['X.full.glb', '{ id: "X", lod: "full" }'],
+    ['X.glb', '{ id: "X" }'],
+    ['X.GLB', '{ id: "X" }'],
+    ['X.mid.glb ', '{ id: "X", lod: "mid" }'],
+    [' X.low.glb\n', '{ id: "X", lod: "low" }'],
+    ['.glb', '{ id: "Female_Adult_01" }'],
+  ])('refuses the file name %j and says to pass %s', (id, suggestion) => {
+    expect(() => avatarUrl({ id })).toThrow(
+      `${JSON.stringify(id)} is a file name, not an avatar id; pass ${suggestion}`,
+    );
+  });
+
+  it('keeps an id that only contains .glb', () => {
+    expect(avatarUrl({ id: 'X.glb.backup' })).toBe('X.glb.backup.mid.glb');
+  });
+
   it('refuses an empty id', () => {
     expect(() => avatarUrl({ id: '' })).toThrow(/id/i);
   });
@@ -56,6 +80,13 @@ describe('loadAvatar', () => {
     expect((error as Error).message).toContain('could not load ./avatars/Female_Adult_01.mid.glb');
     expect((error as Error).message).not.toContain('looks like an avatar id');
     expect((error as Error).cause).toBe(cause);
+  });
+
+  it('gives no { id } hint for a blank string, which avatarUrl would refuse', async () => {
+    const loader = { loadAsync: vi.fn().mockRejectedValue(new Error('404')) } as unknown as GLTFLoader;
+    const error = await loadAvatar('  ', { loader }).catch((e: unknown) => e);
+
+    expect((error as Error).message).not.toContain('looks like an avatar id');
   });
 
   it('leaves an abort reason alone for a bare name', async () => {
