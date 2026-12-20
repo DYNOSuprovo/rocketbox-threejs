@@ -242,6 +242,27 @@ describe('Avatar', () => {
     expect(avatar.getMorph('AK_25_JawOpen')).toBe(0);
   });
 
+  it.each([
+    ['a string', '0.5', TypeError, 'setMorph("AK_25_JawOpen") needs a number, got the string "0.5"'],
+    ['undefined', undefined, TypeError, 'setMorph("AK_25_JawOpen") needs a number, got undefined'],
+    ['null', null, TypeError, 'setMorph("AK_25_JawOpen") needs a number, got null'],
+    ['NaN', Number.NaN, RangeError, 'setMorph("AK_25_JawOpen") needs a number, got NaN'],
+  ])('setMorph refuses %s and leaves the weights unchanged', async (_label, weight, error, message) => {
+    const avatar = await loadFixture();
+    avatar.setMorph('AK_25_JawOpen', 0.25);
+    expect(() => avatar.setMorph('AK_25_JawOpen', weight as number)).toThrow(error);
+    expect(() => avatar.setMorph('AK_25_JawOpen', weight as number)).toThrow(`rocketbox-threejs: ${message}`);
+    for (const { mesh, index } of avatar.morphs.get('AK_25_JawOpen') ?? []) {
+      expect(mesh.morphTargetInfluences?.[index]).toBe(0.25);
+    }
+  });
+
+  it.each([1.5, -0.2])('setMorph keeps weights outside 0 to 1: %d', async (weight) => {
+    const avatar = await loadFixture();
+    expect(avatar.setMorph('AK_25_JawOpen', weight)).toBe(true);
+    expect(avatar.getMorph('AK_25_JawOpen')).toBe(weight);
+  });
+
   it('clone has its own bones and face weights', async () => {
     const avatar = await loadFixture();
     const copy = avatar.clone();

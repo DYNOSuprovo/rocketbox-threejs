@@ -196,6 +196,8 @@ setMorph(name: string, weight: number): boolean;
 
 Sets a face shape on every mesh that has it (head, hair/eyelashes, …). Returns `false` when no mesh has a shape of that name, or the avatar is disposed. Names are the file's own, such as `AK_25_JawOpen` or `AA_VI_13_O`; the list is `[...avatar.morphs.keys()]`.
 
+Throws a `TypeError` when `weight` is not a number (a string, `undefined`, `null`) and a `RangeError` when it is `NaN`, naming the shape, and leaves the weights as they were: `rocketbox-threejs: setMorph("AK_25_JawOpen") needs a number, got the string "0.5"`. Weights below 0 or above 1 are kept, to exaggerate a shape.
+
 ### `getMorph(name)`
 
 ```ts
