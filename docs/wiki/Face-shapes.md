@@ -29,12 +29,12 @@ The default keeps what web face tracking and lip sync use. `full` adds FACS, SRa
 
 ## Where the shapes live
 
-Every avatar carries the same 175 shapes, including the three whose rigs lack face bones (Female_Adult_16, Police_Female_01, Police_Male_02). The shapes move only the head and the eyelashes; the body never moves. In three.js:
+Every avatar carries the same 175 shapes, including the three whose rigs lack face bones (Female_Adult_16, Police_Female_01, Police_Male_02). The shapes move only the head and the eyelashes, and on all but three avatars they never move the body: on Female_Adult_10 they move 34 body vertices by up to 5 mm, on Fire_Female_01 24 by up to 2.9 mm and on Fire_Female_03 16 by up to 1.3 mm (the collar under the chin). In three.js:
 
 - the head and the hair/eyelash material are two primitives of one glTF mesh, so GLTFLoader makes two `SkinnedMesh` objects that both carry the full shape list (glTF gives all primitives of a mesh the same targets);
-- the body is a separate mesh with no morph targets, which keeps the GPU morph data small (see [[How the conversion works]]).
+- the body is a separate mesh with no morph targets, which keeps the GPU morph data small (see [[How the conversion works]]). On Male_Adult_03 and Male_Adult_09 no shape moves the hair either, so the hair is in that mesh too.
 
-On other avatars the split differs: Female_Adult_16's single material makes one mesh that carries the shapes, and Police_Female_01's helmet primitive carries face shapes of its own. So one shape name can live on several meshes. `avatar.morphs` maps each name to every `{ mesh, index }` that has it, and `setMorph` sets them all.
+On other avatars the split differs: Female_Adult_16's single material makes one mesh that carries the shapes, the bodies of Female_Adult_10, Fire_Female_01 and Fire_Female_03 keep them because they move them (the two Fire_Female avatars still have a `_static` mesh, holding other parts but not the body), and Police_Female_01's helmet primitive carries face shapes of its own. So one shape name can live on several meshes. `avatar.morphs` maps each name to every `{ mesh, index }` that has it, and `setMorph` sets them all.
 
 ```ts
 avatar.setMorph('AK_09_EyeBlinkLeft', 1); // set on the head and on the hair/lash mesh
@@ -43,17 +43,34 @@ avatar.morphs.get('AK_09_EyeBlinkLeft'); // one { mesh, index } per mesh that ha
 
 ## Expressions
 
-The ARKit shapes come in left/right pairs where the face has two sides. A smile with raised brows:
+`FaceExpression` sets seven named expressions (`neutral`, `happy`, `sad`, `angry`, `surprised`, `afraid`, `disgusted`) and fades between them:
 
 ```ts
-avatar.setMorph('AK_44_MouthSmileLeft', 0.8);
-avatar.setMorph('AK_45_MouthSmileRight', 0.8);
-avatar.setMorph('AK_03_BrowInnerUp', 0.6);
-avatar.setMorph('AK_04_BrowOuterUpLeft', 0.5);
-avatar.setMorph('AK_05_BrowOuterUpRight', 0.5);
+import { FaceExpression } from 'rocketbox-threejs';
+
+const face = new FaceExpression(avatar);
+face.set('happy'); // fades in over 0.3 s
+face.set('sad', { fade: 0.8, weight: 0.6 }); // slower, and milder
+
+// in the render loop
+face.update(delta);
 ```
 
-Shapes add up. `resetMorphs()` sets every shape back to 0.
+![The seven expressions on Female_Adult_01, Male_Adult_01 and Female_Child_01 at mid](https://raw.githubusercontent.com/ch-bas/rocketbox-threejs/main/docs/images/expressions.webp)
+
+Each expression is a handful of ARKit shapes with tuned weights (`EXPRESSIONS.happy` and so on). The single shapes are subtle on these faces, a smile alone barely shows at a normal viewing size, so the expressions combine several: happy adds dimples, a little teeth, raised cheeks and squinted eyes to the smile; angry lowers the brows and presses the lips into a frown; disgusted wrinkles the nose and lifts one side of the upper lip more than the other. They were tuned by rendering a woman, a man and a child side by side at 256 px a face. The same weights read at `low`:
+
+![The seven expressions at low, and on Police_Male_02](https://raw.githubusercontent.com/ch-bas/rocketbox-threejs/main/docs/images/expressions-low.webp)
+
+They work on Female_Adult_16, Police_Female_01 and Police_Male_02 too, the three rigs without face bones: the shapes are all there. A burqa, a visor and a balaclava hide most of what they do.
+
+Only the shapes an expression uses are written, so lip sync (below), blinks and your own `setMorph` calls on other shapes run on top. No expression uses the `EyeBlink` or `EyeLook` shapes, so blinking and eye gaze never fight an expression. Where both write the same shape (`surprised` and the visemes both open the jaw), the later write wins: `update` writes the expression's shapes only while a fade runs, so call it before your lip sync. `face.dispose()` sets the expression's shapes back to 0. The full reference is in [docs/api.md](https://github.com/ch-bas/rocketbox-threejs/blob/main/docs/api.md#face-expressions).
+
+A table of your own works the same way. Shapes add up; `resetMorphs()` sets every shape back to 0.
+
+```ts
+face.set({ AK_44_MouthSmileLeft: 0.8, AK_45_MouthSmileRight: 0.8, AK_03_BrowInnerUp: 0.6 });
+```
 
 ## Lip sync with visemes
 

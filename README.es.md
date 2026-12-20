@@ -177,6 +177,8 @@ En tu aplicación, `npm install ../rocketbox-threejs/src` (o una dependencia `fi
 export default { resolve: { dedupe: ['three'] } };
 ```
 
+El cargador también funciona con el `WebGPURenderer` de three: probado con three r187, sobre WebGPU y sobre su alternativa WebGL 2. Importa desde `three/webgpu`, llama a `await renderer.init()` antes del primer fotograma y asegúrate de que `three` y `three/webgpu` sean una sola copia de three. Consulta [Renderizadores](docs/api.md#renderers).
+
 Los archivos `.glb` no están en git. Tómalos de los [zips de la release](#descarga), o compílalos (consulta [Compilar desde el código fuente](#compilar-desde-el-código-fuente)), y sírvelos desde tu aplicación, por ejemplo desde `/avatars/`.
 
 ### Cargar un avatar
@@ -189,6 +191,26 @@ scene.add(avatar.scene);
 ```
 
 `lod` es `'high'`, `'mid'` (por defecto), `'low'` o `'full'`. Usa un `id` que no esté vacío. Una query en `baseUrl` se mantiene al final de la URL del archivo. `loadAvatar` también acepta una URL simple (`'/avatars/Female_Adult_01.full.glb'`) y, opcionalmente, tu propio `GLTFLoader`, que debe tener configurado el decodificador meshopt.
+
+Cuando una elección más reciente adelanta a una carga (en un selector de avatares, por ejemplo), cancélala con un `AbortSignal`: la carga se rechaza con un `AbortError`, la descarga se detiene y la biblioteca libera lo que ya había cargado. `loadClipSet` también acepta un `signal`.
+
+```ts
+let latest: AbortController | undefined;
+let shown: Avatar | undefined;
+
+async function show(id: string) {
+  latest?.abort(); // la carga adelantada se detiene y se libera lo que había cargado
+  latest = new AbortController();
+  try {
+    const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    shown?.dispose(); // también lo quita de la escena
+    shown = avatar;
+    scene.add(avatar.scene);
+  } catch (error) {
+    if ((error as Error).name !== 'AbortError') throw error;
+  }
+}
+```
 
 ### Aplicar una blendshape
 

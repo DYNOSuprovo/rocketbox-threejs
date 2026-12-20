@@ -1,11 +1,12 @@
 // The 3D viewer: one renderer for the page's life, one avatar at a time,
 // loaded and freed through the rocketbox-threejs library.
 
-import { AvatarAnimator, clipSetUrl, clipSkeletonFor, loadAvatar, loadClipSet } from 'rocketbox-threejs';
+import { AvatarAnimator, EXPRESSIONS, FaceExpression, attachToHand, clipProps, clipSetUrl, clipSkeletonFor, loadAvatar, loadClipSet } from 'rocketbox-threejs';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { TALK_SEQUENCE, animParams, faceWeights, fmtCount, groupMorphs, loadingFraction, lodNote, lodSummary, morphLabel, snippet } from './avatars.js';
+import { picture } from './picture.js';
+import { TALK_SEQUENCE, animParams, faceWeights, fmtCount, groupMorphs, loadingFraction, lodNote, lodSummary, morphLabel, snippet, threeSnippet } from './avatars.js';
 
 const $ = (id) => document.getElementById(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -19,6 +20,33 @@ const LIGHTING = {
 };
 
 const CATEGORIES = ['idle', 'walk', 'sit', 'gesture', 'action'];
+
+/**
+ * The objects some clips mime holding, from three's primitives, built as
+ * the library's grips expect them (docs/api.md, HAND_GRIPS): centred on
+ * their origin, upright, the front facing +Z.
+ */
+function makeProp(grip) {
+  const group = new THREE.Group();
+  const part = (geometry, color, [x, y, z] = [0, 0, 0]) => {
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    group.add(mesh);
+  };
+  if (grip === 'phone' || grip === 'phone_screen') {
+    part(new THREE.BoxGeometry(0.07, 0.14, 0.008), 0x202428);
+    part(new THREE.BoxGeometry(0.064, 0.13, 0.001), 0x3a8ee6, [0, 0, 0.0045]);
+  } else if (grip === 'cup') {
+    part(new THREE.CylinderGeometry(0.035, 0.03, 0.1, 24), 0xd84a3a);
+    part(new THREE.CylinderGeometry(0.032, 0.032, 0.002, 24), 0x3b2412, [0, 0.0505, 0]);
+  } else if (grip === 'paper') {
+    part(new THREE.BoxGeometry(0.22, 0.3, 0.01), 0xe8e4d8);
+  } else {
+    part(new THREE.CylinderGeometry(0.005, 0.005, 0.14, 8), 0x2050c0);
+  }
+  return group;
+}
 
 const fmtMB = (n) => `${(n / 1024 / 1024).toFixed(2)} MB`;
 
@@ -34,7 +62,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   let params = firstParams;
   let loadParams = firstParams; // the query of the load in progress or last shown
   const canvas = $('scene');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: firstParams.has('shot') });
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: firstParams.has('shot') });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
@@ -82,15 +110,21 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
   const controls = new OrbitControls(camera, canvas);
-  controls.enableDamping = true;
+  controls.enableDamping = !reducedMotion.matches;
+  reducedMotion.addEventListener('change', () => (controls.enableDamping = !reducedMotion.matches));
   controls.minDistance = 0.4;
   controls.maxDistance = 8;
   controls.autoRotateSpeed = 1.2;
+
+  function showPictureSize() {
+    $('picture-size').options[0].textContent = `As shown (${canvas.width} × ${canvas.height} px)`;
+  }
 
   function resize() {
     const w = Math.max(1, canvas.clientWidth);
     const h = Math.max(1, canvas.clientHeight);
     renderer.setSize(w, h, false);
+    showPictureSize();
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -105,6 +139,8 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   const weights = faceWeights(firstParams); // face slider values, kept across avatars
   let talking = false;
   let talkStart = 0;
+  let face = null; // the Expression picker's FaceExpression on the current avatar
+  const expressionShapes = [...new Set(Object.values(EXPRESSIONS).flatMap(Object.keys))];
   const seconds = () => performance.now() / 1000;
   let lastTick = seconds();
 
@@ -154,6 +190,10 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
         out.textContent = Number(input.value).toFixed(2);
         input.addEventListener('input', () => {
           const w = Number(input.value);
+          landFade(); // so the fade does not pull the slider back
+          input.value = String(w);
+          // a slider moved off the picked expression: the picker says Custom, and picking it again re-applies it
+          if (expressionShapes.includes(name) && $('expression').value !== 'neutral') $('expression').value = 'custom';
           if (w === 0) weights.delete(name);
           else weights.set(name, w);
           out.textContent = w.toFixed(2);
@@ -168,7 +208,36 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     $('face-card').hidden = groups.length === 0;
   }
 
+  // The Expression picker: fade to it, and move the sliders with the face.
+  function setExpression(name, fade = reducedMotion.matches ? 0 : 0.4) {
+    face?.set(name, { fade });
+    syncSliders();
+  }
+
+  // Ends a running fade at once, so its values are where the sliders and the next avatar pick up.
+  function landFade() {
+    if (!face?.fading) return;
+    face.update(Infinity);
+    syncSliders();
+  }
+
+  function syncSliders() {
+    for (const name of expressionShapes) {
+      const w = current?.avatar.getMorph(name);
+      if (w === undefined) continue;
+      if (w === 0) weights.delete(name);
+      else weights.set(name, w);
+      const input = $(`m-${name}`);
+      if (!input) continue;
+      input.value = String(w);
+      input.nextElementSibling.textContent = w.toFixed(2);
+    }
+  }
+
   function resetFace() {
+    $('expression').value = 'neutral';
+    face?.dispose();
+    face = current ? new FaceExpression(current.avatar) : null;
     weights.clear();
     for (const input of document.querySelectorAll('#morphs input')) {
       input.value = '0';
@@ -226,9 +295,35 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     paused: false,
     /** The pause came from a URL's animTime: the next load without one lifts it. */
     pausedByUrl: false,
+    /** The visitor pressed Play: with reduced motion, later loads keep playing. */
+    startedByHand: false,
     fade: 0.3,
   };
   let names = []; // clip names of the loaded set, in file order
+
+  // ---------- props ----------
+
+  // One object per grip, made on first use and moved from avatar to avatar.
+  const props = new Map();
+  let showProps = true;
+  let held = []; // { hand, grip, detach } in the current avatar's hands
+  let heldFor = null; // the clip they are for
+
+  function dropProps() {
+    for (const { detach } of held) detach();
+    held = [];
+  }
+
+  /** Puts in the avatar's hand what the playing clip mimes holding, when the Props switch is on. */
+  function holdProps(clipName) {
+    dropProps();
+    heldFor = clipName;
+    if (!showProps || !current?.animator) return;
+    for (const { hand, grip } of clipProps(clipName)) {
+      if (!props.has(grip)) props.set(grip, makeProp(grip));
+      held.push({ hand, grip, detach: attachToHand(current.avatar, props.get(grip), hand, grip) });
+    }
+  }
 
   function animNote(record, set, skeleton, own) {
     const info = set.info(anim.clip);
@@ -293,6 +388,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     if (!clip) return;
     const action = animator.play(clip, { fade, loop: anim.loop, inPlace: anim.inPlace, restart });
     action.paused = anim.paused;
+    holdProps(clip.name);
     animNote(current.record, set, current.skeleton, current.ownSkeleton);
   }
 
@@ -349,7 +445,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     const tex = s.textures?.[0];
     const rows = [
       ['File', s.file],
-      ['Download', `${fmtMB(s.bytes)} (${fmtMB(s.gzipBytes)} gzipped)`],
+      ['File size', `${fmtMB(s.bytes)} (${fmtMB(s.gzipBytes)} gzipped)`],
       ['Textures', tex ? `${s.textures.length} × ${tex.width} px ${tex.mimeType.split('/')[1]}, ${fmtMB(s.textureBytes)}` : fmtMB(s.textureBytes)],
       ['Geometry', fmtMB(s.otherBytes)],
       ['Triangles', fmtCount(tris)],
@@ -421,7 +517,23 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     $('prev').setAttribute('aria-label', `Previous avatar: ${prev.name}`);
     $('next').href = viewerHref(next.id, lod);
     $('next').setAttribute('aria-label', `Next avatar: ${next.name}`);
-    $('snippet').textContent = snippet(record.id, lod);
+
+    const { file, bytes } = record.report.lods[lod];
+    const download = $('download');
+    download.href = encodeURIComponent(file);
+    download.download = file;
+    download.textContent = `Download .glb (${fmtMB(bytes)})`;
+
+    // The link resolves the file against the demo's own path, including on GitHub Pages.
+    function updateSnippet() {
+      const plain = $('loader-three').checked;
+      $('snippet').textContent = plain ? threeSnippet(download.href) : snippet(record.id, lod);
+      $('rocketbox-hint').hidden = plain;
+      $('three-hint').hidden = !plain;
+      $('copy').textContent = 'Copy';
+    }
+    $('loaders').onchange = updateSnippet;
+    updateSnippet();
   }
 
   // ---------- loading ----------
@@ -463,6 +575,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   }
 
   async function load(record, lod) {
+    $('picture').disabled = true;
     const token = ++loadToken;
     loadParams = params;
     document.body.dataset.ready = '';
@@ -517,6 +630,9 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       avatar.dispose();
       return;
     }
+    landFade();
+    face = null;
+    dropProps();
     if (current) {
       current.animator?.dispose();
       current.avatar.dispose();
@@ -534,15 +650,23 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
         // screenshots: one frozen frame, the Pause button pressed with it
         clips.animator.mixer.setTime(animTime);
         setPaused(true, true);
+      } else if (reducedMotion.matches && !anim.startedByHand) {
+        // reduced motion: open on a posed frame, the Pause button pressed with it
+        clips.animator.mixer.update(0);
+        setPaused(true);
       }
     }
     morphNames = [...avatar.morphs.keys()];
     if (!sameAvatar) frame(avatar.scene);
     buildSliders();
     applyWeights();
+    face = new FaceExpression(avatar);
+    const picked = $('expression').value;
+    if (picked !== 'neutral' && picked !== 'custom') setExpression(picked, 0);
     if (talking) setTalking(true);
     showStats(record, lod, avatar, performance.now() - t0);
     renderer.compile(scene, camera);
+    $('picture').disabled = false;
     setLoading(null);
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -551,14 +675,68 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     );
   }
 
+  const dialog = $('picture-options');
+  const link = $('open-png');
+  const status = $('picture-status');
+  const save = $('save-png');
+  let pictureSession = 0;
+  $('picture').onclick = () => {
+    // A previous encoder can still be running when the dialog reopens.
+    pictureSession++;
+    clearPicture();
+    save.removeAttribute('aria-disabled');
+    dialog.showModal();
+  };
+  function clearPicture() {
+    if (!link.hidden) URL.revokeObjectURL(link.href);
+    link.hidden = true;
+    link.removeAttribute('href');
+    status.textContent = '';
+  }
+  dialog.onclose = () => {
+    // The close event is queued and may arrive after a new showModal().
+    if (!dialog.open) clearPicture();
+  };
+  save.onclick = async () => {
+    if (save.getAttribute('aria-disabled') === 'true') return;
+    const session = pictureSession;
+    clearPicture();
+    save.setAttribute('aria-disabled', 'true');
+    status.textContent = 'Preparing PNG…';
+    const filename = `${current.record.id}-${current.animator ? anim.clip : 'pose'}.png`;
+    try {
+      const png = await picture(renderer, scene, camera, ground, Number($('picture-size').value), $('transparent').checked);
+      if (!dialog.open || session !== pictureSession) return;
+      link.href = URL.createObjectURL(png);
+      link.hidden = false;
+      status.textContent = 'PNG ready.';
+      // Keep a direct link for mobile browsers that block the download.
+      const download = document.createElement('a');
+      download.href = link.href;
+      download.download = filename;
+      download.click();
+    } catch {
+      if (dialog.open && session === pictureSession) status.textContent = 'Could not save the picture. Try a smaller size.';
+    } finally {
+      if (session === pictureSession) save.removeAttribute('aria-disabled');
+    }
+  };
+
   // ---------- loop ----------
 
   function tick() {
     // The display density can change without a resize event.
     const pixelRatio = Math.min(devicePixelRatio, 2);
-    if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
+    if (renderer.getPixelRatio() !== pixelRatio) {
+      renderer.setPixelRatio(pixelRatio);
+      showPictureSize();
+    }
     const now = seconds();
     current?.animator?.update(Math.min(0.1, now - lastTick));
+    if (face?.fading) {
+      face.update(Math.min(0.1, now - lastTick));
+      syncSliders();
+    }
     lastTick = now;
     if (talking) talkFrame(now);
     controls.update();
@@ -570,6 +748,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   setLighting('studio');
   $('lighting').addEventListener('change', (e) => setLighting(e.target.value));
   $('reset').addEventListener('click', resetFace);
+  $('expression').addEventListener('change', (e) => setExpression(e.target.value));
   $('anim-loop').addEventListener('click', () => {
     anim.loop = !anim.loop;
     $('anim-loop').setAttribute('aria-pressed', String(anim.loop));
@@ -580,7 +759,15 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     $('anim-inplace').setAttribute('aria-pressed', String(anim.inPlace));
     playClip({ restart: true });
   });
-  $('anim-pause').addEventListener('click', () => setPaused(!anim.paused));
+  $('anim-pause').addEventListener('click', () => {
+    if (anim.paused) anim.startedByHand = true;
+    setPaused(!anim.paused);
+  });
+  $('anim-props').addEventListener('click', () => {
+    showProps = !showProps;
+    $('anim-props').setAttribute('aria-pressed', String(showProps));
+    if (current?.animator && heldFor) holdProps(heldFor);
+  });
   $('anim-fade').addEventListener('change', (e) => (anim.fade = Number(e.target.value)));
   $('anim-inplace').setAttribute('aria-pressed', String(anim.inPlace));
   $('talk').addEventListener('click', () => setTalking(!talking));
@@ -627,6 +814,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       current?.animator?.current
         ? { clip: anim.clip, skeleton: current.skeleton, time: current.animator.current.time, scale: current.set.scaleFor(current.avatar) }
         : null,
+    props: () => held.map(({ hand, grip }) => ({ hand, grip })),
   };
 
   return {
@@ -642,6 +830,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       await load(record, lod);
     },
     hide() {
+      dialog.close();
       renderer.setAnimationLoop(null);
       if (talking) setTalking(false);
     },

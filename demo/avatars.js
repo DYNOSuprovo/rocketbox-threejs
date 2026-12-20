@@ -315,3 +315,18 @@ avatar.setMorph('AA_VI_13_O', 0.6);
 // When you are done: frees its geometry, materials and textures.
 avatar.dispose();`;
 }
+
+/** The same avatar straight from the demo, with no rocketbox-threejs dependency. */
+export function threeSnippet(url) {
+  return `import { Scene } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const scene = new Scene();
+const loader = new GLTFLoader();
+loader.setMeshoptDecoder(MeshoptDecoder);
+const gltf = await loader.loadAsync(
+  ${JSON.stringify(url)}
+);
+scene.add(gltf.scene);`;
+}

@@ -53,7 +53,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP } from '@gltf-transform/extensions';
 import {
   dedup,
   prune,
@@ -68,7 +68,8 @@ import sharp from 'sharp';
 import { findBlender, probeBlender } from './blender.mjs';
 import { COPYRIGHT } from './copyright.mjs';
 import { avatarFiles } from './download.mjs';
-import { checkId, inside } from './paths.mjs';
+import { byCodeUnit } from './order.mjs';
+import { checkId, flagValue, inside, isMain, jobCount, parseCommandLine } from './paths.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(SCRIPT), '..');
@@ -77,8 +78,8 @@ const OUT = join(ROOT, 'out');
 const RAW = join(OUT, 'raw');
 const THUMBS = join(OUT, 'thumbs');
 const CONVERT = join(ROOT, 'pipeline', 'convert.py');
-const CATALOGUE = JSON.parse(readFileSync(join(ROOT, 'pipeline', 'avatars.json'), 'utf8'));
-const UPSTREAM = JSON.parse(readFileSync(join(ROOT, 'pipeline', 'upstream.json'), 'utf8'));
+// Read on first use, so `--help` and a bad argument read nothing.
+const readPipelineJson = (name) => JSON.parse(readFileSync(join(ROOT, 'pipeline', name), 'utf8'));
 
 const NOTICES = ['LICENSE-ROCKETBOX.md', 'CREDITS.md'];
 
@@ -113,19 +114,33 @@ const TEXTURE_FORMAT = 'webp';
 const QUALITY = { color: 85, normal: 90 };
 const THUMB_SIZE = 256;
 
-function parseArgs(argv) {
+const USAGE = `Usage: node pipeline/build.mjs [options]
+
+Convert the downloaded avatars into WebGL-ready GLB files in out/.
+--only <id>        Build a single avatar by id.
+--category <name>  Build only the avatars in this category.
+--jobs <n>         Parallel workers (default: 4).
+--resume           Skip each step whose outputs are newer than its inputs.
+--skip-blender     Don't run Blender: optimise the exports already in out/raw/.
+--morphs <sets>    Face shapes to keep: all, or a comma list of
+                   arkit, visemes, facs, sranipal, extras (default: arkit,visemes).
+--worker <id>      Internal: optimise one avatar (used by the build itself).
+--help, -h         Show this message without reading or writing.`;
+
+export function parseArgs(argv) {
   const args = {
     skipBlender: false, only: null, category: null, jobs: 4, resume: false,
-    morphs: DEFAULT_MORPHS, worker: null,
+    morphs: DEFAULT_MORPHS, worker: null, help: false,
   };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--skip-blender') args.skipBlender = true;
-    else if (argv[i] === '--only') args.only = checkId(argv[++i]);
-    else if (argv[i] === '--category') args.category = argv[++i]?.toLowerCase();
-    else if (argv[i] === '--jobs') args.jobs = Math.max(1, Number(argv[++i]) || 1);
+    if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
+    else if (argv[i] === '--skip-blender') args.skipBlender = true;
+    else if (argv[i] === '--only') args.only = checkId(flagValue('--only', argv[++i]));
+    else if (argv[i] === '--category') args.category = flagValue('--category', argv[++i]).toLowerCase();
+    else if (argv[i] === '--jobs') args.jobs = jobCount(argv[++i]);
     else if (argv[i] === '--resume') args.resume = true;
-    else if (argv[i] === '--morphs') args.morphs = parseMorphs(argv[++i]);
-    else if (argv[i] === '--worker') args.worker = checkId(argv[++i]);
+    else if (argv[i] === '--morphs') args.morphs = parseMorphs(flagValue('--morphs', argv[++i]));
+    else if (argv[i] === '--worker') args.worker = checkId(flagValue('--worker', argv[++i]));
     else throw new Error(`unknown argument ${argv[i]}`);
   }
   return args;
@@ -145,7 +160,7 @@ function parseMorphs(value) {
 const sameMorphs = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function avatarList() {
-  return CATALOGUE.avatars.map((a) => ({
+  return readPipelineJson('avatars.json').avatars.map((a) => ({
     name: checkId(a.id),
     folder: a.path.replace(/^Assets\/Avatars\//, ''),
     category: a.category,
@@ -161,7 +176,7 @@ function avatarList() {
 // Keep only the face shapes whose names match one of `sets`, on every
 // primitive of every mesh, with the mesh's and nodes' weights and the
 // targetNames in step.
-function keepMorphs(sets) {
+export function keepMorphs(sets) {
   return (doc) => {
     if (sets === 'all') return;
     const keep = (name) => sets.some((set) => MORPH_SETS[set].test(name));
@@ -193,16 +208,27 @@ function keepMorphs(sets) {
 
 // Below these a target delta is export noise: 0.01 mm, or a normal turned by 0.06 degrees.
 const NOISE = { POSITION: 1e-5, NORMAL: 1e-3 };
-const isStill = (target) => target.listSemantics().every((sem) => {
-  const eps = NOISE[sem] ?? 1e-6;
-  return target.getAttribute(sem).getArray().every((v) => Math.abs(v) < eps);
-});
+
+// A target is still when it moves no vertex position. Its normal deltas do not
+// count: a primitive's normals follow its own faces, and when none of its
+// vertices moves, none of its faces changes. The normal deltas such a target
+// does carry are export noise on a handful of vertices, the same delta in
+// every shape (a brow shape turns a normal on the wrist): 3 body vertices of
+// Business_Male_07 and 2 of Female_Adult_08, 2 hair vertices of
+// Male_Adult_03 and Male_Adult_09. Across the 115 avatars none of them shares
+// its position with a vertex of another primitive that a shape moves or turns.
+// Judged on normals too, those primitives kept every target.
+export const isStill = (target) => {
+  const position = target.getAttribute('POSITION');
+  return !position || position.getArray().every((v) => Math.abs(v) < NOISE.POSITION);
+};
 
 // Face shapes never move the body primitive, yet glTF gives every primitive of
 // a mesh the same targets, and three.js would upload a morph texture for the
 // body's ~3000 vertices x 175 targets (~16 MB of GPU memory). Move primitives
-// whose targets are all zero into a second mesh on a node with the same skin.
-function splitStaticMorphs() {
+// whose targets are all still into a second mesh on a node with the same skin;
+// their targets, normal noise included, are dropped.
+export function splitStaticMorphs() {
   return (doc) => {
     for (const node of doc.getRoot().listNodes()) {
       const mesh = node.getMesh();
@@ -273,7 +299,46 @@ function meshoptKeepMorphNormals() {
   };
 }
 
-async function optimise(io, name, lod, opts, morphs) {
+function encodeTextures(size) {
+  return [
+    textureCompress({
+      encoder: sharp, targetFormat: TEXTURE_FORMAT, resize: [size, size],
+      quality: QUALITY.normal, slots: /^normalTexture$/,
+    }),
+    textureCompress({
+      encoder: sharp, targetFormat: TEXTURE_FORMAT, resize: [size, size],
+      quality: QUALITY.color, slots: /^(baseColorTexture|metallicRoughnessTexture)$/,
+    }),
+  ];
+}
+
+// Levels that share a texture size (`mid` and `full`, both 1024) encode the
+// same source textures at the same quality, so the encoded images are
+// byte-identical: keep the first level's and swap them into the next instead
+// of resizing and encoding again. Matched by name, in order, so two textures
+// that share a name keep their own images. The cache is keyed by size alone,
+// so it assumes levels sharing a size also share the quality and slots above;
+// a level whose texture names differ from the cached level's (say a future
+// simplified 1024 level) falls back to encoding its own.
+function reuseTextures(encoded, size) {
+  return async (doc) => {
+    const names = doc.getRoot().listTextures().map((t) => t.getName());
+    const cached = encoded.map((t) => t.name);
+    if (names.length !== cached.length || names.some((name, i) => name !== cached[i])) {
+      await doc.transform(...encodeTextures(size));
+      return;
+    }
+    for (const [i, texture] of doc.getRoot().listTextures().entries()) {
+      texture.setImage(encoded[i].image).setMimeType(encoded[i].mimeType);
+    }
+    // textureCompress declares this for WebP images; the swap has to as well.
+    if (encoded.some((t) => t.mimeType === 'image/webp')) {
+      doc.createExtension(EXTTextureWebP).setRequired(true);
+    }
+  };
+}
+
+async function optimise(io, name, lod, opts, morphs, textureCache) {
   const doc = await io.read(join(RAW, `${name}.glb`));
   doc.getRoot().getAsset().copyright = COPYRIGHT;
   const steps = [keepMorphs(opts.morphs ?? morphs), dedup(), prune(), splitStaticMorphs()];
@@ -281,25 +346,24 @@ async function optimise(io, name, lod, opts, morphs) {
     await MeshoptSimplifier.ready;
     steps.push(weld(), simplify({ simplifier: MeshoptSimplifier, ...opts.simplify }));
   }
-  steps.push(
-    textureCompress({
-      encoder: sharp, targetFormat: TEXTURE_FORMAT, resize: [opts.texture, opts.texture],
-      quality: QUALITY.normal, slots: /^normalTexture$/,
-    }),
-    textureCompress({
-      encoder: sharp, targetFormat: TEXTURE_FORMAT, resize: [opts.texture, opts.texture],
-      quality: QUALITY.color, slots: /^(baseColorTexture|metallicRoughnessTexture)$/,
-    }),
-    meshoptKeepMorphNormals(),
-    prune(),
-  );
+  const encoded = textureCache.get(opts.texture);
+  if (encoded) steps.push(reuseTextures(encoded, opts.texture));
+  else steps.push(...encodeTextures(opts.texture));
+  steps.push(meshoptKeepMorphNormals(), prune());
   await doc.transform(...steps);
+  if (!encoded) {
+    textureCache.set(opts.texture, doc.getRoot().listTextures().map((t) => ({
+      name: t.getName(), mimeType: t.getMimeType(), image: t.getImage()?.slice(),
+    })));
+  }
   const file = join(OUT, `${name}.${lod}.glb`);
   await io.write(file, doc);
   return file;
 }
 
-function stats(doc, file) {
+// `gzip: false` for the raw export: nothing reads its gzip size (it is never
+// served), and gzipping ~41 MB at level 9 was a sixth of the worker's time.
+function stats(doc, file, { gzip = true } = {}) {
   const root = doc.getRoot();
   let triangles = 0;
   let vertices = 0;
@@ -332,7 +396,7 @@ function stats(doc, file) {
     file: basename(file),
     bytes,
     // What a server that gzips .glb sends (meshopt data is built to be gzipped).
-    gzipBytes: gzipSync(readFileSync(file), { level: 9 }).byteLength,
+    ...(gzip ? { gzipBytes: gzipSync(readFileSync(file), { level: 9 }).byteLength } : {}),
     textureBytes,
     otherBytes: bytes - textureBytes,
     triangles,
@@ -377,11 +441,12 @@ async function worker(name, morphs) {
     morphs,
     thumbnail: await makeThumbnail(avatar),
     fbx,
-    raw: stats(await io.read(rawFile), rawFile),
+    raw: stats(await io.read(rawFile), rawFile, { gzip: false }),
     lods: {},
   };
+  const textureCache = new Map();
   for (const [lod, opts] of Object.entries(LODS)) {
-    const file = await optimise(io, name, lod, opts, morphs);
+    const file = await optimise(io, name, lod, opts, morphs, textureCache);
     entry.lods[lod] = stats(await io.read(file), file);
   }
   entry.optimiseSeconds = +((Date.now() - t0) / 1000).toFixed(1);
@@ -572,7 +637,8 @@ const seconds = (t0) => ((Date.now() - t0) / 1000).toFixed(1);
 function printTable(entries) {
   const head = ['avatar', 'lod', 'size', 'gzip', 'textures', 'geometry', 'tris', 'verts', 'bones', 'morphs', 'maps'];
   const rows = entries.flatMap((e) => Object.entries({ raw: e.raw, ...e.lods }).map(([lod, r]) => [
-    e.name, lod, mb(r.bytes), mb(r.gzipBytes), mb(r.textureBytes), mb(r.otherBytes),
+    e.name, lod, mb(r.bytes), r.gzipBytes === undefined ? '-' : mb(r.gzipBytes),
+    mb(r.textureBytes), mb(r.otherBytes),
     String(r.triangles), String(r.vertices), String(r.bones), String(r.morphTargets), String(r.textures.length),
   ]));
   const widths = head.map((h, i) => Math.max(h.length, ...rows.map((b) => b[i].length)));
@@ -595,7 +661,11 @@ function totals(entries) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
+  const args = parseCommandLine(parseArgs);
+  if (args.help) {
+    console.log(USAGE);
+    return;
+  }
   if (args.worker) return worker(args.worker, args.morphs);
 
   const all = avatarList();
@@ -749,8 +819,9 @@ async function main() {
   const keptStale = (previous.stale ?? [])
     .filter((f) => built.has(f.name) && !rebuilt.has(f.name) && !newStale.some((n) => n.name === f.name));
   const morphSets = [...new Set(entries.map((e) => JSON.stringify(e.morphs)))];
+  const { repository, commit } = readPipelineJson('avatars.json');
   const report = {
-    upstream: { repository: CATALOGUE.repository, commit: CATALOGUE.commit, trial: UPSTREAM.trial },
+    upstream: { repository, commit, trial: readPipelineJson('upstream.json').trial },
     copyright: COPYRIGHT,
     textureFormat: TEXTURE_FORMAT,
     // Per avatar in each entry; here when all agree.
@@ -758,8 +829,8 @@ async function main() {
     lods: LODS,
     totals: totals(entries),
     avatars: entries,
-    failed: [...newFailures, ...keptFailures].sort((a, b) => a.name.localeCompare(b.name)),
-    stale: [...newStale, ...keptStale].sort((a, b) => a.name.localeCompare(b.name)),
+    failed: [...newFailures, ...keptFailures].sort((a, b) => byCodeUnit(a.name, b.name)),
+    stale: [...newStale, ...keptStale].sort((a, b) => byCodeUnit(a.name, b.name)),
   };
   if (report.morphs === 'mixed') console.warn('warning: avatars in out/ were built with different --morphs sets');
   // Renamed into place, so a run killed here never leaves half a report.
@@ -792,7 +863,10 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+// Imported by the tests for splitStaticMorphs: only a run starts the build.
+if (isMain(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

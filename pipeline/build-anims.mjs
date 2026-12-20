@@ -37,7 +37,8 @@
 //     away from their first frame, so the correction is spread over the last
 //     4 frames (pipeline/loop-seam.mjs). The seam before and after is in
 //     index.json (`loopSeamDeg`).
-// Clip metadata (category, loop, root motion, speed) is in each animation's
+// Clip metadata (category, loop, root motion, speed, and where the pelvis
+// starts and ends: `start`, `end`, see rootPoses) is in each animation's
 // extras, which GLTFLoader copies to `clip.userData`, and in the scene's
 // extras (`rocketbox`), next to the reference rig's rest pelvis height.
 
@@ -53,12 +54,15 @@ import { findBlender, probeBlender } from './blender.mjs';
 import { COPYRIGHT, LICENSE } from './copyright.mjs';
 import { animationFiles } from './download-anims.mjs';
 import { closeRotationLoop, closeVectorLoop, rotationSeamDeg, vectorSeam } from './loop-seam.mjs';
-import { checkId, inside, isMain } from './paths.mjs';
+import { checkId, flagValue, inside, isMain, jobCount, parseCommandLine } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'out', 'animations');
 const SCRIPT = join(ROOT, 'pipeline', 'convert-anim.py');
-const shortlist = JSON.parse(readFileSync(join(ROOT, 'pipeline', 'clips.json'), 'utf8'));
+const args = isMain(import.meta.url) ? parseCommandLine(parseArgs) : null;
+let clipsJson;
+// Read on first use, so `--help` and a bad argument read nothing.
+const shortlist = () => (clipsJson ??= JSON.parse(readFileSync(join(ROOT, 'pipeline', 'clips.json'), 'utf8')));
 
 /** The avatar whose rig each skeleton's clips are transferred onto. */
 export const REFERENCE_RIGS = {
@@ -71,12 +75,22 @@ const HEAD = 'Bip01 Head';
 /** The most a packed loop may still be off at its seam, in degrees. */
 const MAX_PACKED_SEAM_DEG = 0.05;
 
+const USAGE = `Usage: node pipeline/build-anims.mjs [options]
+
+Convert the shortlisted clips with Blender and pack them into out/animations/.
+--only <clip>  Convert this clip only (refreshes its raw export, packs nothing).
+--jobs <n>     Blender processes, 1-4 (default: 4).
+--force        Convert again even when a raw export is up to date.
+--pack-only    Don't run Blender: pack the raw exports already in out/animations/raw/.
+--help, -h     Show this message without reading or writing.`;
+
 function parseArgs(argv) {
-  const args = { jobs: 4, force: false, only: null, packOnly: false };
+  const args = { jobs: 4, force: false, only: null, packOnly: false, help: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--jobs') args.jobs = Math.max(1, Math.min(4, Number(argv[++i]) || 1));
+    if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
+    else if (argv[i] === '--jobs') args.jobs = Math.min(4, jobCount(argv[++i]));
     else if (argv[i] === '--force') args.force = true;
-    else if (argv[i] === '--only') args.only = argv[++i];
+    else if (argv[i] === '--only') args.only = flagValue('--only', argv[++i]);
     else if (argv[i] === '--pack-only') args.packOnly = true;
     else throw new Error(`unknown argument ${argv[i]}`);
   }
@@ -307,8 +321,53 @@ function copyRig(source, doc) {
   return { scene, byName };
 }
 
+const quatMultiply = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+const quatConjugate = (q) => [-q[0], -q[1], -q[2], q[3]];
+const quatRotate = (q, v) => quatMultiply(quatMultiply(q, [...v, 0]), quatConjugate(q)).slice(0, 3);
+
+/**
+ * The heading of a pelvis rotation, in radians, positive to the left (a
+ * turn about +Y), measured from the rig's rest pose, which faces +Z. It is
+ * the turn of the pelvis's left-right axis about the vertical: that axis
+ * stays level while the pelvis tips back to sit, so sitting adds no heading.
+ */
+export function headingOf(rotation, restRotation) {
+  const side = quatRotate(quatConjugate(Array.from(restRotation)), [1, 0, 0]);
+  const [x, , z] = quatRotate(Array.from(rotation), side);
+  return Math.atan2(-z, x);
+}
+
+/**
+ * Where a clip has the pelvis at its first and its last frame, in the clip's
+ * own space (the avatar's root, feet on y = 0, facing +Z): `{ start, end }`,
+ * each `{ position: [x, y, z], yaw }` with the yaw from `headingOf`. `end`
+ * is null for an in-place clip (`rootMotion` 'none'). A missing track keeps
+ * the rest value. `pelvis` holds the packed keys (`translation`, 3 values a
+ * key; `rotation`, 4), `rest` the rig's rest pelvis.
+ */
+export function rootPoses(pelvis, rest, rootMotion) {
+  const key = (values, size, last, fallback) => {
+    if (!values?.length) return Array.from(fallback);
+    const i = last ? values.length / size - 1 : 0;
+    return Array.from(values.slice(i * size, (i + 1) * size));
+  };
+  // 0.1 mm and 0.006 degrees; never -0
+  const fix = (v) => Math.round(v * 1e4) / 1e4 + 0;
+  const pose = (last) => ({
+    position: key(pelvis.translation, 3, last, rest.translation).map(fix),
+    yaw: fix(headingOf(key(pelvis.rotation, 4, last, rest.rotation), rest.rotation)),
+  });
+  return { start: pose(false), end: rootMotion === 'xy' || rootMotion === 'xyz' ? pose(true) : null };
+}
+
 /**
  * Adds one raw clip to `doc` as a filtered animation; returns what was kept.
+ * The animation's extras get the pelvis's start and end (`rootPoses`).
  */
 function addClip(doc, buffer, nodes, raw, meta) {
   const [anim] = raw.getRoot().listAnimations();
@@ -316,7 +375,9 @@ function addClip(doc, buffer, nodes, raw, meta) {
   const face = faceBones(raw);
   const out = doc.createAnimation(meta.name).setExtras(meta.extras);
   let input = null;
-  const kept = { rotation: 0, translation: 0, faceKept: [], faceDropped: 0, keys: 0, seamDeg: 0, seamMm: 0 };
+  const kept = { rotation: 0, translation: 0, faceKept: [], faceDropped: 0, keys: 0, seamDeg: 0, seamMm: 0, root: null };
+  // the pelvis keys as packed (loop seams closed), for the root travel
+  const pelvis = { translation: null, rotation: null };
   const loop = meta.extras.loop === true;
   // a travelling loop closes its height only: the travel is the point of it
   const closing = meta.extras.rootMotion === 'xy' ? [1] : [0, 1, 2];
@@ -358,6 +419,12 @@ function addClip(doc, buffer, nodes, raw, meta) {
     const s = doc.createAnimationSampler().setInput(input).setOutput(output).setInterpolation('LINEAR');
     out.addSampler(s).addChannel(doc.createAnimationChannel().setTargetNode(target).setTargetPath(path).setSampler(s));
     kept[path]++;
+    if (name === PELVIS) pelvis[path] = values;
+  }
+  const rest = nodes.get(PELVIS);
+  if (rest) {
+    kept.root = rootPoses(pelvis, { translation: rest.getTranslation(), rotation: rest.getRotation() }, meta.extras.rootMotion);
+    out.setExtras({ ...meta.extras, ...kept.root });
   }
   return kept;
 }
@@ -462,7 +529,7 @@ async function pack(io, skeleton, entries) {
       rig: REFERENCE_RIGS[skeleton].split('/').pop(),
       restPelvisHeight,
       legLength: legLength(raws[0].raw),
-      fps: shortlist.fps,
+      fps: shortlist().fps,
     },
   });
   const file = `rocketbox-anims-${skeleton}.glb`;
@@ -480,8 +547,11 @@ async function pack(io, skeleton, entries) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  const clips = shortlist.clips.filter((c) => !args.only || c.name === args.only);
+  if (args.help) {
+    console.log(USAGE);
+    return;
+  }
+  const clips = shortlist().clips.filter((c) => !args.only || c.name === args.only);
   if (!clips.length) throw new Error('no clip matches --only');
   const files = animationFiles(clips);
   mkdirSync(OUT, { recursive: true });
@@ -525,7 +595,7 @@ async function main() {
     note: 'Rocketbox animation clips converted for the rocketbox-threejs avatars; see docs/phase3.md',
     copyright: COPYRIGHT,
     license: LICENSE,
-    fps: shortlist.fps,
+    fps: shortlist().fps,
     sourceBytes,
     skeletons: Object.fromEntries(
       Object.entries(sets).map(([k, s]) => [
@@ -561,6 +631,8 @@ async function main() {
               loopSeamMm: { female: round(f.kept.seamMm, 2), male: round(m.kept.seamMm, 2) },
             }
           : {}),
+        // the pelvis at the first and last frame as packed: position and heading (radians, + to the left)
+        root: { female: f.kept.root, male: m.kept.root },
         pelvis: {
           female: { start: f.report.pelvisStart, end: f.report.pelvisEnd, min: f.report.pelvisMinHeight, max: f.report.pelvisMaxHeight },
           male: { start: m.report.pelvisStart, end: m.report.pelvisEnd, min: m.report.pelvisMinHeight, max: m.report.pelvisMaxHeight },
@@ -572,7 +644,7 @@ async function main() {
   console.log(`wrote ${join(OUT, 'index.json')}`);
 }
 
-if (isMain(import.meta.url)) {
+if (args) {
   main().catch((err) => {
     console.error(err);
     process.exit(1);

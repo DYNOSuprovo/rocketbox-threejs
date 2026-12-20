@@ -76,10 +76,10 @@
           }
         },
         {
-          "file": "f001_head_normal_wrinkle.tga",
+          "file": "f001_head_normal.tga",
           "size": 12582956,
-          "sha": "3e45bb8665b06c0feb6ffe7e765315059dc75bed",
-          "map": "wrinkle-normal",
+          "sha": "6de1fb458c746154713e8c34039add24f4ba9f6d",
+          "map": "normal",
           "part": "head",
           "inferred": {
             "width": 2048,
@@ -88,10 +88,10 @@
           }
         },
         {
-          "file": "f001_head_normal.tga",
+          "file": "f001_head_normal_wrinkle.tga",
           "size": 12582956,
-          "sha": "6de1fb458c746154713e8c34039add24f4ba9f6d",
-          "map": "normal",
+          "sha": "3e45bb8665b06c0feb6ffe7e765315059dc75bed",
+          "map": "wrinkle-normal",
           "part": "head",
           "inferred": {
             "width": 2048,

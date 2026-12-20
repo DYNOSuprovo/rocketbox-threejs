@@ -54,7 +54,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { copyrightProblem, LICENSE, requireCopyright } from './copyright.mjs';
-import { checkId, inside } from './paths.mjs';
+import { byCodeUnit } from './order.mjs';
+import { checkId, flagValue, inside, parseCommandLine } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'out');
@@ -68,14 +69,14 @@ const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
 // A minimal zip writer: deflate (or store when that is not smaller), no zip64
 // (each archive must stay under 4 GB), DOS time fixed at 1980-01-01. Entries
-// are sorted by code unit (< on strings), not localeCompare: a locale sort
+// are sorted by code unit (byCodeUnit), not localeCompare: a locale sort
 // (cs_CZ puts "Chef" after "Fire") would change the archive bytes, and so
 // its sha256, with the machine's locale.
 export function zip(entries) {
   const locals = [];
   const centrals = [];
   let offset = 0;
-  for (const { name, data } of [...entries].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+  for (const { name, data } of [...entries].sort((a, b) => byCodeUnit(a.name, b.name))) {
     const nameBuf = Buffer.from(name, 'utf8');
     const deflated = deflateRawSync(data, { level: 9 });
     const stored = deflated.length >= data.length;
@@ -332,18 +333,30 @@ function checkReleaseDir(release) {
   return entries;
 }
 
+const USAGE = `Usage: node pipeline/package.mjs [options]
+
+Assemble release assets and manifest from out/.
+--out <dir>      Output folder for release files (default: out/release).
+--allow-partial  Package even if some avatars failed or are missing.
+--help, -h       Show this message without reading or writing.`;
+
 function parseArgs(argv) {
-  const args = { allowPartial: false, release: join(OUT, 'release') };
+  const args = { allowPartial: false, release: join(OUT, 'release'), help: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--allow-partial') args.allowPartial = true;
-    else if (argv[i] === '--out' && argv[i + 1]) args.release = resolve(argv[++i]);
+    if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
+    else if (argv[i] === '--allow-partial') args.allowPartial = true;
+    else if (argv[i] === '--out') args.release = resolve(flagValue('--out', argv[++i]));
     else throw new Error(`unknown argument ${argv[i]}`);
   }
   return args;
 }
 
 function main() {
-  const { allowPartial, release: RELEASE } = parseArgs(process.argv.slice(2));
+  const { allowPartial, release: RELEASE, help } = parseCommandLine(parseArgs);
+  if (help) {
+    console.log(USAGE);
+    return;
+  }
   // Checked before anything is read or written: a refused folder loses nothing.
   const earlier = checkReleaseDir(RELEASE);
   const reportFile = join(OUT, 'report.json');

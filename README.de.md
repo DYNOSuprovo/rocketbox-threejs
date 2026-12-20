@@ -177,6 +177,8 @@ In Ihrer App: `npm install ../rocketbox-threejs/src` (oder eine `file:`- bzw. Wo
 export default { resolve: { dedupe: ['three'] } };
 ```
 
+Der Loader funktioniert auch mit dem `WebGPURenderer` von three: getestet mit three r187, auf WebGPU und auf seinem WebGL-2-Fallback. Importieren Sie aus `three/webgpu`, rufen Sie vor dem ersten Frame `await renderer.init()` auf und sorgen Sie dafür, dass `three` und `three/webgpu` dieselbe Kopie von three sind. Siehe [Renderer](docs/api.md#renderers).
+
 Die `.glb`-Dateien liegen nicht im Git. Nehmen Sie sie aus den [Release-Archiven](#download) oder bauen Sie sie selbst (siehe [Aus dem Quellcode bauen](#aus-dem-quellcode-bauen)) und liefern Sie sie aus Ihrer App aus, zum Beispiel unter `/avatars/`.
 
 ### Avatar laden
@@ -189,6 +191,26 @@ scene.add(avatar.scene);
 ```
 
 `lod` ist `'high'`, `'mid'` (der Standard), `'low'` oder `'full'`. Verwenden Sie eine nicht leere `id`. Ein Query-Teil an `baseUrl` bleibt am Ende der Datei-URL. `loadAvatar` akzeptiert auch eine einfache URL (`'/avatars/Female_Adult_01.full.glb'`) und optional einen eigenen `GLTFLoader`, bei dem der Meshopt-Decoder gesetzt sein muss.
+
+Wenn eine neuere Auswahl einen Ladevorgang überholt (etwa in einer Avatar-Auswahl), brechen Sie ihn mit einem `AbortSignal` ab: Der Ladevorgang wird mit einem `AbortError` abgelehnt, der Download stoppt, und die Bibliothek gibt frei, was sie schon geladen hatte. Auch `loadClipSet` nimmt ein `signal`.
+
+```ts
+let latest: AbortController | undefined;
+let shown: Avatar | undefined;
+
+async function show(id: string) {
+  latest?.abort(); // der überholte Ladevorgang stoppt, und was er geladen hat, wird freigegeben
+  latest = new AbortController();
+  try {
+    const avatar = await loadAvatar({ id, baseUrl: '/avatars' }, { signal: latest.signal });
+    shown?.dispose(); // nimmt ihn auch aus der Szene
+    shown = avatar;
+    scene.add(avatar.scene);
+  } catch (error) {
+    if ((error as Error).name !== 'AbortError') throw error;
+  }
+}
+```
 
 ### Blendshape setzen
 

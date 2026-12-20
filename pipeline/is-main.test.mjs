@@ -10,8 +10,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 
 // The five scripts that used to compare process.argv[1] with their own path
-// without resolving symlinks. Each prints its usual unknown-flag error.
+// without resolving symlinks, and build.mjs, which the tests import. Each
+// prints its usual unknown-flag error.
 const SCRIPTS = [
+  'pipeline/build.mjs',
   'pipeline/build-anims.mjs',
   'pipeline/download.mjs',
   'pipeline/download-anims.mjs',

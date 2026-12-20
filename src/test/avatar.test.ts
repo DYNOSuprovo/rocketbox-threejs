@@ -1,10 +1,35 @@
 import { DataTexture, type Material, type Mesh, MeshStandardMaterial, Scene, type SkinnedMesh, Texture } from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { describe, expect, it, vi } from 'vitest';
 import { Avatar, type AvatarLodLevel, avatarFromGltf, avatarUrl, boneKey, loadAvatar } from '../lib/index.js';
 import { buildFixtureGlb, FIXTURE_BONES, loadFixture } from './fixture.js';
 
 describe('avatarUrl', () => {
+  it.each([' ', '   ', '\t', '\n'])('refuses an id that is only whitespace: %j', (id) => {
+    expect(() => avatarUrl({ id })).toThrow(/non-empty avatar id/i);
+  });
+
+  it.each([
+    ['Male_Adult_05.low.glb', '{ id: "Male_Adult_05", lod: "low" }'],
+    ['X.mid.glb', '{ id: "X", lod: "mid" }'],
+    ['X.HIGH.GLB', '{ id: "X", lod: "high" }'],
+    ['X.full.glb', '{ id: "X", lod: "full" }'],
+    ['X.glb', '{ id: "X" }'],
+    ['X.GLB', '{ id: "X" }'],
+    ['X.mid.glb ', '{ id: "X", lod: "mid" }'],
+    [' X.low.glb\n', '{ id: "X", lod: "low" }'],
+    ['.glb', '{ id: "Female_Adult_01" }'],
+  ])('refuses the file name %j and says to pass %s', (id, suggestion) => {
+    expect(() => avatarUrl({ id })).toThrow(
+      `${JSON.stringify(id)} is a file name, not an avatar id; pass ${suggestion}`,
+    );
+  });
+
+  it('keeps an id that only contains .glb', () => {
+    expect(avatarUrl({ id: 'X.glb.backup' })).toBe('X.glb.backup.mid.glb');
+  });
+
   it('refuses an empty id', () => {
     expect(() => avatarUrl({ id: '' })).toThrow(/id/i);
   });
@@ -35,6 +60,49 @@ describe('boneKey', () => {
 });
 
 describe('loadAvatar', () => {
+  it('suggests { id } when a bare name fails to load', async () => {
+    const cause = new SyntaxError('Unexpected token \'<\', "<!doctype "... is not valid JSON');
+    const loader = { loadAsync: vi.fn().mockRejectedValue(cause) } as unknown as GLTFLoader;
+    const error = await loadAvatar('Female_Adult_01', { loader }).catch((e: unknown) => e);
+
+    expect((error as Error).message).toContain('could not load Female_Adult_01');
+    expect((error as Error).message).toContain(
+      "Female_Adult_01 looks like an avatar id: pass { id: 'Female_Adult_01', baseUrl } or avatarUrl(...)",
+    );
+    expect((error as Error).cause).toBe(cause);
+  });
+
+  it('does not suggest { id } for a file path', async () => {
+    const cause = new SyntaxError('Unexpected token \'<\', "<!doctype "... is not valid JSON');
+    const loader = { loadAsync: vi.fn().mockRejectedValue(cause) } as unknown as GLTFLoader;
+    const error = await loadAvatar('./avatars/Female_Adult_01.mid.glb', { loader }).catch((e: unknown) => e);
+
+    expect((error as Error).message).toContain('could not load ./avatars/Female_Adult_01.mid.glb');
+    expect((error as Error).message).not.toContain('looks like an avatar id');
+    expect((error as Error).cause).toBe(cause);
+  });
+
+  it('gives no { id } hint for a blank string, which avatarUrl would refuse', async () => {
+    const loader = { loadAsync: vi.fn().mockRejectedValue(new Error('404')) } as unknown as GLTFLoader;
+    const error = await loadAvatar('  ', { loader }).catch((e: unknown) => e);
+
+    expect((error as Error).message).not.toContain('looks like an avatar id');
+  });
+
+  it('leaves an abort reason alone for a bare name', async () => {
+    const controller = new AbortController();
+    const reason = new Error('stopped');
+    const loader = {
+      loadAsync: vi.fn(() => {
+        controller.abort(reason);
+        return Promise.reject(new Error('aborted'));
+      }),
+    } as unknown as GLTFLoader;
+    const error = await loadAvatar('Female_Adult_01', { loader, signal: controller.signal }).catch((e: unknown) => e);
+
+    expect(error).toBe(reason);
+    expect(reason.message).toBe('stopped');
+  });
   it('names the file and preserves the parse error when the host returns HTML', async () => {
     const cause = new SyntaxError('Unexpected token \'<\', "<!doctype "... is not valid JSON');
     const loader = { loadAsync: vi.fn().mockRejectedValue(cause) } as unknown as GLTFLoader;
@@ -114,6 +182,31 @@ describe('loadAvatar', () => {
     const loader = { loadAsync } as unknown as GLTFLoader;
     await expect(loadAvatar({ id: 'Male_Adult_01', lod: 'tiny' as AvatarLodLevel }, { loader })).rejects.toThrow();
     expect(loadAsync).not.toHaveBeenCalled();
+  });
+
+  it('attaches the meshopt decoder to a custom GLTFLoader that lacks one', async () => {
+    const { GLTFLoader: Loader } = await import('three/addons/loaders/GLTFLoader.js');
+    const custom = new Loader();
+    const spy = vi.spyOn(custom, 'setMeshoptDecoder');
+    const glb = buildFixtureGlb();
+    vi.spyOn(custom, 'loadAsync').mockImplementation(() => custom.parseAsync(glb, ''));
+    const avatar = await loadAvatar('/avatars/Female_Adult_01.low.glb', { loader: custom });
+    expect(spy).toHaveBeenCalledOnce();
+    expect((custom as GLTFLoader & { meshoptDecoder: unknown }).meshoptDecoder).toBeTruthy();
+    expect(avatar.skinnedMeshes.length).toBeGreaterThan(0);
+  });
+
+  it('keeps an existing meshopt decoder on a custom GLTFLoader', async () => {
+    const { GLTFLoader: Loader } = await import('three/addons/loaders/GLTFLoader.js');
+    const custom = new Loader();
+    const existing = { supported: true };
+    custom.setMeshoptDecoder(existing as never);
+    const spy = vi.spyOn(custom, 'setMeshoptDecoder');
+    const glb = buildFixtureGlb();
+    vi.spyOn(custom, 'loadAsync').mockImplementation(() => custom.parseAsync(glb, ''));
+    await loadAvatar('/avatars/Female_Adult_01.low.glb', { loader: custom });
+    expect(spy).not.toHaveBeenCalled();
+    expect((custom as GLTFLoader & { meshoptDecoder: unknown }).meshoptDecoder).toBe(existing);
   });
 });
 
@@ -322,5 +415,82 @@ describe('hair option', () => {
     avatarFromGltf(none.gltf, { hair: false });
     expect((none.head.material as Material).alphaTest).toBe(0);
     expect(none.head.renderOrder).toBe(0);
+  });
+
+  it('ignores undefined hair option values', async () => {
+    const { gltf, head } = await withBlendedHead();
+    avatarFromGltf(gltf, { hair: { alphaTest: undefined, renderOrder: undefined } });
+    expect((head.material as Material).alphaTest).toBe(0.02);
+    expect(head.renderOrder).toBe(1);
+  });
+});
+
+describe('wrapping a glTF again', () => {
+  async function withBitmaps() {
+    const { GLTFLoader: Loader } = await import('three/addons/loaders/GLTFLoader.js');
+    const gltf = await new Loader().parseAsync(buildFixtureGlb(), '');
+    const close = vi.fn();
+    const texture = new Texture({ width: 1, height: 1, close } as unknown as ImageBitmap);
+    gltf.scene.traverse((object) => {
+      const mesh = object as Mesh;
+      if (mesh.isMesh) (mesh.material as MeshStandardMaterial).map = texture;
+    });
+    return { gltf, close, texture };
+  }
+
+  it('throws a clear error after its last avatar was disposed', async () => {
+    const { gltf, close } = await withBitmaps();
+    avatarFromGltf(gltf).dispose();
+    expect(close).toHaveBeenCalled();
+    expect(() => avatarFromGltf(gltf)).toThrow(/consumed/);
+  });
+
+  it('can be wrapped again after dispose({ keepImages: true })', async () => {
+    const { gltf, close } = await withBitmaps();
+    avatarFromGltf(gltf).dispose({ keepImages: true });
+    expect(close).not.toHaveBeenCalled();
+    const again = avatarFromGltf(gltf);
+    expect(again.disposed).toBe(false);
+    again.dispose();
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('two scenes that share textures, wrapped apart, free them with the last', async () => {
+    const { gltf, close, texture } = await withBitmaps();
+    const freed = vi.fn();
+    texture.addEventListener('dispose', freed);
+    const first = avatarFromGltf(gltf);
+    const second = avatarFromGltf({ scene: cloneSkinned(gltf.scene) });
+    first.dispose();
+    expect(freed).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    second.dispose();
+    expect(freed).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('two scenes whose textures share one image, wrapped apart, close it with the last', async () => {
+    const { gltf, close, texture } = await withBitmaps();
+    const other = cloneSkinned(gltf.scene);
+    other.traverse((object) => {
+      const mesh = object as Mesh;
+      if (!mesh.isMesh) return;
+      const material = (mesh.material as MeshStandardMaterial).clone();
+      material.map = texture.clone(); // a new Texture on the same image
+      mesh.material = material;
+    });
+    const first = avatarFromGltf(gltf);
+    const second = avatarFromGltf({ scene: other });
+    first.dispose();
+    expect(close).not.toHaveBeenCalled();
+    second.dispose();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('can be wrapped again once the closed image was replaced', async () => {
+    const { gltf, texture } = await withBitmaps();
+    avatarFromGltf(gltf).dispose();
+    texture.image = { width: 1, height: 1, close: vi.fn() } as unknown as ImageBitmap;
+    expect(() => avatarFromGltf(gltf).dispose()).not.toThrow();
   });
 });

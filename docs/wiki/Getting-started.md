@@ -70,14 +70,13 @@ scene.add(avatar.scene);
 - The first argument is either an `AvatarRef` (`{ id, lod?, baseUrl? }`) or a plain URL. `lod` is `'high'`, `'mid'`, `'low'` or `'full'`, and defaults to `'mid'`: `loadAvatar({ id: 'Female_Adult_01', lod: 'full', baseUrl: '/avatars' })` loads `/avatars/Female_Adult_01.full.glb`.
 - `avatarUrl(ref)` gives you the URL without loading: `avatarUrl({ id: 'Male_Adult_01' })` is `'Male_Adult_01.mid.glb'`.
 - Options: `castShadow` and `receiveShadow` (set on every mesh), `onProgress` (passed to `GLTFLoader.loadAsync`) and `loader`.
-- To use your own `GLTFLoader` (with a `LoadingManager`, say), set the meshopt decoder on it first, because every converted file uses `EXT_meshopt_compression`:
+- To use your own `GLTFLoader` (with a `LoadingManager`, say), pass it as `{ loader }`; if it has no meshopt decoder, `loadAvatar` sets `MeshoptDecoder` on it for you (this changes your loader; a decoder you set yourself is kept):
 
 ```ts
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadAvatar } from 'rocketbox-threejs';
 
-const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
+const loader = new GLTFLoader(manager);
 const avatar = await loadAvatar({ id: 'Male_Adult_01' }, { loader });
 ```
 

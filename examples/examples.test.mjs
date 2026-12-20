@@ -145,6 +145,35 @@ test('CI runs this file and builds every Vite example both ways', () => {
   assert.match(ci, /name: Library \(typecheck, test, build\)\n/);
 });
 
+test('vite-library: ?renderer=webgpu switches to WebGPURenderer, the WebGL path stays as it was', () => {
+  const main = read('vite-library', 'main.js');
+  // three/webgpu only when asked for, so the WebGL page does not download it
+  assert.match(main, /RENDERER === 'webgpu' \|\| RENDERER === 'webgpu-webgl'\n\s+\? await import\('three\/webgpu'\)\.then\(/);
+  assert.doesNotMatch(main, /^import .* from 'three\/webgpu';$/m);
+  assert.match(main, /new GPU\.WebGPURenderer\(\{ antialias: true, forceWebGL: RENDERER === 'webgpu-webgl' \}\)/);
+  assert.match(main, /: new THREE\.WebGLRenderer\(\{ antialias: true \}\);/);
+  assert.match(main, /await renderer\.init\(\)\.catch\(/);
+  // each renderer's own PMREMGenerator
+  assert.match(main, /GPU \? new GPU\.PMREMGenerator\(renderer\) : new THREE\.PMREMGenerator\(renderer\)/);
+  // the smoke test reads which renderer drew
+  assert.match(main, /renderer: RENDERER_NAME/);
+});
+
+test('CI runs the renderer smoke test on the vite-library build', () => {
+  const ci = read('..', '.github', 'workflows', 'ci.yml');
+  const smoke = read('vite-library', 'smoke-test.mjs');
+  for (const mode of ['webgl', 'webgpu', 'webgpu-webgl']) assert.ok(smoke.includes(`'${mode}'`), `the smoke test skips ${mode}`);
+  const step = ci.match(
+    /- name: Renderer smoke test \(WebGLRenderer, WebGPURenderer\)\n\s+if: matrix\.example == 'vite-library'\n\s+timeout-minutes: \d+\n\s+run: node smoke-test\.mjs --no-webgpu\n/,
+  );
+  assert.ok(step, 'no smoke test step for vite-library');
+  // after the source build, which the smoke test serves
+  assert.ok(ci.indexOf(step[0]) > ci.indexOf('run: npm run build:source\n'));
+  assert.match(ci, /npx playwright install chromium --only-shell/);
+  // the root install it needs is cached with the example's
+  assert.match(ci, /cache-dependency-path: \|\n\s+examples\/\$\{\{ matrix\.example \}\}\/package-lock\.json\n\s+package-lock\.json\n/);
+});
+
 test('Dependabot watches the three examples and leaves the rocketbox-threejs pin alone', () => {
   const dependabot = read('..', '.github', 'dependabot.yml');
   assert.doesNotMatch(dependabot, /file:\.\.\/\.\.\/src/);
@@ -211,4 +240,19 @@ test('react-three-fiber: a failed load names the URL tried and the ?base= shortc
   const withBase = loadFailureLine(['https://example.test/Female_Adult_01.mid.glb'], true);
   assert.match(withBase, /Check the address/);
   assert.doesNotMatch(withBase, /Add \?base=/);
+});
+
+test('the plain examples join ?base= URLs like joinAssetUrl: query wins over the file name', () => {
+  // Regression for #241: building the URL by hand put a ?v=2 query between the folder and the file.
+  for (const example of ['plain-html/index.html', 'face-tracking/main.js']) {
+    const source = read(...example.split('/'));
+    const fn = source.match(/function joinAssetUrl\([\s\S]*?\n\s*}/);
+    assert.ok(fn, `no joinAssetUrl helper in ${example}`);
+    const call = runInNewContext(`${fn[0]}; joinAssetUrl`, {});
+    assert.equal(call('https://example.org/avatars/?v=2', 'a.glb'), 'https://example.org/avatars/a.glb?v=2');
+    assert.equal(call('https://example.org/avatars', 'a.glb'), 'https://example.org/avatars/a.glb');
+    assert.equal(call('./avatars/', 'a.glb'), './avatars/a.glb');
+    assert.equal(call('./avatars', 'a.glb'), './avatars/a.glb');
+    assert.equal(call('https://example.org/avatars/#frag', 'a.glb'), 'https://example.org/avatars/a.glb#frag');
+  }
 });
