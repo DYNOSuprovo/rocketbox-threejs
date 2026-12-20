@@ -14,7 +14,7 @@
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "rocketbox-threejs": "0.1.5",
+    "rocketbox-threejs": "0.2.0",
     "three": "0.187.0"
   },
   "devDependencies": {

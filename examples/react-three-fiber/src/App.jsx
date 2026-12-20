@@ -29,22 +29,25 @@ function useAvatarTemplate(id) {
   const [template, setTemplate] = useState(null);
   const [failedUrl, setFailedUrl] = useState(null);
   useEffect(() => {
-    let cancelled = false;
+    // Aborted on unmount or a new id: the download stops, and loadAvatar
+    // frees whatever arrives after the abort.
+    const abort = new AbortController();
     let loaded = null;
-    loadAvatar({ id, lod: 'mid', baseUrl: AVATAR_BASE })
+    loadAvatar({ id, lod: 'mid', baseUrl: AVATAR_BASE }, { signal: abort.signal })
       .then((avatar) => {
-        if (cancelled) return avatar.dispose(); // unmounted while loading
+        if (abort.signal.aborted) return avatar.dispose(); // finished just as it was cancelled
         // The alpha-blended hair and lashes are already set up by loadAvatar
         // (its `hair` option, on by default); every clone shares them.
         loaded = avatar;
         setTemplate(avatar);
       })
       .catch((error) => {
+        if (abort.signal.aborted) return; // cancelled, not failed
         console.error(`Could not load ${id}:`, error);
-        if (!cancelled) setFailedUrl(avatarUrl({ id, lod: 'mid', baseUrl: AVATAR_BASE }));
+        setFailedUrl(avatarUrl({ id, lod: 'mid', baseUrl: AVATAR_BASE }));
       });
     return () => {
-      cancelled = true;
+      abort.abort();
       loaded?.dispose();
       setTemplate(null);
       setFailedUrl(null);
