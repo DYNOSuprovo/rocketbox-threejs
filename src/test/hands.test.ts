@@ -188,13 +188,20 @@ describe('attachToHand', () => {
     expect(() => attachToHand(new Group(), new Object3D(), 'right')).toThrow(/no Bip01 R Hand bone/);
   });
 
-  it('refuses a grip whose numbers are not finite', () => {
+  it('refuses a malformed, incomplete, null, or non-finite grip without attaching', () => {
     const { root } = rig();
-    const bad = (grip: HandGrip) => () => attachToHand(root, new Object3D(), 'right', grip);
+    const bad = (grip: unknown) => () => attachToHand(root, new Object3D(), 'right', grip as HandGrip);
     expect(bad({ position: [0, Number.NaN, 0], rotation: [0, 0, 0] })).toThrow(RangeError);
     expect(bad({ position: [0, 0, 0], rotation: [0, Infinity, 0] })).toThrow(RangeError);
-    expect(bad({ position: [0, 0], rotation: [0, 0, 0] } as unknown as HandGrip)).not.toThrow();
-    expect(root.getObjectByName('right hand prop')).toBeDefined(); // only the last one, which had no bad number
+    expect(bad({ position: [0, 0, 0] })).toThrow(RangeError);
+    expect(bad({ rotation: [0, 0, 0] })).toThrow(RangeError);
+    expect(bad({ position: [0, 0], rotation: [0, 0, 0] })).toThrow(RangeError);
+    expect(bad({ position: [0, 0, 0, 0], rotation: [0, 0, 0] })).toThrow(RangeError);
+    expect(bad({ position: [0, 0, 0], rotation: [0, 0] })).toThrow(RangeError);
+    expect(bad({ position: [0, 0, 0], rotation: [0, 0, 0, 0] })).toThrow(RangeError);
+    expect(bad({ position: ['0', 0, 0], rotation: [0, 0, 0] })).toThrow(RangeError);
+    expect(bad(null)).toThrow(RangeError);
+    expect(root.getObjectByName('right hand prop')).toBeUndefined();
   });
 });
 
