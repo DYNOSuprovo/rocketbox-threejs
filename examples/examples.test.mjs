@@ -59,6 +59,49 @@ for (const name of VITE_EXAMPLES) {
   });
 }
 
+// The "## Versions" section of a README, the versions it names, by package.
+// "React 19.3.1" is react; "React Three Fiber" and "React DOM" are not.
+const README_VERSIONS = [
+  ['vite', /\bVite (\d+\.\d+\.\d+)/g],
+  ['react', /\bReact (\d+\.\d+\.\d+)/g],
+  ['three', /\bthree\.js (\d+\.\d+\.\d+)/g],
+  ['@vitejs/plugin-react', /`@vitejs\/plugin-react` (\d+\.\d+\.\d+)/g],
+];
+const readmeVersions = (...parts) => {
+  const section = read(...parts).match(/^## Versions\n([\s\S]*?)(?=^## |(?![\s\S]))/m);
+  if (!section) return null;
+  return README_VERSIONS.flatMap(([name, pattern]) =>
+    [...section[1].matchAll(pattern)].map((match) => [name, match[1]]),
+  );
+};
+const pinned = (name) => {
+  const pkg = JSON.parse(read(name, 'package.json'));
+  return { ...pkg.dependencies, ...pkg.devDependencies };
+};
+
+// Dependabot bumps package.json and the lockfile, not the README.
+for (const name of VITE_EXAMPLES) {
+  test(`${name}: the README's Versions section names the versions package.json pins`, () => {
+    const named = readmeVersions(name, 'README.md');
+    if (named === null) return; // no Versions section
+    assert.ok(named.length > 0, 'no versions found in its Versions section');
+    for (const [dependency, version] of named) {
+      assert.equal(version, pinned(name)[dependency], `README.md names ${dependency} ${version}`);
+    }
+  });
+}
+
+test('examples/README.md names the versions the Vite examples pin', () => {
+  const named = readmeVersions('README.md');
+  assert.ok(named?.length > 0, 'no versions found in its Versions section');
+  for (const [dependency, version] of named) {
+    for (const name of VITE_EXAMPLES) {
+      const wanted = pinned(name)[dependency];
+      if (wanted !== undefined) assert.equal(version, wanted, `README.md names ${dependency} ${version}, ${name} pins ${wanted}`);
+    }
+  }
+});
+
 test('the Pages workflow builds every Vite example in source mode', () => {
   const workflow = read('..', '.github', 'workflows', 'pages.yml');
   const loop = workflow.match(/for name in ([a-z -]+); do\n\s+\(\n\s+cd "examples\/\$name"\n[\s\S]*?\n\s+\)\n/);
