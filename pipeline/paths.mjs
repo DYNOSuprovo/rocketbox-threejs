@@ -20,6 +20,20 @@ export function jobCount(value) {
   return jobs;
 }
 
+/**
+ * `parse(argv)`, for a script's command line. A bad argument is a usage
+ * mistake, not a crash: it prints its message alone, without a stack, and
+ * exits 1. Errors after parsing keep their stack.
+ */
+export function parseCommandLine(parse, argv = process.argv.slice(2)) {
+  try {
+    return parse(argv);
+  } catch (err) {
+    console.error(`${err instanceof Error ? err.message : err} (see --help)`);
+    process.exit(1);
+  }
+}
+
 /** Throws unless `id` is a plain avatar id: letters, digits, `_` and `-`. */
 export function checkId(id, what = 'avatar id') {
   if (typeof id !== 'string' || !ID.test(id)) throw new Error(`invalid ${what}: ${JSON.stringify(id)}`);

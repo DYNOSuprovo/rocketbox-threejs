@@ -30,6 +30,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { flagValue, parseCommandLine } from '../pipeline/paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -130,11 +131,19 @@ export function manifest({ version, report, files, thumbnails, animations }) {
   };
 }
 
+const USAGE = `Usage: node demo/make-fixture.mjs [options]
+
+Build a small demo fixture from converted assets.
+--from <dir>  Source build output folder (default: out).
+--to <dir>    Destination fixture folder (default: demo/fixture).
+--help, -h    Show this message without reading or writing.`;
+
 export function parseArgs(argv) {
-  const args = { from: join(ROOT, 'out'), to: join(ROOT, 'demo', 'fixture') };
+  const args = { from: join(ROOT, 'out'), to: join(ROOT, 'demo', 'fixture'), help: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--from' && argv[i + 1]) args.from = resolve(argv[++i]);
-    else if (argv[i] === '--to' && argv[i + 1]) args.to = resolve(argv[++i]);
+    if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
+    else if (argv[i] === '--from') args.from = resolve(flagValue('--from', argv[++i]));
+    else if (argv[i] === '--to') args.to = resolve(flagValue('--to', argv[++i]));
     else throw new Error(`unknown argument ${argv[i]}`);
   }
   return args;
@@ -292,7 +301,11 @@ async function loadTools() {
 }
 
 async function main() {
-  const { from, to } = parseArgs(process.argv.slice(2));
+  const { from, to, help } = parseCommandLine(parseArgs);
+  if (help) {
+    console.log(USAGE);
+    return;
+  }
   const need = (path, hint) => {
     if (!existsSync(path)) throw new Error(`no ${path}: ${hint}`);
     return path;

@@ -54,13 +54,15 @@ import { findBlender, probeBlender } from './blender.mjs';
 import { COPYRIGHT, LICENSE } from './copyright.mjs';
 import { animationFiles } from './download-anims.mjs';
 import { closeRotationLoop, closeVectorLoop, rotationSeamDeg, vectorSeam } from './loop-seam.mjs';
-import { checkId, flagValue, inside, isMain, jobCount } from './paths.mjs';
+import { checkId, flagValue, inside, isMain, jobCount, parseCommandLine } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'out', 'animations');
 const SCRIPT = join(ROOT, 'pipeline', 'convert-anim.py');
-const args = isMain(import.meta.url) ? parseArgs(process.argv.slice(2)) : null;
-const shortlist = JSON.parse(readFileSync(join(ROOT, 'pipeline', 'clips.json'), 'utf8'));
+const args = isMain(import.meta.url) ? parseCommandLine(parseArgs) : null;
+let clipsJson;
+// Read on first use, so `--help` and a bad argument read nothing.
+const shortlist = () => (clipsJson ??= JSON.parse(readFileSync(join(ROOT, 'pipeline', 'clips.json'), 'utf8')));
 
 /** The avatar whose rig each skeleton's clips are transferred onto. */
 export const REFERENCE_RIGS = {
@@ -73,10 +75,20 @@ const HEAD = 'Bip01 Head';
 /** The most a packed loop may still be off at its seam, in degrees. */
 const MAX_PACKED_SEAM_DEG = 0.05;
 
+const USAGE = `Usage: node pipeline/build-anims.mjs [options]
+
+Convert the shortlisted clips with Blender and pack them into out/animations/.
+--only <clip>  Convert this clip only (refreshes its raw export, packs nothing).
+--jobs <n>     Blender processes, 1-4 (default: 4).
+--force        Convert again even when a raw export is up to date.
+--pack-only    Don't run Blender: pack the raw exports already in out/animations/raw/.
+--help, -h     Show this message without reading or writing.`;
+
 function parseArgs(argv) {
-  const args = { jobs: 4, force: false, only: null, packOnly: false };
+  const args = { jobs: 4, force: false, only: null, packOnly: false, help: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--jobs') args.jobs = Math.min(4, jobCount(argv[++i]));
+    if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
+    else if (argv[i] === '--jobs') args.jobs = Math.min(4, jobCount(argv[++i]));
     else if (argv[i] === '--force') args.force = true;
     else if (argv[i] === '--only') args.only = flagValue('--only', argv[++i]);
     else if (argv[i] === '--pack-only') args.packOnly = true;
@@ -517,7 +529,7 @@ async function pack(io, skeleton, entries) {
       rig: REFERENCE_RIGS[skeleton].split('/').pop(),
       restPelvisHeight,
       legLength: legLength(raws[0].raw),
-      fps: shortlist.fps,
+      fps: shortlist().fps,
     },
   });
   const file = `rocketbox-anims-${skeleton}.glb`;
@@ -535,7 +547,11 @@ async function pack(io, skeleton, entries) {
 }
 
 async function main() {
-  const clips = shortlist.clips.filter((c) => !args.only || c.name === args.only);
+  if (args.help) {
+    console.log(USAGE);
+    return;
+  }
+  const clips = shortlist().clips.filter((c) => !args.only || c.name === args.only);
   if (!clips.length) throw new Error('no clip matches --only');
   const files = animationFiles(clips);
   mkdirSync(OUT, { recursive: true });
@@ -579,7 +595,7 @@ async function main() {
     note: 'Rocketbox animation clips converted for the rocketbox-threejs avatars; see docs/phase3.md',
     copyright: COPYRIGHT,
     license: LICENSE,
-    fps: shortlist.fps,
+    fps: shortlist().fps,
     sourceBytes,
     skeletons: Object.fromEntries(
       Object.entries(sets).map(([k, s]) => [

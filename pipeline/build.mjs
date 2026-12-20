@@ -69,7 +69,7 @@ import { findBlender, probeBlender } from './blender.mjs';
 import { COPYRIGHT } from './copyright.mjs';
 import { avatarFiles } from './download.mjs';
 import { byCodeUnit } from './order.mjs';
-import { checkId, flagValue, inside, isMain, jobCount } from './paths.mjs';
+import { checkId, flagValue, inside, isMain, jobCount, parseCommandLine } from './paths.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(SCRIPT), '..');
@@ -78,8 +78,8 @@ const OUT = join(ROOT, 'out');
 const RAW = join(OUT, 'raw');
 const THUMBS = join(OUT, 'thumbs');
 const CONVERT = join(ROOT, 'pipeline', 'convert.py');
-const CATALOGUE = JSON.parse(readFileSync(join(ROOT, 'pipeline', 'avatars.json'), 'utf8'));
-const UPSTREAM = JSON.parse(readFileSync(join(ROOT, 'pipeline', 'upstream.json'), 'utf8'));
+// Read on first use, so `--help` and a bad argument read nothing.
+const readPipelineJson = (name) => JSON.parse(readFileSync(join(ROOT, 'pipeline', name), 'utf8'));
 
 const NOTICES = ['LICENSE-ROCKETBOX.md', 'CREDITS.md'];
 
@@ -114,19 +114,33 @@ const TEXTURE_FORMAT = 'webp';
 const QUALITY = { color: 85, normal: 90 };
 const THUMB_SIZE = 256;
 
+const USAGE = `Usage: node pipeline/build.mjs [options]
+
+Convert the downloaded avatars into WebGL-ready GLB files in out/.
+--only <id>        Build a single avatar by id.
+--category <name>  Build only the avatars in this category.
+--jobs <n>         Parallel workers (default: 4).
+--resume           Skip each step whose outputs are newer than its inputs.
+--skip-blender     Don't run Blender: optimise the exports already in out/raw/.
+--morphs <sets>    Face shapes to keep: all, or a comma list of
+                   arkit, visemes, facs, sranipal, extras (default: arkit,visemes).
+--worker <id>      Internal: optimise one avatar (used by the build itself).
+--help, -h         Show this message without reading or writing.`;
+
 export function parseArgs(argv) {
   const args = {
     skipBlender: false, only: null, category: null, jobs: 4, resume: false,
-    morphs: DEFAULT_MORPHS, worker: null,
+    morphs: DEFAULT_MORPHS, worker: null, help: false,
   };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--skip-blender') args.skipBlender = true;
+    if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
+    else if (argv[i] === '--skip-blender') args.skipBlender = true;
     else if (argv[i] === '--only') args.only = checkId(flagValue('--only', argv[++i]));
     else if (argv[i] === '--category') args.category = flagValue('--category', argv[++i]).toLowerCase();
     else if (argv[i] === '--jobs') args.jobs = jobCount(argv[++i]);
     else if (argv[i] === '--resume') args.resume = true;
-    else if (argv[i] === '--morphs') args.morphs = parseMorphs(argv[++i]);
-    else if (argv[i] === '--worker') args.worker = checkId(argv[++i]);
+    else if (argv[i] === '--morphs') args.morphs = parseMorphs(flagValue('--morphs', argv[++i]));
+    else if (argv[i] === '--worker') args.worker = checkId(flagValue('--worker', argv[++i]));
     else throw new Error(`unknown argument ${argv[i]}`);
   }
   return args;
@@ -146,7 +160,7 @@ function parseMorphs(value) {
 const sameMorphs = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function avatarList() {
-  return CATALOGUE.avatars.map((a) => ({
+  return readPipelineJson('avatars.json').avatars.map((a) => ({
     name: checkId(a.id),
     folder: a.path.replace(/^Assets\/Avatars\//, ''),
     category: a.category,
@@ -647,7 +661,11 @@ function totals(entries) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
+  const args = parseCommandLine(parseArgs);
+  if (args.help) {
+    console.log(USAGE);
+    return;
+  }
   if (args.worker) return worker(args.worker, args.morphs);
 
   const all = avatarList();
@@ -801,8 +819,9 @@ async function main() {
   const keptStale = (previous.stale ?? [])
     .filter((f) => built.has(f.name) && !rebuilt.has(f.name) && !newStale.some((n) => n.name === f.name));
   const morphSets = [...new Set(entries.map((e) => JSON.stringify(e.morphs)))];
+  const { repository, commit } = readPipelineJson('avatars.json');
   const report = {
-    upstream: { repository: CATALOGUE.repository, commit: CATALOGUE.commit, trial: UPSTREAM.trial },
+    upstream: { repository, commit, trial: readPipelineJson('upstream.json').trial },
     copyright: COPYRIGHT,
     textureFormat: TEXTURE_FORMAT,
     // Per avatar in each entry; here when all agree.

@@ -27,7 +27,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertFreeSpace, downloadFile, pendingBytes, topLevelError } from './download-file.mjs';
 import { hashFile } from './download.mjs';
-import { checkId, flagValue, inside, isMain, jobCount } from './paths.mjs';
+import { checkId, flagValue, inside, isMain, jobCount, parseCommandLine } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, 'cache', 'Animations');
@@ -35,10 +35,20 @@ const readCatalogue = () => JSON.parse(readFileSync(join(ROOT, 'pipeline', 'anim
 const readShortlist = () => JSON.parse(readFileSync(join(ROOT, 'pipeline', 'clips.json'), 'utf8'));
 export const SKELETONS = { female: 'f', male: 'm' };
 
+const USAGE = `Usage: node pipeline/download-anims.mjs [options]
+
+Download animation FBX files into cache/.
+--only <clip>     Download a single animation clip.
+--jobs <n>        Parallel downloads (default: 4).
+--check           Verify cached files without downloading.
+--no-space-check  Skip free disk space check.
+--help, -h        Show this message without reading or writing.`;
+
 function parseArgs(argv) {
-  const args = { only: null, jobs: 4, check: false, noSpaceCheck: false };
+  const args = { only: null, jobs: 4, check: false, noSpaceCheck: false, help: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--only') args.only = flagValue('--only', argv[++i]);
+    if (argv[i] === '--help' || argv[i] === '-h') args.help = true;
+    else if (argv[i] === '--only') args.only = flagValue('--only', argv[++i]);
     else if (argv[i] === '--check') args.check = true;
     else if (argv[i] === '--no-space-check') args.noSpaceCheck = true;
     else if (argv[i] === '--jobs') args.jobs = jobCount(argv[++i]);
@@ -124,7 +134,11 @@ async function mapLimit(items, limit, fn) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
+  const args = parseCommandLine(parseArgs);
+  if (args.help) {
+    console.log(USAGE);
+    return;
+  }
   const catalogue = readCatalogue();
   const shortlist = readShortlist();
   const { repository, commit } = catalogue;
