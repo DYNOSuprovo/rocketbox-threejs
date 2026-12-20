@@ -200,6 +200,9 @@ describe('attachToHand', () => {
     expect(bad({ position: [0, 0, 0], rotation: [0, 0] })).toThrow(RangeError);
     expect(bad({ position: [0, 0, 0], rotation: [0, 0, 0, 0] })).toThrow(RangeError);
     expect(bad({ position: ['0', 0, 0], rotation: [0, 0, 0] })).toThrow(RangeError);
+    expect(bad({ position: new Array(3), rotation: [0, 0, 0] })).toThrow(RangeError);
+    // eslint-disable-next-line no-sparse-arrays
+    expect(bad({ position: [0, 0, 0], rotation: [0, , 0] })).toThrow(RangeError);
     expect(bad(null)).toThrow(RangeError);
     expect(root.getObjectByName('right hand prop')).toBeUndefined();
   });

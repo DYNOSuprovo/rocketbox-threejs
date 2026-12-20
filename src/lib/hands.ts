@@ -120,7 +120,8 @@ function gripMatrix(handBone: Object3D, hand: Hand, grip: HandGrip | null): Matr
 
 /** True when `value` is an array of exactly three finite numbers. */
 function isFiniteVec3(value: unknown): value is readonly [number, number, number] {
-  return Array.isArray(value) && value.length === 3 && value.every((n) => typeof n === 'number' && Number.isFinite(n));
+  // by index, not every(): every() skips the holes of a sparse array
+  return Array.isArray(value) && value.length === 3 && [0, 1, 2].every((i) => Number.isFinite(value[i]));
 }
 
 /**
