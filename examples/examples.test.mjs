@@ -246,7 +246,7 @@ test('the plain examples join ?base= URLs like joinAssetUrl: query wins over the
   // Regression for #241: building the URL by hand put a ?v=2 query between the folder and the file.
   for (const example of ['plain-html/index.html', 'face-tracking/main.js']) {
     const source = read(...example.split('/'));
-    const fn = source.match(/function joinAssetUrl\([\s\S]*?\n}/);
+    const fn = source.match(/function joinAssetUrl\([\s\S]*?\n\s*}/);
     assert.ok(fn, `no joinAssetUrl helper in ${example}`);
     const call = runInNewContext(`${fn[0]}; joinAssetUrl`, {});
     assert.equal(call('https://example.org/avatars/?v=2', 'a.glb'), 'https://example.org/avatars/a.glb?v=2');

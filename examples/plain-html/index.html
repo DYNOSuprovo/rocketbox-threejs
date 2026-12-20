@@ -62,15 +62,17 @@
       // Where the .glb files are served from. Override with ?base=<url>, for
       // example ?base=http://localhost:8080/ when serving the build's out/ folder.
       const AVATAR_BASE = new URLSearchParams(location.search).get('base') ?? './avatars/';
-// Same rule as joinAssetUrl in src/lib/asset-url.ts: add the slash to the path and
-// put a ?query/#hash suffix back after the file name. A query in ?base= must not end up
-// inside the file name.
-function joinAssetUrl(base, file) {
-  const suffix = base.search(/[?#]/);
-  const path = suffix < 0 ? base : base.slice(0, suffix);
-  const separator = path === '' || path.endsWith('/') ? '' : '/';
-  return path + separator + file + base.slice(path.length);
-}
+
+      // Same rule as joinAssetUrl in src/lib/asset-url.ts: add the slash to the path and
+      // put a ?query/#hash suffix back after the file name. A query in ?base= must not end up
+      // inside the file name.
+      function joinAssetUrl(base, file) {
+        const suffix = base.search(/[?#]/);
+        const path = suffix < 0 ? base : base.slice(0, suffix);
+        const separator = path === '' || path.endsWith('/') ? '' : '/';
+        return path + separator + file + base.slice(path.length);
+      }
+
       const AVATAR = 'Female_Adult_01';
       const LEVEL = 'mid'; // mid, low, high or full
 
@@ -101,7 +103,7 @@ function joinAssetUrl(base, file) {
       const status = document.getElementById('status');
       let gltf;
       try {
-        gltf = await loader.loadAsync(`${joinAssetUrl(AVATAR_BASE, `${AVATAR}.${LEVEL}.glb`)}`);
+        gltf = await loader.loadAsync(joinAssetUrl(AVATAR_BASE, `${AVATAR}.${LEVEL}.glb`));
       } catch (error) {
         status.textContent = `Could not load ${AVATAR}: ${error.message ?? error}`;
         throw error;

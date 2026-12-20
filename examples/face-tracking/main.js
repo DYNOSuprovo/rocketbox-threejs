@@ -91,7 +91,7 @@ addEventListener('resize', () => {
 // --- avatar -------------------------------------------------------------------
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const gltf = await loader.loadAsync(`${joinAssetUrl(AVATAR_BASE, `${AVATAR}.mid.glb`)}`).catch((error) => {
+const gltf = await loader.loadAsync(joinAssetUrl(AVATAR_BASE, `${AVATAR}.mid.glb`)).catch((error) => {
   status.textContent = `Could not load ${AVATAR}: ${error.message ?? error}`;
   throw error;
 });
