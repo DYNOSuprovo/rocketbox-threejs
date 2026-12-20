@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
+New features for the library, the pipeline, the demo and the examples, with many fixes from outside contributors: facial expressions by name, objects in the hand, clips that say where they leave the avatar so it can sit on a chair you placed, loads you can cancel, one default loader for avatars and clip sets with progress, a lot less GPU memory for two avatars, clearer errors for wrong arguments in the library and the pipeline, and a demo that saves a picture and offers a direct download with a plain three.js example. The clip files and four avatars are rebuilt for this release.
+
 ### Added
 
 - The demo lets you download the selected avatar and copy a plain three.js example with the file's full URL. Both follow the selected level of detail. Thanks to [@kumailx051](https://github.com/kumailx051) ([#255](https://github.com/ch-bas/rocketbox-threejs/pull/255), [#45](https://github.com/ch-bas/rocketbox-threejs/issues/45)).
@@ -205,7 +209,8 @@ The first release: all 115 Microsoft Rocketbox avatars as optimised glTF, in fou
 - Demo: URL parameters (`anim`, `inplace`, `animTime`, `view`) apply to the avatar they open, not to every later one; `inplace` takes 0, false, off or no; a finished play-once clip replays on a second click.
 - Samples fall back to the child's gender for the clip set.
 
-[Unreleased]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.5...v0.2.0
 [0.1.5]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/ch-bas/rocketbox-threejs/compare/v0.1.2...v0.1.3
