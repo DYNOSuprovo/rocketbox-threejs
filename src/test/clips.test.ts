@@ -104,9 +104,7 @@ describe('clip info', () => {
     expect(clipSetUrl('female', { baseUrl: '/anims/' })).toBe('/anims/rocketbox-anims-female.glb');
     expect(clipSetUrl('male', { baseUrl: '' })).toBe('rocketbox-anims-male.glb');
     expect(clipSetUrl('female', {})).toBe('./animations/rocketbox-anims-female.glb');
-    expect(clipSetUrl('female', { baseUrl: undefined } as unknown as { baseUrl?: string })).toBe(
-      './animations/rocketbox-anims-female.glb',
-    );
+    expect(clipSetUrl('female', { baseUrl: undefined })).toBe('./animations/rocketbox-anims-female.glb');
   });
 
   it('reads the stored info and refuses clips from elsewhere', () => {
@@ -624,7 +622,10 @@ describe('loadClipSet', () => {
 
     const lateProgress = vi.fn();
     await loadClipSet(url, { loader, onProgress: lateProgress });
+    // a call after the set loaded keeps no listener: a stray event reaches nobody
+    emit(event2);
     expect(lateProgress).not.toHaveBeenCalled();
+    expect(secondProgress).toHaveBeenCalledTimes(2);
   });
 
   it('uses defaultAvatarLoader when none is given and clears its cache entry', async () => {

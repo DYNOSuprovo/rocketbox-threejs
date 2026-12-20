@@ -41,9 +41,9 @@ export interface AvatarRef {
  */
 export interface HairOptions {
   /** `material.alphaTest` for each alpha-blended material. Default 0.02. */
-  alphaTest?: number;
+  alphaTest?: number | undefined;
   /** `renderOrder` for each mesh with an alpha-blended material. Default 1. */
-  renderOrder?: number;
+  renderOrder?: number | undefined;
 }
 
 export interface AvatarOptions {
@@ -60,7 +60,7 @@ export interface AvatarOptions {
   hair?: HairOptions | false;
 }
 
-const HAIR_DEFAULTS: Required<HairOptions> = { alphaTest: 0.02, renderOrder: 1 };
+const HAIR_DEFAULTS: { readonly alphaTest: number; readonly renderOrder: number } = { alphaTest: 0.02, renderOrder: 1 };
 
 /** Applies the hair settings to every mesh whose material is alpha-blended. */
 function applyHair(scene: Object3D, hair: HairOptions): void {

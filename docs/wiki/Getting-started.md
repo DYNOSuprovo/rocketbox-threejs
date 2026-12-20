@@ -74,10 +74,9 @@ scene.add(avatar.scene);
 
 ```ts
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { loadAvatar } from 'rocketbox-threejs';
 
-const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
+const loader = new GLTFLoader(manager);
 const avatar = await loadAvatar({ id: 'Male_Adult_01' }, { loader });
 ```
 

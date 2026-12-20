@@ -434,6 +434,8 @@ interface SharedLoad {
   waiting: number;
   /** Active progress listeners for callers sharing this download. */
   progress: Set<(event: ProgressEvent) => void>;
+  /** True once the load resolved or failed: later calls add no listener. */
+  settled: boolean;
 }
 
 const clipSets = new WeakMap<GLTFLoader, Map<string, SharedLoad>>();
@@ -473,13 +475,16 @@ export async function loadClipSet(url: string, options: LoadClipSetOptions = {})
       controller,
       waiting: 0,
       progress,
+      settled: false,
     };
     entry.promise.then(
       () => {
+        entry.settled = true;
         entry.controller = null;
         entry.progress.clear();
       },
       () => {
+        entry.settled = true;
         entry.controller = null;
         entry.progress.clear();
         if (cache.get(url) === entry) cache.delete(url);
@@ -490,7 +495,7 @@ export async function loadClipSet(url: string, options: LoadClipSetOptions = {})
   const shared = load;
   // Wrap each callback so two calls passing the same function each get events
   // and aborting one only removes its own subscription.
-  const listener = onProgress && shared.progress ? (event: ProgressEvent) => onProgress(event) : undefined;
+  const listener = onProgress && !shared.settled ? (event: ProgressEvent) => onProgress(event) : undefined;
   if (listener) shared.progress.add(listener);
   if (!signal || !shared.controller) {
     if (!signal) shared.controller = null;

@@ -2,15 +2,7 @@ import { DataTexture, type Material, type Mesh, MeshStandardMaterial, Scene, typ
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  Avatar,
-  type AvatarLodLevel,
-  avatarFromGltf,
-  avatarUrl,
-  boneKey,
-  type HairOptions,
-  loadAvatar,
-} from '../lib/index.js';
+import { Avatar, type AvatarLodLevel, avatarFromGltf, avatarUrl, boneKey, loadAvatar } from '../lib/index.js';
 import { buildFixtureGlb, FIXTURE_BONES, loadFixture } from './fixture.js';
 
 describe('avatarUrl', () => {
@@ -360,7 +352,7 @@ describe('hair option', () => {
 
   it('ignores undefined hair option values', async () => {
     const { gltf, head } = await withBlendedHead();
-    avatarFromGltf(gltf, { hair: { alphaTest: undefined, renderOrder: undefined } as unknown as HairOptions });
+    avatarFromGltf(gltf, { hair: { alphaTest: undefined, renderOrder: undefined } });
     expect((head.material as Material).alphaTest).toBe(0.02);
     expect(head.renderOrder).toBe(1);
   });
