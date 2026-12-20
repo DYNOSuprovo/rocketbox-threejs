@@ -48,6 +48,33 @@ describe('avatarLod', () => {
     expect(avatarLod(camera, mid, { mid, low }, { low: 50, hysteresis: 0 })).toBe('mid');
   });
 
+  it.each([
+    ['5', 'the string "5"'],
+    [undefined, 'undefined'],
+    [null, 'null'],
+    [{}, 'an object without low'],
+  ] as const)('identifies an invalid distance argument: %j', (value, description) => {
+    const mid = new Group();
+    const low = new Group();
+    // @ts-expect-error JavaScript callers may supply an invalid distance.
+    const call = () => avatarLod(new PerspectiveCamera(), mid, { mid, low }, value);
+    expect(call).toThrow(TypeError);
+    expect(call).toThrow(`rocketbox-threejs: avatarLod expected a number or an object with low, got ${description}`);
+  });
+
+  it.each([
+    ['5', 'the string "5"'],
+    [null, 'null'],
+    [undefined, 'undefined'],
+  ] as const)('refuses a low that is not a number: %j', (value, description) => {
+    const mid = new Group();
+    const low = new Group();
+    // @ts-expect-error JavaScript callers may supply an invalid low.
+    const call = () => avatarLod(new PerspectiveCamera(), mid, { mid, low }, { low: value });
+    expect(call).toThrow(TypeError);
+    expect(call).toThrow(`rocketbox-threejs: avatarLod expected low to be a number, got ${description}`);
+  });
+
   it('rejects a negative or NaN distance and clamps the band', () => {
     const mid = new Group();
     const low = new Group();

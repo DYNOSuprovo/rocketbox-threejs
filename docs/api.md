@@ -492,7 +492,7 @@ Shows the `mid` or the `low` copy of an avatar by its distance to the camera and
 
 Each copy keeps its own skeleton: animate both, or the one showing.
 
-`avatarLod` sets `visible` on both copies on every call, so to hide the avatar, hide the group they sit in, not the copies. A negative or NaN distance throws a `RangeError` (`Infinity` keeps the `mid` copy), and `hysteresis` is clamped to 0 to 0.9.
+`avatarLod` sets `visible` on both copies on every call, so to hide the avatar, hide the group they sit in, not the copies. Passing neither a number nor an object with a numeric `low` (a string from an input field, say) throws a `TypeError`. A negative or NaN distance throws a `RangeError` (`Infinity` keeps the `mid` copy), and `hysteresis` is clamped to 0 to 0.9.
 
 ## `boneKey`
 
