@@ -10,6 +10,14 @@ import { faceFraming } from './framing.js';
 const AVATAR_BASE = new URLSearchParams(location.search).get('base') ?? './avatars/';
 const AVATAR = 'Male_Adult_01';
 
+// Same rule as joinAssetUrl in src/lib/asset-url.ts: add the slash to the path and
+// put a ?query/#hash suffix back after the file name.
+function joinAssetUrl(base, file) {
+  const suffix = base.search(/[?#]/);
+  const path = suffix < 0 ? base : base.slice(0, suffix);
+  const separator = path === '' || path.endsWith('/') ? '' : '/';
+  return path + separator + file + base.slice(path.length);
+}
 // MediaPipe Tasks Vision from its CDN, pinned, loaded only when the camera starts.
 const MEDIAPIPE_VERSION = '1.4.0';
 const MEDIAPIPE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}`;
@@ -83,7 +91,7 @@ addEventListener('resize', () => {
 // --- avatar -------------------------------------------------------------------
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const gltf = await loader.loadAsync(`${AVATAR_BASE.replace(/\/?$/, '/')}${AVATAR}.mid.glb`).catch((error) => {
+const gltf = await loader.loadAsync(`${joinAssetUrl(AVATAR_BASE, `${AVATAR}.mid.glb`)}`).catch((error) => {
   status.textContent = `Could not load ${AVATAR}: ${error.message ?? error}`;
   throw error;
 });
