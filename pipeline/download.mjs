@@ -26,25 +26,19 @@ import { mkdir, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertFreeSpace, downloadFile, pendingBytes, topLevelError } from './download-file.mjs';
-import { checkId, inside, isMain } from './paths.mjs';
+import { checkId, flagValue, inside, isMain, jobCount } from './paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = join(ROOT, 'cache');
-const catalogue = JSON.parse(readFileSync(join(ROOT, 'pipeline', 'avatars.json'), 'utf8'));
-const { repository, commit } = catalogue;
-const HOSTS = [
-  `https://raw.githubusercontent.com/${repository}/${commit}/`,
-  `https://media.githubusercontent.com/media/${repository}/${commit}/`,
-];
 
 function parseArgs(argv) {
   const args = { only: null, category: null, jobs: 6, check: false, noSpaceCheck: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--only') args.only = checkId(argv[++i]);
+    if (argv[i] === '--only') args.only = checkId(flagValue('--only', argv[++i]));
     else if (argv[i] === '--check') args.check = true;
     else if (argv[i] === '--no-space-check') args.noSpaceCheck = true;
-    else if (argv[i] === '--category') args.category = argv[++i]?.toLowerCase();
-    else if (argv[i] === '--jobs') args.jobs = Math.max(1, Number(argv[++i]) || 1);
+    else if (argv[i] === '--category') args.category = flagValue('--category', argv[++i]).toLowerCase();
+    else if (argv[i] === '--jobs') args.jobs = jobCount(argv[++i]);
     else throw new Error(`unknown argument ${argv[i]}`);
   }
   return args;
@@ -138,6 +132,12 @@ async function check(files, jobs) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  const catalogue = JSON.parse(readFileSync(join(ROOT, 'pipeline', 'avatars.json'), 'utf8'));
+  const { repository, commit } = catalogue;
+  const hosts = [
+    `https://raw.githubusercontent.com/${repository}/${commit}/`,
+    `https://media.githubusercontent.com/media/${repository}/${commit}/`,
+  ];
   const avatars = catalogue.avatars
     .filter((a) => !args.only || a.id === args.only)
     .filter((a) => !args.category || a.category === args.category);
@@ -158,7 +158,7 @@ async function main() {
   const t0 = Date.now();
   await mapLimit(files, args.jobs, async (file) => {
     try {
-      counts[await downloadFile(file, { hosts: HOSTS, verify, isValid })]++;
+      counts[await downloadFile(file, { hosts, verify, isValid })]++;
     } catch (err) {
       failed.push({ file: file.remote, error: String(err.message ?? err) });
     }

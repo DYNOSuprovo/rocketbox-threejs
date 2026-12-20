@@ -68,7 +68,7 @@ import sharp from 'sharp';
 import { findBlender, probeBlender } from './blender.mjs';
 import { COPYRIGHT } from './copyright.mjs';
 import { avatarFiles } from './download.mjs';
-import { checkId, inside, isMain } from './paths.mjs';
+import { checkId, flagValue, inside, isMain, jobCount } from './paths.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(SCRIPT), '..');
@@ -120,9 +120,9 @@ function parseArgs(argv) {
   };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--skip-blender') args.skipBlender = true;
-    else if (argv[i] === '--only') args.only = checkId(argv[++i]);
-    else if (argv[i] === '--category') args.category = argv[++i]?.toLowerCase();
-    else if (argv[i] === '--jobs') args.jobs = Math.max(1, Number(argv[++i]) || 1);
+    else if (argv[i] === '--only') args.only = checkId(flagValue('--only', argv[++i]));
+    else if (argv[i] === '--category') args.category = flagValue('--category', argv[++i]).toLowerCase();
+    else if (argv[i] === '--jobs') args.jobs = jobCount(argv[++i]);
     else if (argv[i] === '--resume') args.resume = true;
     else if (argv[i] === '--morphs') args.morphs = parseMorphs(argv[++i]);
     else if (argv[i] === '--worker') args.worker = checkId(argv[++i]);
