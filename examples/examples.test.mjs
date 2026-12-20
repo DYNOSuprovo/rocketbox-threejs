@@ -241,3 +241,18 @@ test('react-three-fiber: a failed load names the URL tried and the ?base= shortc
   assert.match(withBase, /Check the address/);
   assert.doesNotMatch(withBase, /Add \?base=/);
 });
+
+test('the plain examples join ?base= URLs like joinAssetUrl: query wins over the file name', () => {
+  // Regression for #241: building the URL by hand put a ?v=2 query between the folder and the file.
+  for (const example of ['plain-html/index.html', 'face-tracking/main.js']) {
+    const source = read(...example.split('/'));
+    const fn = source.match(/function joinAssetUrl\([\s\S]*?\n}/);
+    assert.ok(fn, `no joinAssetUrl helper in ${example}`);
+    const call = runInNewContext(`${fn[0]}; joinAssetUrl`, {});
+    assert.equal(call('https://example.org/avatars/?v=2', 'a.glb'), 'https://example.org/avatars/a.glb?v=2');
+    assert.equal(call('https://example.org/avatars', 'a.glb'), 'https://example.org/avatars/a.glb');
+    assert.equal(call('./avatars/', 'a.glb'), './avatars/a.glb');
+    assert.equal(call('./avatars', 'a.glb'), './avatars/a.glb');
+    assert.equal(call('https://example.org/avatars/#frag', 'a.glb'), 'https://example.org/avatars/a.glb#frag');
+  }
+});
