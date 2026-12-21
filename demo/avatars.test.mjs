@@ -148,6 +148,40 @@ test('snippet uses the typed ref for every level', () => {
   assert.match(snippet('Male_Adult_01', 'high'), /loadAvatar\(\{ id: 'Male_Adult_01', lod: 'high'/);
 });
 
+test('snippet plays the clip shown in the viewer, from the skeleton the viewer chose', () => {
+  const code = snippet('Male_Child_01', 'mid', { clip: 'wave', skeleton: 'male' });
+  assert.ok(code.includes("import { AvatarAnimator, clipSetUrl, loadAvatar, loadClipSet } from 'rocketbox-threejs';"));
+  assert.ok(code.includes("const clips = await loadClipSet(clipSetUrl('male', '/animations/'));"));
+  assert.ok(code.includes('const animator = new AvatarAnimator(avatar);'));
+  assert.ok(code.includes("animator.play(clips.clipFor('wave', avatar));"));
+  assert.ok(code.includes('// every frame: animator.update(delta);'));
+  assert.ok(code.includes('animator.dispose();'));
+  assert.match(snippet('Female_Adult_01', 'low', { clip: 'sit_down_chair', skeleton: 'female' }),
+    /clipSetUrl\('female', '\/animations\/'\)[\s\S]*clipFor\('sit_down_chair', avatar\)/);
+});
+
+test('snippet holds the clip in place when the viewer does', () => {
+  assert.ok(snippet('Male_Adult_01', 'mid', { clip: 'walk', skeleton: 'male', inPlace: true })
+    .includes("animator.play(clips.clipFor('walk', avatar), { inPlace: true });"));
+  assert.ok(snippet('Male_Adult_01', 'mid', { clip: 'walk', skeleton: 'male', inPlace: false })
+    .includes("animator.play(clips.clipFor('walk', avatar));"));
+  assert.doesNotMatch(snippet('Male_Adult_01', 'mid', { clip: 'idle', skeleton: 'male', inPlace: true }), /inPlace/);
+});
+
+test('snippet with idle or no clip is the plain load', () => {
+  const plain = snippet('Male_Adult_01', 'mid');
+  assert.equal(snippet('Male_Adult_01', 'mid', { clip: 'idle', skeleton: 'male' }), plain);
+  assert.equal(snippet('Male_Adult_01', 'mid', {}), plain);
+  assert.doesNotMatch(plain, /AvatarAnimator|loadClipSet/);
+});
+
+test('snippet with a clip parses as a module', async () => {
+  const code = snippet('Male_Adult_01', 'mid', { clip: 'wave', skeleton: 'male' });
+  // The imports cannot resolve here: replace them, so only the syntax is checked.
+  const body = code.replace(/^import .*$/gm, '');
+  assert.doesNotThrow(() => new Function(`return async () => {${body}}`));
+});
+
 test('plain three.js snippet loads the exact file with meshopt and no Rocketbox dependency', () => {
   const url = "https://example.org/demo/Chris's%20Avatar.full.glb";
   const code = threeSnippet(url);

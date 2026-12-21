@@ -6,9 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The demo viewer's rocketbox-threejs code now plays the clip you picked in the Animation card, from the clip set the viewer uses for that avatar (children get the set of their gender). With `idle` it is the same code as before. Thanks to [@ezherulutas](https://github.com/ezherulutas) ([#271](https://github.com/ch-bas/rocketbox-threejs/pull/271), [#262](https://github.com/ch-bas/rocketbox-threejs/issues/262)).
+
 ### Fixed
 
 - Importing the package no longer compiles the meshopt WebAssembly decoder: three's `MeshoptDecoder` is loaded with a dynamic `import()` on first use of the default loader (or of a loader `loadAvatar`/`loadClipSet` attaches it to), so pages that only import helpers, and pages whose CSP forbids WebAssembly, meet no decoder until a compressed file is decoded ([#54](https://github.com/ch-bas/rocketbox-threejs/issues/54)).
+- `setMorph` throws a `TypeError` for a weight that is not a number (a string, `undefined`, `null`) and a `RangeError` for `NaN`, naming the shape, instead of storing it in the mesh's influences where it breaks the morphed vertices. Weights below 0 and above 1 still work. Thanks to [@ezherulutas](https://github.com/ezherulutas) ([#268](https://github.com/ch-bas/rocketbox-threejs/pull/268), [#264](https://github.com/ch-bas/rocketbox-threejs/issues/264)).
+- `demo/build.mjs` (`npm run demo:build`), `demo/make-fixture.mjs` and `demo/test-site.mjs` run when started through a symlinked path instead of silently exiting 0; they use the shared `isMain` helper in `pipeline/paths.mjs`, as the pipeline scripts do. Thanks to [@ezherulutas](https://github.com/ezherulutas) ([#269](https://github.com/ch-bas/rocketbox-threejs/pull/269), [#263](https://github.com/ch-bas/rocketbox-threejs/issues/263)).
+- Demo: a direct link to an avatar is counted as that avatar at its level, not as a gallery visit. Thanks to [@Aman-Jangid](https://github.com/Aman-Jangid) ([#276](https://github.com/ch-bas/rocketbox-threejs/pull/276), [#82](https://github.com/ch-bas/rocketbox-threejs/issues/82)).
+- The demo clears the previous avatar and its stats if the next load fails. You can retry the avatar or the gallery, and a message explains when animations are missing. Thanks to [@Valexander7](https://github.com/Valexander7) ([#274](https://github.com/ch-bas/rocketbox-threejs/pull/274), [#34](https://github.com/ch-bas/rocketbox-threejs/issues/34)).
+- The demo explains when WebGL is unavailable or interrupted and restores the lighting when the 3D view returns. Thanks to [@Valexander7](https://github.com/Valexander7) ([#275](https://github.com/ch-bas/rocketbox-threejs/pull/275), [#83](https://github.com/ch-bas/rocketbox-threejs/issues/83)).
 
 ## [0.2.0] - 2026-12-20
 

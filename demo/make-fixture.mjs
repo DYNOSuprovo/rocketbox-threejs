@@ -28,9 +28,9 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { flagValue, parseCommandLine } from '../pipeline/paths.mjs';
+import { flagValue, isMain, parseCommandLine } from '../pipeline/paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -422,7 +422,7 @@ async function main() {
   put('index.json', Buffer.from(`${JSON.stringify(index, null, 2)}\n`));
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (isMain(import.meta.url)) {
   main().catch((err) => {
     console.error(err.message ?? err);
     process.exit(1);

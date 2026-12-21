@@ -34,7 +34,9 @@
         }
       }, true);
       window.goatcounter = {
-        path: (p) => (location.hash.toLowerCase() === '#examples' && !new URLSearchParams(location.search).has('avatar') ? 'examples' : p),
+        // Wait for the catalogue before counting a direct avatar link.
+        no_onload: new URLSearchParams(location.search).has('avatar'),
+        path: (p) => (location.hash.toLowerCase() === '#examples' ? 'examples' : p),
       };
     </script>
     <script data-goatcounter="https://rocketbox-three.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
@@ -204,6 +206,7 @@
             </div>
             <p id="progress-text">Loading…</p>
           </div>
+          <p class="error" id="context-lost" role="status" hidden>The 3D view was interrupted. Waiting for the browser to restore it.</p>
           <p class="error" id="error" role="alert" hidden></p>
         </div>
 
@@ -233,6 +236,7 @@
             </label>
           </div>
 
+          <p id="anim-error" class="muted" role="status" hidden>Animations could not load for this avatar.</p>
           <details class="card" id="anim-card" open>
             <summary>Animation</summary>
             <div class="chips" id="anim-cats" role="radiogroup" aria-label="Animation category"></div>
@@ -275,7 +279,7 @@
               <button class="btn btn-small" type="button" id="copy">Copy</button>
               <pre tabindex="0" aria-label="Code to load this avatar"><code id="snippet"></code></pre>
             </div>
-            <p class="hint" id="rocketbox-hint">Serve the <code>.glb</code> files from <code>/avatars/</code>, or change the path.</p>
+            <p class="hint" id="rocketbox-hint">Serve the <code>.glb</code> files from <code>/avatars/</code><span id="anim-hint" hidden> and the clip sets from <code>/animations/</code></span>, or change the path.</p>
             <p class="hint" id="three-hint" hidden>Loads the avatar directly from this site using only <code>three</code>.</p>
           </details>
 

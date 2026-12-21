@@ -85,6 +85,7 @@ Das Thumbs-Archiv enthält für jeden Avatar ein WebP-Vorschaubild mit 256 × 14
 - **Korrigierte Materialien.** Farb-Maps ohne Einfärbung, Haarkarten, die nicht mehr wie Glas glänzen, Körper und Kopf nie transparent, Roughness aus den Specular-Maps abgeleitet.
 - **Gemeinsame Animationen.** 25 Clips (Idle, Gehen, Sitzen, Gesten, Alltagshandlungen) für beide Skelette, in zwei Dateien mit 1.32 und 1.46 MB. Sie laufen auf allen 115 Avataren, auch auf den Kindern.
 - **Ein schlanker Loader** (`rocketbox-threejs`, TypeScript, keine Abhängigkeiten außer three.js): Laden per Name, Blendshapes per Name setzen, Clips mit Überblendung und Gehen auf der Stelle abspielen, Clips an jeden Körper anpassen, Detailstufen nach Entfernung wechseln und gemeinsam genutzte GPU-Ressourcen sicher freigeben.
+- **[Mimik, Gegenstände und Sitzen](#mimik-gegenstände-und-sitzen).** Zwischen sieben Gesichtsausdrücken überblenden, eine Tasse in eine bewegte Hand legen oder eine Sitzanimation an einem Stuhl in Ihrer Szene ausrichten.
 
 ## Die Avatare
 
@@ -268,6 +269,21 @@ if (walk) {
 `AvatarAnimator` spielt auch jeden anderen `AnimationClip` ab, dessen Spuren die Biped-Bone-Namen verwenden (`Bip01 Pelvis` oder `Bip01_Pelvis`, …). `Timer` ersetzt `Clock`, das three.js r183 als veraltet markiert (es gibt eine Warnung aus). `Timer` gehört seit r179 zu `three`: Mit r160 bis r178 importieren Sie ihn stattdessen aus `three/addons/misc/Timer.js`, und vor r174 lassen Sie auch `timer.connect(document)` weg, denn das erledigt diese Version von selbst.
 
 Der Animator hält außerdem die Bounding Sphere jedes Meshes um den Körper, während ein Clip ihn bewegt; ein Avatar, der sich von seinem Startpunkt entfernt, wird also auch dort noch gezeichnet und beim Picking getroffen; `bounds: false` schaltet das ab ([so funktioniert es](docs/api.md#bounds-and-culling)).
+
+### Mimik, Gegenstände und Sitzen
+
+[`FaceExpression`](docs/api.md#face-expressions) setzt einen Gesichtsausdruck per Name und blendet zwischen den Ausdrücken über:
+
+```ts
+import { FaceExpression } from 'rocketbox-threejs';
+const face = new FaceExpression(avatar);
+face.set('happy', { fade: 0 });
+```
+
+Um in das Lächeln überzublenden, lassen Sie `{ fade: 0 }` weg und rufen `face.update(delta)` zusammen mit `animator.update(delta)` in der Schleife oben auf.
+
+- [Objekte in der Hand](docs/wiki/Rig-and-animation.md#objects-in-the-hand) zeigt, wie `clipProps` für einen Clip die Hand und den Griff wählt und wie `attachToHand` Ihren Gegenstand der Hand folgen lässt.
+- [An einem Stuhl sitzen](docs/wiki/Rig-and-animation.md#sit-at-a-chair) zeigt, wie `startForEnd` die Stelle findet, an der der Avatar stehen muss, damit seine Hüfte am Ende des Clips auf der Sitzfläche landet, und wie `placementAfter` den nächsten Clip (das Aufstehen) dort beginnen lässt, wo der vorige endete.
 
 ### Detailstufen wechseln
 

@@ -51,4 +51,4 @@ The `.glb` files are in the [release zips](https://github.com/ch-bas/rocketbox-t
 
 ## Versions
 
-React 19.3.1, React Three Fiber 9.8.2, three.js 0.187.0, Vite 8.4.2. React Three Fiber 9.8 still uses `THREE.Clock` internally, so three 0.187 logs a deprecation warning once; it is harmless.
+React 19.3.1, React Three Fiber 9.8.2, three.js 0.187.0, Vite 8.4.4. React Three Fiber 9.8 still uses `THREE.Clock` internally, so three 0.187 logs a deprecation warning once; it is harmless.

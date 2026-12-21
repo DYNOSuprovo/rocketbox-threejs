@@ -85,6 +85,7 @@ thumbs 压缩包为每个虚拟形象提供一张 256 × 144 px、透明背景�
 - **修正后的材质。** 颜色贴图不再被染色，头发面片不再像玻璃一样反光，身体和头部始终不透明，粗糙度由高光贴图推导而来。
 - **共享动画。** 两套骨骼各有 25 个片段（待机、行走、坐下、手势、日常动作），分别存放在 1.32 MB 和 1.46 MB 的两个文件中。它们可在全部 115 个虚拟形象上播放，儿童也包括在内。
 - **轻量加载器**（`rocketbox-threejs`，TypeScript，除 three.js 外无其他依赖）：按名称加载，按名称设置面部形态键，以交叉淡入淡出和原地行走方式播放片段，让片段适配每个身体，根据距离切换细节层级，并安全释放共享的 GPU 资源。
+- **[表情、道具与坐姿](#表情道具与坐姿)。** 在七种表情之间淡入淡出，把杯子放进正在运动的手中，或让坐下动画对准场景中的椅子。
 
 ## 虚拟形象
 
@@ -268,6 +269,21 @@ if (walk) {
 `AvatarAnimator` 也能播放其他任何轨道使用 Biped 骨骼名称（`Bip01 Pelvis` 或 `Bip01_Pelvis` 等）的 `AnimationClip`。`Timer` 取代了 `Clock`，后者在 three.js r183 中已被弃用（会输出警告）。`Timer` 从 r179 起属于 `three`：在 r160 到 r178 上，请改从 `three/addons/misc/Timer.js` 导入；在 r174 之前还要去掉 `timer.connect(document)`，那些版本会自动处理。
 
 动画器还会在片段移动身体时，让每个网格的包围球始终围绕身体，因此从起始位置走开的虚拟形象仍会在所在位置被绘制和拾取；`bounds: false` 可关闭此行为（[原理](docs/api.md#bounds-and-culling)）。
+
+### 表情、道具与坐姿
+
+[`FaceExpression`](docs/api.md#face-expressions) 按名称设置表情，并在表情之间淡入淡出：
+
+```ts
+import { FaceExpression } from 'rocketbox-threejs';
+const face = new FaceExpression(avatar);
+face.set('happy', { fade: 0 });
+```
+
+若要淡入到微笑，请省略 `{ fade: 0 }`，并在上面的循环中与 `animator.update(delta)` 一起调用 `face.update(delta)`。
+
+- [手中的物体](docs/wiki/Rig-and-animation.md#objects-in-the-hand) 介绍 `clipProps` 如何为片段选择手和握法，以及 `attachToHand` 如何让你的道具跟随手部。
+- [坐到椅子上](docs/wiki/Rig-and-animation.md#sit-at-a-chair) 介绍 `startForEnd` 如何找出虚拟形象应站立的位置，使片段结束时臀部正好落在座面上，以及 `placementAfter` 如何让下一个片段（起身）从上一个片段结束的位置开始。
 
 ### 切换细节层级
 

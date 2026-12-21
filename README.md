@@ -85,6 +85,7 @@ The thumbs zip holds a 256 × 144 WebP thumbnail of each avatar, on a transparen
 - **Fixed materials.** Colour maps no longer tinted, hair cards that do not shine like glass, body and head never transparent, roughness derived from the specular maps.
 - **Shared animations.** 25 clips (idles, walks, sitting, gestures, everyday actions) for both skeletons, in two files of 1.32 and 1.46 MB. They play on all 115 avatars, children included.
 - **A small loader** (`rocketbox-threejs`, TypeScript, no dependencies beyond three.js): load by name, set face shapes by name, play clips with crossfades and in-place walking, fit clips to each body, switch detail levels by distance, and dispose shared GPU resources safely.
+- **[Expressions, props and seating](#expressions-props-and-seating).** Fade between seven expressions, put a cup in a moving hand or line up a sitting animation with a chair in your scene.
 
 ## The avatars
 
@@ -268,6 +269,21 @@ if (walk) {
 `AvatarAnimator` also plays any other `AnimationClip` whose tracks use the Biped bone names (`Bip01 Pelvis` or `Bip01_Pelvis`, …). `Timer` replaces `Clock`, which three.js deprecates since r183 (it logs a warning). It is part of `three` since r179: on r160 to r178, import it from `three/addons/misc/Timer.js` instead, and before r174 also leave out `timer.connect(document)`, which that version does by itself.
 
 The animator also keeps each mesh's bounding sphere around the body while a clip moves it, so an avatar that walks away from where it started is still drawn and picked there; `bounds: false` turns that off ([how](docs/api.md#bounds-and-culling)).
+
+### Expressions, props and seating
+
+[`FaceExpression`](docs/api.md#face-expressions) sets a named expression and fades between them:
+
+```ts
+import { FaceExpression } from 'rocketbox-threejs';
+const face = new FaceExpression(avatar);
+face.set('happy', { fade: 0 });
+```
+
+To fade into the smile, omit `{ fade: 0 }` and call `face.update(delta)` alongside `animator.update(delta)` in the loop above.
+
+- [Objects in the hand](docs/wiki/Rig-and-animation.md#objects-in-the-hand) shows how `clipProps` picks the hand and grip for a clip and `attachToHand` makes your prop follow the hand.
+- [Sit at a chair](docs/wiki/Rig-and-animation.md#sit-at-a-chair) shows how `startForEnd` finds where the avatar should stand so its hips land on the seat when the clip ends, and `placementAfter` starts the next clip (getting up) where that one ended.
 
 ### Switch detail levels
 

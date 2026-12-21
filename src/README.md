@@ -12,7 +12,10 @@ Load the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)
 
 - **Load by name**: `loadAvatar({ id, lod, baseUrl })` returns the scene, the bones and the face shapes.
 - **Face shapes by name**: the 52 ARKit shapes (`AK_…`), ready for face tracking.
+- **Expressions**: [`FaceExpression`](https://github.com/ch-bas/rocketbox-threejs/blob/main/docs/api.md#face-expressions) fades between seven named expressions or custom mixes of shapes.
 - **25 shared clips**: idle, walk, sit, talk, wave, phone and more, fitted to each body, with crossfades and in-place walking.
+- **Hand props**: [`attachToHand`](https://github.com/ch-bas/rocketbox-threejs/blob/main/docs/api.md#hands-and-props) keeps a phone or cup in the avatar's hand as it moves.
+- **Seating**: [`startForEnd`](https://github.com/ch-bas/rocketbox-threejs/blob/main/docs/api.md#startforendclip-target) finds where the avatar should stand and which way to face so it sits on your chair.
 - **Detail levels**: `high`, `mid`, `low` and `full`, switched by distance with `avatarLod`.
 - **Copies and clean-up**: `clone()` shares the GPU data, `dispose()` frees it with the last user.
 - **Small and typed**: TypeScript types included, no dependencies beyond three.js (r160 or later).

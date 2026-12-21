@@ -85,6 +85,7 @@ Zip thumbs berisi thumbnail WebP 256 × 144 px untuk setiap avatar, dengan latar
 - **Material yang diperbaiki.** Color map tidak lagi berwarna rona, kartu rambut tidak lagi berkilau seperti kaca, tubuh dan kepala tidak pernah transparan, dan roughness diturunkan dari specular map.
 - **Animasi bersama.** 25 klip (idle, berjalan, duduk, gestur, aktivitas sehari-hari) untuk kedua kerangka, dalam dua berkas berukuran 1.32 dan 1.46 MB. Klip ini dapat diputar pada seluruh 115 avatar, termasuk anak-anak.
 - **Loader ringkas** (`rocketbox-threejs`, TypeScript, tanpa dependensi selain three.js): memuat berdasarkan nama, mengatur bentuk wajah berdasarkan nama, memutar klip dengan crossfade dan berjalan di tempat, menyesuaikan klip dengan setiap tubuh, berganti level detail berdasarkan jarak, serta melepaskan sumber daya GPU bersama dengan aman.
+- **[Ekspresi, properti, dan duduk](#ekspresi-properti-dan-duduk).** Berpindah di antara tujuh ekspresi dengan fade, letakkan cangkir di tangan yang bergerak, atau selaraskan animasi duduk dengan kursi di scene Anda.
 
 ## Avatar
 
@@ -268,6 +269,21 @@ if (walk) {
 `AvatarAnimator` juga dapat memutar `AnimationClip` lain yang track-nya menggunakan nama tulang Biped (`Bip01 Pelvis` atau `Bip01_Pelvis`, …). `Timer` menggantikan `Clock`, yang dinyatakan usang di three.js r183 (dan memunculkan peringatan). `Timer` menjadi bagian dari `three` sejak r179: pada r160 sampai r178, impor dari `three/addons/misc/Timer.js`, dan sebelum r174 hapus juga `timer.connect(document)`, karena versi itu melakukannya sendiri.
 
 Animator juga menjaga bounding sphere setiap mesh tetap di sekitar tubuh selama klip menggerakkannya, sehingga avatar yang berjalan menjauh dari titik awalnya tetap digambar dan dapat dipilih di sana; `bounds: false` menonaktifkannya ([caranya](docs/api.md#bounds-and-culling)).
+
+### Ekspresi, properti, dan duduk
+
+[`FaceExpression`](docs/api.md#face-expressions) mengatur ekspresi berdasarkan nama dan berpindah di antaranya dengan fade:
+
+```ts
+import { FaceExpression } from 'rocketbox-threejs';
+const face = new FaceExpression(avatar);
+face.set('happy', { fade: 0 });
+```
+
+Untuk beralih ke senyum dengan fade, hilangkan `{ fade: 0 }` dan panggil `face.update(delta)` bersama `animator.update(delta)` di loop di atas.
+
+- [Benda di tangan](docs/wiki/Rig-and-animation.md#objects-in-the-hand) menunjukkan cara `clipProps` memilih tangan dan genggaman untuk sebuah klip, dan cara `attachToHand` membuat properti Anda mengikuti tangan.
+- [Duduk di kursi](docs/wiki/Rig-and-animation.md#sit-at-a-chair) menunjukkan cara `startForEnd` menemukan tempat avatar harus berdiri agar pinggulnya mendarat di dudukan saat klip berakhir, dan cara `placementAfter` memulai klip berikutnya (berdiri) di tempat klip tersebut berakhir.
 
 ### Berganti level detail
 

@@ -85,6 +85,7 @@ thumbs の zip には、各アバターの 256 × 144 px の WebP サムネイ�
 - **修正済みのマテリアル。** カラーマップに色が乗らなくなり、ヘアカードはガラスのように光らず、体と頭が透けることはなく、ラフネスはスペキュラマップから算出しています。
 - **共通アニメーション。** 両スケルトン向けに 25 個のクリップ（待機、歩行、着席、ジェスチャー、日常動作）を、1.32 MB と 1.46 MB の 2 ファイルにまとめています。子どもを含む 115 体すべてのアバターで再生できます。
 - **小さなローダー**（`rocketbox-threejs`、TypeScript、three.js 以外の依存なし）：名前による読み込み、名前によるフェイスシェイプの設定、クロスフェードやその場歩行でのクリップ再生、体格に合わせたクリップの調整、距離に応じた詳細レベルの切り替え、共有 GPU リソースの安全な解放ができます。
+- **[表情、小道具、着席](#表情小道具着席)。** 7 種類の表情をフェードで切り替えたり、動く手にカップを持たせたり、座るアニメーションをシーン内の椅子に合わせたりできます。
 
 ## アバター
 
@@ -268,6 +269,21 @@ if (walk) {
 `AvatarAnimator` は、トラックが Biped のボーン名（`Bip01 Pelvis` や `Bip01_Pelvis` など）を使っていれば、ほかの `AnimationClip` も再生できます。`Timer` は `Clock` の代わりです。`Clock` は three.js r183 で非推奨になりました（警告が出力されます）。`Timer` は r179 から `three` に含まれています。r160 から r178 では `three/addons/misc/Timer.js` からインポートしてください。r174 より前では `timer.connect(document)` も省きます（そのバージョンでは自動的に行われます）。
 
 アニメーターは、クリップが体を動かしている間、各メッシュのバウンディングスフィアを体の周りに保ちます。そのため、開始位置から歩いて離れたアバターも、その場所で描画され、ピックできます。`bounds: false` でこの動作を無効にできます（[仕組み](docs/api.md#bounds-and-culling)）。
+
+### 表情、小道具、着席
+
+[`FaceExpression`](docs/api.md#face-expressions) は名前で表情を設定し、表情どうしをフェードで切り替えます。
+
+```ts
+import { FaceExpression } from 'rocketbox-threejs';
+const face = new FaceExpression(avatar);
+face.set('happy', { fade: 0 });
+```
+
+笑顔へフェードさせるには、`{ fade: 0 }` を省き、上のループで `animator.update(delta)` と一緒に `face.update(delta)` を呼び出します。
+
+- [手に持つ物](docs/wiki/Rig-and-animation.md#objects-in-the-hand) では、`clipProps` がクリップに合わせて手と握り方を選ぶ方法と、`attachToHand` で小道具を手に追従させる方法を説明しています。
+- [椅子に座る](docs/wiki/Rig-and-animation.md#sit-at-a-chair) では、クリップの終わりに腰が座面に収まるよう `startForEnd` でアバターが立つべき位置を求める方法と、`placementAfter` で次のクリップ（立ち上がり）をそのクリップが終わった位置から始める方法を説明しています。
 
 ### 詳細レベルを切り替える
 

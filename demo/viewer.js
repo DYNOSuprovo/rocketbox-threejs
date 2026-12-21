@@ -52,9 +52,9 @@ const fmtMB = (n) => `${(n / 1024 / 1024).toFixed(2)} MB`;
 
 /**
  * Creates the viewer. `avatars` are the gallery's records, `navigate(href)`
- * changes the URL and re-routes, `avatarTags(a)` makes the tag chips.
+ * changes the URL and re-routes.
  */
-export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
+export function createViewer({ avatars, navigate, viewerHref }) {
   // The query of the page the viewer opened on: `shot` (screenshots) is read
   // once, for the renderer. Everything else comes from each load's own URL
   // (`params`, set by show), so it does not stick to later avatars.
@@ -70,11 +70,18 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  scene.environment = pmrem.fromScene(room, 0.04).texture;
-  room.dispose();
-  pmrem.dispose();
+  // A restored context has the textures again, but not the pixels rendered into them.
+  let environment;
+  function buildEnvironment() {
+    environment?.dispose();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    environment = pmrem.fromScene(room, 0.04);
+    scene.environment = environment.texture;
+    room.dispose();
+    pmrem.dispose();
+  }
+  buildEnvironment();
 
   const key = new THREE.DirectionalLight();
   key.position.set(1.5, 3, 2.5);
@@ -133,6 +140,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   // ---------- state ----------
 
   let current = null; // { avatar, record, lod }
+  let refreshSnippet = () => {}; // rewrites the code box for the avatar shown
   let shown = null; // { record, lod } last asked for
   let loadToken = 0;
   let morphNames = [];
@@ -410,6 +418,7 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     const radio = document.getElementById(`clip-${name}`);
     if (radio && !radio.checked) radio.checked = true;
     playClip({ restart: true });
+    refreshSnippet();
   }
 
   /** Sets up the clips for a freshly loaded avatar. */
@@ -465,8 +474,6 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   }
 
   function buildHeader(record, lod) {
-    $('viewer-title').textContent = record.name;
-    $('viewer-tags').replaceChildren(...avatarTags(record));
     const seg = $('lods');
     const hadFocus = seg.contains(document.activeElement);
     seg.replaceChildren();
@@ -527,12 +534,15 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     // The link resolves the file against the demo's own path, including on GitHub Pages.
     function updateSnippet() {
       const plain = $('loader-three').checked;
-      $('snippet').textContent = plain ? threeSnippet(download.href) : snippet(record.id, lod);
+      const clip = current?.record === record && current.animator ? { clip: anim.clip, skeleton: current.skeleton, inPlace: anim.inPlace } : {};
+      $('snippet').textContent = plain ? threeSnippet(download.href) : snippet(record.id, lod, clip);
+      $('anim-hint').hidden = !clip.clip || clip.clip === 'idle';
       $('rocketbox-hint').hidden = plain;
       $('three-hint').hidden = !plain;
       $('copy').textContent = 'Copy';
     }
     $('loaders').onchange = updateSnippet;
+    refreshSnippet = updateSnippet;
     updateSnippet();
   }
 
@@ -574,8 +584,20 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     controls.update();
   }
 
+  function clearAvatar() {
+    landFade();
+    face = null;
+    dropProps();
+    if (current) {
+      current.animator?.dispose();
+      current.avatar.dispose();
+    }
+    current = null;
+  }
+
   async function load(record, lod) {
     $('picture').disabled = true;
+    $('anim-error').hidden = true;
     const token = ++loadToken;
     loadParams = params;
     document.body.dataset.ready = '';
@@ -599,9 +621,21 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       if (token !== loadToken) return;
       shown = null; // so asking again retries
       setLoading(null);
+      clearAvatar();
+      $('stats').replaceChildren();
+      $('anim-card').hidden = true;
+      $('face-card').hidden = true;
+      if (talking) setTalking(false);
+      $('talk').disabled = true;
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn btn-small';
+      retry.textContent = 'Try again';
+      retry.addEventListener('click', () => navigate(location.href, { replace: true }));
       const box = $('error');
-      box.textContent = `Could not load ${record.id} (${lod}): ${err.message ?? err}`;
+      box.replaceChildren(`Could not load ${record.id} (${lod}): ${err?.message ?? err} `, retry);
       box.hidden = false;
+      if (document.body.dataset.view === 'viewer') retry.focus({ preventScroll: true });
       document.body.dataset.ready = 'error';
       throw err;
     }
@@ -630,15 +664,12 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       avatar.dispose();
       return;
     }
-    landFade();
-    face = null;
-    dropProps();
-    if (current) {
-      current.animator?.dispose();
-      current.avatar.dispose();
-    }
+    clearAvatar();
     scene.add(avatar.scene);
     current = { avatar, record, lod, ...clips };
+    refreshSnippet();
+    $('talk').disabled = false;
+    $('anim-error').hidden = !!clips;
     $('anim-card').hidden = !clips;
     if (clips) {
       buildAnimPanel(clips.set);
@@ -665,8 +696,8 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     if (picked !== 'neutral' && picked !== 'custom') setExpression(picked, 0);
     if (talking) setTalking(true);
     showStats(record, lod, avatar, performance.now() - t0);
-    renderer.compile(scene, camera);
-    $('picture').disabled = false;
+    if (!interrupted) renderer.compile(scene, camera);
+    $('picture').disabled = interrupted;
     setLoading(null);
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -724,7 +755,27 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
 
   // ---------- loop ----------
 
+  // Three.js installs its own handlers first, so the renderer is ready again on restore.
+  let interrupted = false;
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    interrupted = true;
+    $('context-lost').hidden = false;
+    $('picture').disabled = true;
+    dialog.close();
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    // The old target belonged to the lost context: drop it without disposing.
+    environment = null;
+    buildEnvironment();
+    interrupted = false;
+    $('context-lost').hidden = true;
+    $('picture').disabled = !current || !$('loading').hidden || !$('error').hidden;
+    lastTick = seconds();
+  });
+
   function tick() {
+    if (interrupted) return;
     // The display density can change without a resize event.
     const pixelRatio = Math.min(devicePixelRatio, 2);
     if (renderer.getPixelRatio() !== pixelRatio) {

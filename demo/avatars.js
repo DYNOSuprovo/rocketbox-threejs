@@ -298,11 +298,28 @@ export const TALK_SEQUENCE = [
 
 const q = (s) => `'${s}'`;
 
-/** A copy-paste snippet that loads this avatar with the library. */
-export function snippet(id, lod) {
+/**
+ * A copy-paste snippet that loads this avatar with the library. With a `clip`
+ * other than idle it also plays that clip, from the clip set of `skeleton`
+ * (the set the viewer chose: children get the one of their gender), held in
+ * place when `inPlace` is set, as the viewer's In place switch does.
+ */
+export function snippet(id, lod, { clip = 'idle', skeleton = 'female', inPlace = false } = {}) {
   const load = `const avatar = await loadAvatar({ id: ${q(id)}, lod: ${q(lod)}, baseUrl: '/avatars/' });`;
+  const playing = clip !== 'idle';
+  const names = playing ? 'AvatarAnimator, clipSetUrl, loadAvatar, loadClipSet' : 'loadAvatar';
+  const play = playing
+    ? `
+
+// The clip shown in the viewer.
+const clips = await loadClipSet(clipSetUrl(${q(skeleton)}, '/animations/'));
+const animator = new AvatarAnimator(avatar);
+animator.play(clips.clipFor(${q(clip)}, avatar)${inPlace ? ', { inPlace: true }' : ''});
+// every frame: animator.update(delta);`
+    : '';
+  const free = playing ? 'animator.dispose();\navatar.dispose();' : 'avatar.dispose();';
   return `import * as THREE from 'three';
-import { loadAvatar } from 'rocketbox-threejs';
+import { ${names} } from 'rocketbox-threejs';
 
 const scene = new THREE.Scene();
 ${load}
@@ -310,10 +327,10 @@ scene.add(avatar.scene);
 
 // Face shapes: ARKit and visemes, by name.
 avatar.setMorph('AK_25_JawOpen', 0.3);
-avatar.setMorph('AA_VI_13_O', 0.6);
+avatar.setMorph('AA_VI_13_O', 0.6);${play}
 
 // When you are done: frees its geometry, materials and textures.
-avatar.dispose();`;
+${free}`;
 }
 
 /** The same avatar straight from the demo, with no rocketbox-threejs dependency. */

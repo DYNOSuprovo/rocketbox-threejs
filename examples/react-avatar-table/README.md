@@ -93,4 +93,4 @@ The base URL is, in order: `?base=<url>` on the page URL, the `VITE_AVATAR_BASE`
 
 ## Versions
 
-React 19.3.1, three.js 0.187.0, Vite 8.4.2, `@vitejs/plugin-react` 6.3.1, TypeScript 7.0.2. No UI library: the ejected FrontFamily files are plain React with inline styles, and the rest is plain CSS (`src/styles.css`).
+React 19.3.1, three.js 0.187.0, Vite 8.4.4, `@vitejs/plugin-react` 6.3.1, TypeScript 7.0.2. No UI library: the ejected FrontFamily files are plain React with inline styles, and the rest is plain CSS (`src/styles.css`).

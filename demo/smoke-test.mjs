@@ -171,6 +171,16 @@ try {
   const direct = await browser.newContext();
   try {
     await direct.route((url) => url.origin !== origin, (route) => route.fulfill({ body: '' }));
+    // Capture visits locally. Simulate the automatic page view unless the
+    // app defers it until the avatar and its level have been resolved.
+    await direct.route('https://gc.zgo.at/count.js', (route) => route.fulfill({
+      contentType: 'application/javascript',
+      body: `
+        window.visits = [];
+        window.goatcounter.count = (visit) => window.visits.push(visit);
+        if (!window.goatcounter.no_onload) window.goatcounter.count({});
+      `,
+    }));
     let resumeModel;
     const pendingModel = new Promise((resolve) => { resumeModel = resolve; });
     await direct.route('**/*.glb', async (route) => {
@@ -182,6 +192,12 @@ try {
       const modelStarted = page.waitForRequest('**/*.glb');
       await page.goto(new URL(`?avatar=${encodeURIComponent(id)}`, base).href, { waitUntil: 'domcontentloaded' });
       await modelStarted;
+      await page.waitForLoadState('load');
+      const visits = await page.evaluate(() => window.visits);
+      const path = new URL(base).pathname + `?avatar=${id}&lod=mid`;
+      const title = `${id.replace(/_/g, ' ')} (mid) · rocketbox-threejs`;
+      check('a direct link counts the resolved avatar once', visits.length === 1 &&
+        visits[0].path === path && visits[0].title === title, JSON.stringify(visits));
       await page.locator('#home-link').click();
       await page.waitForFunction(() => document.body.dataset.view === 'gallery');
       check('returning to the gallery while a direct-linked model loads keeps the interactive chrome',

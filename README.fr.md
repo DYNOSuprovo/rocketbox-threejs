@@ -85,6 +85,7 @@ L’archive thumbs contient une vignette WebP de 256 × 144 px pour chaque avata
 - **Des matériaux corrigés.** Des textures de couleur qui ne sont plus teintées, des cartes de cheveux qui ne brillent plus comme du verre, un corps et une tête jamais transparents, une rugosité dérivée des maps spéculaires.
 - **Des animations partagées.** 25 clips (attente, marche, position assise, gestes, actions du quotidien) pour les deux squelettes, dans deux fichiers de 1.32 et 1.46 MB. Ils fonctionnent sur les 115 avatars, enfants compris.
 - **Un chargeur léger** (`rocketbox-threejs`, TypeScript, aucune dépendance hormis three.js) : chargement par nom, blendshapes par nom, lecture de clips avec fondus enchaînés et marche sur place, adaptation des clips à chaque morphologie, changement de niveau de détail selon la distance, et libération sûre des ressources GPU partagées.
+- **[Expressions, objets et position assise](#expressions-objets-et-position-assise).** Passez en fondu d’une expression à l’autre parmi sept, placez une tasse dans une main en mouvement ou alignez une animation assise sur une chaise de votre scène.
 
 ## Les avatars
 
@@ -268,6 +269,21 @@ if (walk) {
 `AvatarAnimator` joue aussi tout autre `AnimationClip` dont les pistes utilisent les noms d’os Biped (`Bip01 Pelvis` ou `Bip01_Pelvis`, …). `Timer` remplace `Clock`, que three.js r183 déclare obsolète (il affiche un avertissement). `Timer` fait partie de `three` depuis r179 : de r160 à r178, importez-le plutôt depuis `three/addons/misc/Timer.js`, et avant r174, retirez aussi `timer.connect(document)`, que cette version fait d’elle-même.
 
 L’animateur maintient aussi la sphère englobante de chaque maillage autour du corps pendant qu’un clip le déplace : un avatar qui s’éloigne de son point de départ reste donc dessiné et sélectionnable là où il se trouve ; `bounds: false` désactive ce comportement ([comment](docs/api.md#bounds-and-culling)).
+
+### Expressions, objets et position assise
+
+[`FaceExpression`](docs/api.md#face-expressions) applique une expression par son nom et passe de l’une à l’autre en fondu :
+
+```ts
+import { FaceExpression } from 'rocketbox-threejs';
+const face = new FaceExpression(avatar);
+face.set('happy', { fade: 0 });
+```
+
+Pour arriver au sourire en fondu, omettez `{ fade: 0 }` et appelez `face.update(delta)` avec `animator.update(delta)` dans la boucle ci-dessus.
+
+- [Objets dans la main](docs/wiki/Rig-and-animation.md#objects-in-the-hand) montre comment `clipProps` choisit la main et la prise pour un clip, et comment `attachToHand` fait suivre la main à votre objet.
+- [S’asseoir sur une chaise](docs/wiki/Rig-and-animation.md#sit-at-a-chair) montre comment `startForEnd` trouve où l’avatar doit se tenir pour que ses hanches arrivent sur l’assise à la fin du clip, et comment `placementAfter` démarre le clip suivant (se lever) là où le précédent s’est terminé.
 
 ### Changer de niveau de détail
 

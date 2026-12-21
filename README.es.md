@@ -85,6 +85,7 @@ El zip de thumbs contiene una miniatura WebP de 256 × 144 px de cada avatar, co
 - **Materiales corregidos.** Mapas de color sin tinte, tarjetas de pelo que ya no brillan como el cristal, cuerpo y cabeza nunca transparentes, y rugosidad derivada de los mapas especulares.
 - **Animaciones compartidas.** 25 clips (reposo, caminar, sentarse, gestos, acciones cotidianas) para ambos esqueletos, en dos archivos de 1.32 y 1.46 MB. Funcionan en los 115 avatares, incluidos los niños.
 - **Un cargador ligero** (`rocketbox-threejs`, TypeScript, sin más dependencias que three.js): carga por nombre, blendshapes por nombre, reproducción de clips con fundidos cruzados y caminar en el sitio, ajuste de los clips a cada cuerpo, cambio de nivel de detalle según la distancia y liberación segura de los recursos de GPU compartidos.
+- **[Expresiones, objetos y asientos](#expresiones-objetos-y-asientos).** Haz fundidos entre siete expresiones, pon una taza en una mano que se mueve o alinea una animación de sentarse con una silla de tu escena.
 
 ## Los avatares
 
@@ -268,6 +269,21 @@ if (walk) {
 `AvatarAnimator` también reproduce cualquier otro `AnimationClip` cuyas pistas usen los nombres de huesos de Biped (`Bip01 Pelvis` o `Bip01_Pelvis`, …). `Timer` sustituye a `Clock`, que three.js r183 marca como obsoleto (muestra una advertencia). `Timer` forma parte de `three` desde r179: de r160 a r178, impórtalo en su lugar desde `three/addons/misc/Timer.js`, y antes de r174 omite también `timer.connect(document)`, que esa versión hace por sí sola.
 
 El animador también mantiene la esfera envolvente de cada malla alrededor del cuerpo mientras un clip lo mueve, de modo que un avatar que se aleja de donde empezó se sigue dibujando y se puede seleccionar allí; `bounds: false` lo desactiva ([cómo](docs/api.md#bounds-and-culling)).
+
+### Expresiones, objetos y asientos
+
+[`FaceExpression`](docs/api.md#face-expressions) aplica una expresión por su nombre y hace fundidos entre ellas:
+
+```ts
+import { FaceExpression } from 'rocketbox-threejs';
+const face = new FaceExpression(avatar);
+face.set('happy', { fade: 0 });
+```
+
+Para llegar a la sonrisa con un fundido, omite `{ fade: 0 }` y llama a `face.update(delta)` junto con `animator.update(delta)` en el bucle anterior.
+
+- [Objetos en la mano](docs/wiki/Rig-and-animation.md#objects-in-the-hand) muestra cómo `clipProps` elige la mano y el agarre para un clip y cómo `attachToHand` hace que tu objeto siga a la mano.
+- [Sentarse en una silla](docs/wiki/Rig-and-animation.md#sit-at-a-chair) muestra cómo `startForEnd` encuentra dónde debe colocarse el avatar para que sus caderas queden sobre el asiento cuando termina el clip, y cómo `placementAfter` empieza el siguiente clip (levantarse) donde terminó ese.
 
 ### Cambiar el nivel de detalle
 

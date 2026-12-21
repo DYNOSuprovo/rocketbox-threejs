@@ -242,12 +242,14 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
   padding: 12px 14px; border-radius: 10px; border: 1px solid #7a3a32;
   background: rgb(40 16 14 / 0.94); color: var(--error);
 }
+#context-lost { top: 50%; bottom: auto; transform: translateY(-50%); }
 .error .btn { margin: 6px 0 0 6px; vertical-align: baseline; }
 /* The button takes focus from a script, which :focus-visible may not match after a click or tap. */
 .error .btn:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* No viewer (its script did not load, or it could not start): the stage alone,
    with the error and the way back. */
 #viewer.viewer-failed { grid-template-columns: minmax(0, 1fr); }
+.stage .panel-head { position: absolute; top: 76px; left: 16px; right: 16px; }
 #viewer.viewer-failed .panel, #viewer.viewer-failed .stage-nav { display: none; }
 
 .panel {
@@ -318,6 +320,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
 .anim-controls .inline-select { flex: 1 1 100%; }
 
 .stats { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 12px 14px 14px; font-size: 13px; }
+/* Keep the panel's height while loading, without showing the previous avatar's stats. */
+body[data-ready=""] .stats { visibility: hidden; }
 .stats dt { color: var(--muted); }
 .stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 

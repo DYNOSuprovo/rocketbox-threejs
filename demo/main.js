@@ -237,7 +237,7 @@ async function loadViewer() {
   }
   viewerFailures = 0;
   try {
-    return module.createViewer({ avatars, navigate, avatarTags, viewerHref });
+    return module.createViewer({ avatars, navigate, viewerHref });
   } catch (err) {
     throw Object.assign(err, { viewerStart: true });
   }
@@ -256,6 +256,9 @@ async function ensureViewer() {
 // the panel and Previous/Next have nothing behind them (style.css).
 function setViewerFailed(on) {
   $('viewer').classList.toggle('viewer-failed', on);
+  // Keep the avatar's name and tags visible even when the controls are unavailable.
+  const head = $('viewer').querySelector('.panel-head');
+  $('viewer').querySelector(on ? '.stage' : '.panel').prepend(head);
 }
 
 // The stage's error when there is no viewer, with the one thing to do about
@@ -266,7 +269,9 @@ function showViewerError(err) {
   const offline = navigator.onLine === false;
   const gone = !!err.viewerScript && !offline && viewerFailures >= 2;
   const text = err.viewerStart
-    ? `The 3D viewer could not start in this browser (WebGL may be off): ${err.message}`
+    ? /webgl/i.test(err.message)
+      ? 'The 3D viewer could not start because WebGL is unavailable in this browser.'
+      : `The 3D viewer could not start in this browser: ${err.message}`
     : offline
       ? 'You are offline: the viewer could not load.'
       : gone
@@ -286,9 +291,10 @@ function showViewerError(err) {
 }
 
 // Analytics (GoatCounter, no cookies, no personal data). GoatCounter counts
-// the first page load itself (a first load of #examples as "examples", by the
-// path callback in index.html); every later view is counted here: the gallery,
-// the examples (path "examples"), each avatar at each level. Buttons, filters, face sliders and animation
+// the first visit to the gallery or examples page automatically. For direct
+// avatar links we wait for resolveRequest to pick the avatar and level.
+// countVisit also handles later navigation between these views.
+// Buttons, filters, face sliders and animation
 // picks (`anim:<clip>`, also when a category chip starts its first clip,
 // which counts `anim-cat:<category>` too) count as events.
 // Free text (the search box) is never sent, only that a search happened.
@@ -298,7 +304,13 @@ function countVisit(view, avatar, lod) {
     view === 'viewer' ? `${location.pathname}?avatar=${avatar.id}&lod=${lod}` : view === 'examples' ? 'examples' : location.pathname;
   const title =
     view === 'viewer' ? `${avatar.name} (${lod}) · rocketbox-threejs` : view === 'examples' ? 'Examples · rocketbox-threejs' : 'Gallery · rocketbox-threejs';
-  if (countedPath !== null && path !== countedPath) window.goatcounter?.count?.({ path, title });
+  if (path === countedPath) return;
+  if (countedPath !== null || window.goatcounter?.no_onload) {
+    const count = () => window.goatcounter?.count?.({ path, title });
+    // The async counter script can finish before or after the catalogue.
+    if (window.goatcounter?.count) count();
+    else document.querySelector('script[data-goatcounter]')?.addEventListener('load', count, { once: true });
+  }
   countedPath = path;
 }
 
@@ -363,6 +375,8 @@ async function route({ traversal = false } = {}) {
   $('examples').hidden = true;
   setExamplesCurrent(false);
   $('viewer').hidden = false;
+  $('viewer-title').textContent = avatar.name;
+  $('viewer-tags').replaceChildren(...avatarTags(avatar));
   if (fromList && document.body.dataset.app === 'ready') {
     // The viewer is a shorter page than the gallery: left alone, the browser
     // keeps what it can of the gallery's offset and the stage is off screen.
@@ -478,14 +492,27 @@ const fallbackExamplesHref = examplesLink.getAttribute('href');
 
 async function init() {
   examplesLink.setAttribute('href', `./${EXAMPLES_HASH}`);
-  let report = null;
+  let report;
   try {
     const res = await fetch('./report.json');
     if (!res.ok) throw new Error(`report.json: HTTP ${res.status}`);
     report = await res.json();
   } catch (err) {
     console.error(err);
+    // Keep the address intact: a failed fetch says nothing about the requested avatar.
+    $('filters').hidden = true;
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn btn-small';
+    retry.textContent = 'Try again';
+    retry.addEventListener('click', () => {
+      retry.disabled = true;
+      init().catch(startupError);
+    });
+    $('count').replaceChildren('Could not load the avatar list. ', retry);
+    return;
   }
+  $('filters').hidden = false;
   avatars = mergeAvatars(catalog, report);
   if (avatars.length === 0) {
     $('count').textContent = 'No converted avatars found. Run "npm run build" to make them.';
@@ -531,9 +558,11 @@ async function init() {
   document.body.dataset.app = 'ready';
 }
 
-init().catch((err) => {
+function startupError(err) {
   document.documentElement.classList.remove('js');
   examplesLink.setAttribute('href', fallbackExamplesHref);
   console.error(err);
   $('count').textContent = `Something went wrong: ${err.message}`;
-});
+}
+
+init().catch(startupError);

@@ -579,8 +579,16 @@ export class Avatar {
     return this.bones.get(boneKey(name));
   }
 
-  /** Sets a face shape on every mesh that has it. Returns false when no mesh has it. */
+  /**
+   * Sets a face shape on every mesh that has it. Returns false when no mesh
+   * has it. Throws a `TypeError` when `weight` is not a number and a
+   * `RangeError` when it is NaN; weights below 0 or above 1 are kept.
+   */
   setMorph(name: string, weight: number): boolean {
+    if (typeof weight !== 'number') {
+      throw new TypeError(`rocketbox-threejs: setMorph("${name}") needs a number, got ${describe(weight)}`);
+    }
+    if (Number.isNaN(weight)) throw new RangeError(`rocketbox-threejs: setMorph("${name}") needs a number, got NaN`);
     const bindings = this.morphs.get(name);
     if (!bindings || this.released) return false;
     for (const { mesh, index } of bindings) {
@@ -640,6 +648,12 @@ export class Avatar {
   get disposed(): boolean {
     return this.released;
   }
+}
+
+/** How an argument that isn't a number is named in an error. */
+function describe(value: unknown): string {
+  if (typeof value === 'string') return `the string "${value}"`;
+  return value === null ? 'null' : typeof value;
 }
 
 /**

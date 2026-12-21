@@ -72,6 +72,14 @@ jobs:
       - name: Retry check
         run: node demo/test-site.mjs -- npm run demo:test:retry
 
+      # An avatar, the gallery or the clips that fail to load: cleared, and Try again recovers.
+      - name: Avatar retry check
+        run: npm run demo:test:avatar-retry
+
+      # A lost and restored WebGL context: the notice, then the same lighting as before.
+      - name: Context loss check
+        run: npm run demo:test:context-loss
+
       # Scroll position and focus when an avatar far down the gallery opens
       # and closes: the fixture's two avatars under every name of the catalogue.
       - name: Scroll check
