@@ -162,6 +162,8 @@ In a workflow, pin every action by its full commit SHA with the version in a com
 
 A pull request gets its area labels (`library`, `demo`, `pipeline`, `examples`, `documentation`, `ci`) from the paths it changes: `.github/labeler.yml` maps paths to labels, and `.github/workflows/labeler.yml` applies them. That workflow starts when a pull request's CI run is requested (`workflow_run`) and runs with a token that may write labels, so it must never check out or run the pull request's code. To label by hand, run it from Actions > Labeler > Run workflow, with the pull request numbers or with nothing for every open one. Labels are only added; remove a wrong one by hand.
 
+`.github/workflows/triage.yml` looks after three more labels. An issue that gets `good first issue` receives one comment that says how to take it. An issue carries `in progress` while it is open and assigned to someone: say in a comment that you are taking an issue, and the maintainer assigns it to you. An issue or pull request with `awaiting response` waits for its author: the label comes off when the author comments, and after 14 days without any activity a daily run adds `stale` and a warning, then closes it 7 days later; any activity in those 7 days takes both labels off. These jobs run on issue and comment events with a token that may write, so they never check out code, and they read the event in their scripts through `context.payload`, never through an expression in the script text.
+
 ## Commits and pull requests
 
 - Branch from `main`. The maintainer may point the pull request at the open release branch instead, so that it ships with the next release.
