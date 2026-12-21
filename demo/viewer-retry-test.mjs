@@ -198,7 +198,11 @@ async function cannotStart(size) {
   await click(ids[0]);
   let e = await error('Try again');
   const own = (x) => x.shown && x.button === 'Try again' && /could not start/.test(x.text) && x.focus === 'button' && x.ring && x.shell.length === 0;
-  check(size, 'a viewer that cannot start says so, with Try again', own(e), e);
+  check(size, 'a viewer that cannot start explains why, with Try again', own(e) && /WebGL is unavailable/.test(e.text) && !/THREE/.test(e.text), e);
+  for (const id of ['viewer-title', 'viewer-tags']) {
+    const element = page.locator(`#${id}`);
+    check(size, `${id} still shows without WebGL`, (await element.isVisible()) && !!(await element.innerText()).trim(), e);
+  }
   await page.locator('#error button').click();
   await page.waitForTimeout(500);
   e = await error('Try again');
