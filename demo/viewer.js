@@ -574,8 +574,20 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     controls.update();
   }
 
+  function clearAvatar() {
+    landFade();
+    face = null;
+    dropProps();
+    if (current) {
+      current.animator?.dispose();
+      current.avatar.dispose();
+    }
+    current = null;
+  }
+
   async function load(record, lod) {
     $('picture').disabled = true;
+    $('anim-error').hidden = true;
     const token = ++loadToken;
     loadParams = params;
     document.body.dataset.ready = '';
@@ -599,9 +611,20 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       if (token !== loadToken) return;
       shown = null; // so asking again retries
       setLoading(null);
+      clearAvatar();
+      $('stats').replaceChildren();
+      $('anim-card').hidden = true;
+      $('face-card').hidden = true;
+      $('talk').disabled = true;
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn btn-small';
+      retry.textContent = 'Try again';
+      retry.addEventListener('click', () => navigate(location.href, { replace: true }));
       const box = $('error');
-      box.textContent = `Could not load ${record.id} (${lod}): ${err.message ?? err}`;
+      box.replaceChildren(`Could not load ${record.id} (${lod}). `, retry);
       box.hidden = false;
+      if (document.body.dataset.view === 'viewer') retry.focus({ preventScroll: true });
       document.body.dataset.ready = 'error';
       throw err;
     }
@@ -630,15 +653,11 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
       avatar.dispose();
       return;
     }
-    landFade();
-    face = null;
-    dropProps();
-    if (current) {
-      current.animator?.dispose();
-      current.avatar.dispose();
-    }
+    clearAvatar();
     scene.add(avatar.scene);
     current = { avatar, record, lod, ...clips };
+    $('talk').disabled = false;
+    $('anim-error').hidden = !!clips;
     $('anim-card').hidden = !clips;
     if (clips) {
       buildAnimPanel(clips.set);

@@ -318,6 +318,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
 .anim-controls .inline-select { flex: 1 1 100%; }
 
 .stats { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 12px 14px 14px; font-size: 13px; }
+/* Keep the panel's height while loading, without showing the previous avatar's stats. */
+body[data-ready=""] .stats { visibility: hidden; }
 .stats dt { color: var(--muted); }
 .stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 

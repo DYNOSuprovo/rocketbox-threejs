@@ -484,14 +484,27 @@ const fallbackExamplesHref = examplesLink.getAttribute('href');
 
 async function init() {
   examplesLink.setAttribute('href', `./${EXAMPLES_HASH}`);
-  let report = null;
+  let report;
   try {
     const res = await fetch('./report.json');
     if (!res.ok) throw new Error(`report.json: HTTP ${res.status}`);
     report = await res.json();
   } catch (err) {
     console.error(err);
+    // Keep the address intact: a failed fetch says nothing about the requested avatar.
+    $('filters').hidden = true;
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn btn-small';
+    retry.textContent = 'Try again';
+    retry.addEventListener('click', () => {
+      retry.disabled = true;
+      init().catch(startupError);
+    });
+    $('count').replaceChildren('Could not load the avatar list. ', retry);
+    return;
   }
+  $('filters').hidden = false;
   avatars = mergeAvatars(catalog, report);
   if (avatars.length === 0) {
     $('count').textContent = 'No converted avatars found. Run "npm run build" to make them.';
@@ -537,9 +550,11 @@ async function init() {
   document.body.dataset.app = 'ready';
 }
 
-init().catch((err) => {
+function startupError(err) {
   document.documentElement.classList.remove('js');
   examplesLink.setAttribute('href', fallbackExamplesHref);
   console.error(err);
   $('count').textContent = `Something went wrong: ${err.message}`;
-});
+}
+
+init().catch(startupError);
