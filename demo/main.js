@@ -286,8 +286,8 @@ function showViewerError(err) {
 }
 
 // Analytics (GoatCounter, no cookies, no personal data). GoatCounter counts
-// the first page load itself (a first load of #examples as "examples", by the
-// path callback in index.html); every later view is counted here: the gallery,
+// the first page load itself unless the URL names an avatar. Count those
+// links here after resolveRequest, just like later views: the gallery,
 // the examples (path "examples"), each avatar at each level. Buttons, filters, face sliders and animation
 // picks (`anim:<clip>`, also when a category chip starts its first clip,
 // which counts `anim-cat:<category>` too) count as events.
@@ -298,7 +298,13 @@ function countVisit(view, avatar, lod) {
     view === 'viewer' ? `${location.pathname}?avatar=${avatar.id}&lod=${lod}` : view === 'examples' ? 'examples' : location.pathname;
   const title =
     view === 'viewer' ? `${avatar.name} (${lod}) · rocketbox-threejs` : view === 'examples' ? 'Examples · rocketbox-threejs' : 'Gallery · rocketbox-threejs';
-  if (countedPath !== null && path !== countedPath) window.goatcounter?.count?.({ path, title });
+  if (path === countedPath) return;
+  if (countedPath !== null || window.goatcounter?.no_onload) {
+    const count = () => window.goatcounter?.count?.({ path, title });
+    // The async counter script can finish before or after the catalogue.
+    if (window.goatcounter?.count) count();
+    else document.querySelector('script[data-goatcounter]')?.addEventListener('load', count, { once: true });
+  }
   countedPath = path;
 }
 

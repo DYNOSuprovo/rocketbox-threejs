@@ -34,7 +34,9 @@
         }
       }, true);
       window.goatcounter = {
-        path: (p) => (location.hash.toLowerCase() === '#examples' && !new URLSearchParams(location.search).has('avatar') ? 'examples' : p),
+        // Wait for the catalogue before counting a direct avatar link.
+        no_onload: new URLSearchParams(location.search).has('avatar'),
+        path: (p) => (location.hash.toLowerCase() === '#examples' ? 'examples' : p),
       };
     </script>
     <script data-goatcounter="https://rocketbox-three.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
