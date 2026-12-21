@@ -85,6 +85,7 @@ O zip de thumbs contém uma miniatura WebP de 256 × 144 px de cada avatar, com 
 - **Materiais corrigidos.** Mapas de cor sem tingimento, cards de cabelo que não brilham feito vidro, corpo e cabeça nunca transparentes, rugosidade derivada dos mapas especulares.
 - **Animações compartilhadas.** 25 clipes (idles, caminhadas, sentar, gestos, ações do dia a dia) para os dois esqueletos, em dois arquivos de 1.32 e 1.46 MB. Eles funcionam nos 115 avatares, inclusive nas crianças.
 - **Um loader enxuto** (`rocketbox-threejs`, TypeScript, sem dependências além do three.js): carregue por nome, defina formas faciais por nome, reproduza clipes com crossfade e caminhada no lugar, ajuste os clipes a cada corpo, troque o nível de detalhe pela distância e libere com segurança os recursos de GPU compartilhados.
+- **[Expressões, objetos e assentos](#expressões-objetos-e-assentos).** Faça transições entre sete expressões, coloque uma xícara em uma mão em movimento ou alinhe uma animação de sentar com uma cadeira da sua cena.
 
 ## Os avatares
 
@@ -268,6 +269,21 @@ if (walk) {
 `AvatarAnimator` também reproduz qualquer outro `AnimationClip` cujas trilhas usem os nomes de ossos do Biped (`Bip01 Pelvis` ou `Bip01_Pelvis`, …). `Timer` substitui o `Clock`, que o three.js r183 marca como obsoleto (ele emite um aviso). O `Timer` faz parte do `three` desde o r179: do r160 ao r178, importe-o de `three/addons/misc/Timer.js`, e antes do r174 remova também `timer.connect(document)`, que essa versão faz sozinha.
 
 O animador também mantém a esfera envolvente de cada malha em torno do corpo enquanto um clipe o move, de modo que um avatar que se afasta de onde começou continua sendo desenhado e selecionável ali; `bounds: false` desativa isso ([como](docs/api.md#bounds-and-culling)).
+
+### Expressões, objetos e assentos
+
+[`FaceExpression`](docs/api.md#face-expressions) define uma expressão pelo nome e faz a transição entre elas:
+
+```ts
+import { FaceExpression } from 'rocketbox-threejs';
+const face = new FaceExpression(avatar);
+face.set('happy', { fade: 0 });
+```
+
+Para fazer a transição até o sorriso, omita `{ fade: 0 }` e chame `face.update(delta)` junto com `animator.update(delta)` no loop acima.
+
+- [Objetos na mão](docs/wiki/Rig-and-animation.md#objects-in-the-hand) mostra como `clipProps` escolhe a mão e a pegada para um clipe e como `attachToHand` faz o seu objeto acompanhar a mão.
+- [Sentar em uma cadeira](docs/wiki/Rig-and-animation.md#sit-at-a-chair) mostra como `startForEnd` encontra onde o avatar deve ficar para que o quadril pouse no assento quando o clipe termina, e como `placementAfter` começa o próximo clipe (levantar) onde aquele terminou.
 
 ### Trocar o nível de detalhe
 

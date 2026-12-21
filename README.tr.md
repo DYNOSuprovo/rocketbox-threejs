@@ -85,6 +85,7 @@ Thumbs zip'i her avatar için şeffaf arka planlı, 256 × 144 px boyutunda bir 
 - **Düzeltilmiş malzemeler.** Renk haritaları artık renklendirilmiyor, saç kartları cam gibi parlamıyor, gövde ve baş hiçbir zaman saydam değil, pürüzlülük specular haritalarından türetiliyor.
 - **Ortak animasyonlar.** Her iki iskelet için 25 klip (bekleme, yürüme, oturma, jestler, gündelik hareketler), 1.32 ve 1.46 MB'lık iki dosyada. Çocuklar dahil 115 avatarın hepsinde oynatılabilir.
 - **Küçük bir yükleyici** (`rocketbox-threejs`, TypeScript, three.js dışında bağımlılık yok): ada göre yükleme, yüz şekillerini ada göre ayarlama, klipleri geçişli (crossfade) ve yerinde yürüme ile oynatma, klipleri her vücuda uydurma, ayrıntı seviyesini mesafeye göre değiştirme ve paylaşılan GPU kaynaklarını güvenle serbest bırakma.
+- **[Yüz ifadeleri, eşyalar ve oturma](#yüz-ifadeleri-eşyalar-ve-oturma).** Yedi ifade arasında geçiş yapın, hareket eden bir ele fincan verin ya da bir oturma animasyonunu sahnenizdeki bir sandalyeyle hizalayın.
 
 ## Avatarlar
 
@@ -268,6 +269,21 @@ if (walk) {
 `AvatarAnimator`, izleri Biped kemik adlarını (`Bip01 Pelvis` veya `Bip01_Pelvis`, …) kullanan başka herhangi bir `AnimationClip`'i de oynatır. `Timer`, three.js r183'te kullanımdan kaldırılan (uyarı loglayan) `Clock`'un yerini alır. `Timer`, r179'dan beri `three` paketinin parçasıdır: r160 ile r178 arasında onu `three/addons/misc/Timer.js` dosyasından içe aktarın; r174'ten önce `timer.connect(document)` satırını da çıkarın, çünkü o sürüm bunu kendisi yapar.
 
 Animatör ayrıca bir klip gövdeyi hareket ettirirken her mesh'in sınırlayıcı küresini gövdenin çevresinde tutar; böylece başladığı yerden yürüyerek uzaklaşan bir avatar bulunduğu yerde çizilmeye ve seçilebilmeye devam eder; `bounds: false` bunu kapatır ([nasıl](docs/api.md#bounds-and-culling)).
+
+### Yüz ifadeleri, eşyalar ve oturma
+
+[`FaceExpression`](docs/api.md#face-expressions) adıyla bir ifade ayarlar ve ifadeler arasında yumuşak geçiş yapar:
+
+```ts
+import { FaceExpression } from 'rocketbox-threejs';
+const face = new FaceExpression(avatar);
+face.set('happy', { fade: 0 });
+```
+
+Gülümsemeye yumuşak bir geçişle varmak için `{ fade: 0 }` kısmını çıkarın ve yukarıdaki döngüde `animator.update(delta)` ile birlikte `face.update(delta)` çağırın.
+
+- [Eldeki nesneler](docs/wiki/Rig-and-animation.md#objects-in-the-hand), `clipProps`'un bir klip için eli ve tutuşu nasıl seçtiğini ve `attachToHand`'in eşyanızın eli izlemesini nasıl sağladığını gösterir.
+- [Sandalyeye oturma](docs/wiki/Rig-and-animation.md#sit-at-a-chair), klip bittiğinde kalçaların oturağa gelmesi için avatarın nerede durması gerektiğini `startForEnd`'in nasıl bulduğunu ve `placementAfter`'ın sonraki klibi (kalkma) öncekinin bittiği yerde nasıl başlattığını gösterir.
 
 ### Ayrıntı seviyesi değiştirme
 
