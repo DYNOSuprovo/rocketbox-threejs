@@ -5,6 +5,7 @@ Small, self-contained examples to copy from. Each folder runs on its own and has
 | Example | Shows | Build step |
 | --- | --- | --- |
 | [`plain-html/`](plain-html/) | One HTML file: three.js from a CDN, `GLTFLoader` + `MeshoptDecoder`, face shapes moved by sliders | none |
+| [`cdn-library/`](cdn-library/) | One HTML file: `rocketbox-threejs` and three.js from one CDN import map (`loadAvatar`, `loadClipSet`, `AvatarAnimator`), `idle` then `wave` button | none |
 | [`vite-library/`](vite-library/) | The `rocketbox-threejs` loader: `loadAvatar`, `setMorph`, `AvatarAnimator`, `avatarLod` with two levels, a crowd of 20 from `clone()`, `dispose()`; `?renderer=webgpu` draws it with three's `WebGPURenderer` | Vite |
 | [`react-three-fiber/`](react-three-fiber/) | React Three Fiber: load once, clone per instance, face shapes from React state, clean disposal under StrictMode | Vite |
 | [`face-tracking/`](face-tracking/) | MediaPipe Face Landmarker blendshapes mapped to the avatar's `AK_…` shapes, from a webcam or a fake input | none |
