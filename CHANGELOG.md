@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Demo: a direct link to an avatar is counted as that avatar at its level, not as a gallery visit. Thanks to [@Aman-Jangid](https://github.com/Aman-Jangid) ([#276](https://github.com/ch-bas/rocketbox-threejs/pull/276), [#82](https://github.com/ch-bas/rocketbox-threejs/issues/82)).
 - The demo clears the previous avatar and its stats if the next load fails. You can retry the avatar or the gallery, and a message explains when animations are missing. Thanks to [@Valexander7](https://github.com/Valexander7) ([#274](https://github.com/ch-bas/rocketbox-threejs/pull/274), [#34](https://github.com/ch-bas/rocketbox-threejs/issues/34)).
 - The demo explains when WebGL is unavailable or interrupted and restores the lighting when the 3D view returns. Thanks to [@Valexander7](https://github.com/Valexander7) ([#275](https://github.com/ch-bas/rocketbox-threejs/pull/275), [#83](https://github.com/ch-bas/rocketbox-threejs/issues/83)).
+- Demo: with reduced motion set, stepping to the previous or next avatar clears the Auto-rotate button's pressed state when rotation stops, so one click turns it back on. Thanks to [@guobingke](https://github.com/guobingke) ([#289](https://github.com/ch-bas/rocketbox-threejs/pull/289), [#279](https://github.com/ch-bas/rocketbox-threejs/issues/279)).
 
 ## [0.2.0] - 2026-12-20
 

@@ -821,11 +821,13 @@ export function createViewer({ avatars, navigate, viewerHref }) {
   });
   $('anim-fade').addEventListener('change', (e) => (anim.fade = Number(e.target.value)));
   $('anim-inplace').setAttribute('aria-pressed', String(anim.inPlace));
+  function setAutoRotate(on) {
+    controls.autoRotate = on;
+    $('rotate').setAttribute('aria-pressed', String(on));
+  }
+
   $('talk').addEventListener('click', () => setTalking(!talking));
-  $('rotate').addEventListener('click', () => {
-    controls.autoRotate = !controls.autoRotate;
-    $('rotate').setAttribute('aria-pressed', String(controls.autoRotate));
-  });
+  $('rotate').addEventListener('click', () => setAutoRotate(!controls.autoRotate));
   for (const id of ['prev', 'next']) {
     $(id).addEventListener('click', (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -874,7 +876,7 @@ export function createViewer({ avatars, navigate, viewerHref }) {
       params = query;
       resize();
       renderer.setAnimationLoop(tick);
-      if (!params.has('shot') && reducedMotion.matches) controls.autoRotate = false;
+      if (!params.has('shot') && reducedMotion.matches) setAutoRotate(false);
       buildHeader(record, lod);
       if (shown && shown.record === record && shown.lod === lod && current) return;
       shown = { record, lod };

@@ -483,6 +483,50 @@ try {
     await page.waitForFunction(() => document.getElementById('m-AK_25_JawOpen').value === '0.5', null, { timeout: 5000 }).catch(() => {});
     check('a slider tweak makes the picker say Custom, and the expression re-applies',
       custom === 'custom' && (await slider('AK_25_JawOpen')) === 0.5, JSON.stringify({ custom, jaw: await slider('AK_25_JawOpen') }));
+
+    // Without reduced motion, an active auto-rotate carries on across avatars.
+    const canvasMoves = async (targetPage) => {
+      const first = await targetPage.locator('#scene').screenshot();
+      await targetPage.waitForTimeout(800);
+      const second = await targetPage.locator('#scene').screenshot();
+      return !first.equals(second);
+    };
+    await page.locator('#rotate').click();
+    await page.locator('#prev').click();
+    await shown(id);
+    await page.locator('#anim-pause').click();
+    check('without reduced motion, auto-rotate stays pressed and keeps turning on the next avatar',
+      (await page.locator('#rotate').getAttribute('aria-pressed')) === 'true' && await canvasMoves(page));
+    await page.locator('#rotate').click();
+    await page.locator('#anim-pause').click();
+
+    // Under reduced motion, stepping to another avatar stops auto-rotate and clears the button's pressed state.
+    const reduced = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    try {
+      await reduced.route(
+        (url) => url.origin !== origin,
+        (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }),
+      );
+      const rpage = await reduced.newPage();
+      await rpage.goto(new URL(`?avatar=${encodeURIComponent(id)}`, base).href, { waitUntil: 'load' });
+      await rpage.waitForFunction((n) => document.body.dataset.ready === n, id, { timeout: TIMEOUT });
+      const rotate = rpage.locator('#rotate');
+      await rotate.click();
+      check('reduced motion: clicking Auto-rotate presses the button', (await rotate.getAttribute('aria-pressed')) === 'true');
+      await rpage.locator('#next').click();
+      await rpage.waitForFunction((n) => document.body.dataset.ready === n, next, { timeout: TIMEOUT });
+      check('reduced motion: Next clears Auto-rotate pressed state and stops rotation',
+        (await rotate.getAttribute('aria-pressed')) === 'false' && !(await canvasMoves(rpage)));
+      await rotate.click();
+      check('reduced motion: one click on Auto-rotate starts rotation and presses the button',
+        (await rotate.getAttribute('aria-pressed')) === 'true' && await canvasMoves(rpage));
+      await rpage.locator('#prev').click();
+      await rpage.waitForFunction((n) => document.body.dataset.ready === n, id, { timeout: TIMEOUT });
+      check('reduced motion: Previous clears Auto-rotate pressed state and stops rotation',
+        (await rotate.getAttribute('aria-pressed')) === 'false' && !(await canvasMoves(rpage)));
+    } finally {
+      await reduced.close();
+    }
   }
 
   // ---------- back ----------
