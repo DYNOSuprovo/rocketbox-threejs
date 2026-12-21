@@ -299,3 +299,54 @@ test('the plain examples join ?base= URLs like joinAssetUrl: query wins over the
     assert.equal(call('https://example.org/avatars/#frag', 'a.glb'), 'https://example.org/avatars/a.glb#frag');
   }
 });
+
+test('react-avatar-table: search matches word prefixes in both the table and the palette', async () => {
+  // Regression for #299: hay.includes("male") matched "female".
+  const { EVERYDAY, filterAvatars } = await import('./react-avatar-table/src/avatars.ts');
+  const catalog = JSON.parse(read('..', 'pipeline', 'avatars.json')).avatars;
+  const rows = catalog.map((a) => ({
+    id: a.id,
+    name: a.id.replace(/_/g, ' '),
+    gender: a.gender === 'female' || a.gender === 'male' ? a.gender : null,
+    age: a.age ?? 'adult',
+    profession: a.profession ?? EVERYDAY,
+  }));
+
+  const male = filterAvatars(rows, 'male');
+  assert.equal(male.length, 74);
+  assert.ok(male.every((r) => r.gender === 'male'));
+
+  const female = filterAvatars(rows, 'female');
+  assert.equal(female.length, 41);
+  assert.ok(female.every((r) => r.gender === 'female'));
+
+  const businessMale = filterAvatars(rows, 'business male');
+  assert.equal(businessMale.length, 7);
+  assert.ok(businessMale.every((r) => r.profession === 'Business' && r.gender === 'male'));
+
+  // Partial words still match from the start of a word.
+  const busi = filterAvatars(rows, 'busi');
+  assert.equal(busi.length, 11);
+  assert.ok(busi.every((r) => r.profession === 'Business'));
+
+  const adultZero = filterAvatars(rows, 'adult 0');
+  assert.equal(adultZero.length, 91);
+  assert.ok(adultZero.some((r) => r.id === 'Female_Adult_01'));
+  assert.ok(adultZero.some((r) => r.id === 'Male_Adult_01'));
+  assert.ok(adultZero.every((r) => r.age === 'adult' && /\b0\d$/.test(r.name)));
+
+  // Empty / whitespace queries return all rows; case and extra spaces are ignored.
+  assert.equal(filterAvatars(rows, '').length, rows.length);
+  assert.equal(filterAvatars(rows, '   ').length, rows.length);
+  assert.deepEqual(
+    filterAvatars(rows, '  MALE   Business  ').map((r) => r.id),
+    businessMale.map((r) => r.id),
+  );
+
+  // Both components delegate filtering to the shared helper.
+  for (const file of ['DataGridPattern.tsx', 'AvatarPalette.tsx']) {
+    const source = read('react-avatar-table', 'src', file);
+    assert.match(source, /\bfilterAvatars\(/, `${file} does not call filterAvatars`);
+    assert.doesNotMatch(source, /\bhay\.includes\(/, `${file} still uses substring matching`);
+  }
+});

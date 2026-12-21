@@ -5,7 +5,9 @@
 
 /** Where the files are served from: ?base=<url>, else VITE_AVATAR_BASE, else ./avatars/. */
 export const AVATAR_BASE = withSlash(
-  new URLSearchParams(location.search).get('base') ?? import.meta.env.VITE_AVATAR_BASE ?? './avatars/',
+  new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('base') ??
+    (import.meta.env ? import.meta.env.VITE_AVATAR_BASE : undefined) ??
+    './avatars/',
 );
 
 function withSlash(url: string): string {
@@ -144,6 +146,23 @@ export async function loadAvatarRows(signal?: AbortSignal): Promise<AvatarRow[]>
 export function resolveLod(row: AvatarRow, asked: string | null): Lod {
   if (isLod(asked) && row.lods.includes(asked)) return asked;
   return row.lods.includes(DEFAULT_LOD) ? DEFAULT_LOD : (row.lods[0] ?? DEFAULT_LOD);
+}
+
+/**
+ * Avatars whose name, gender, age or profession has a word starting with each
+ * search word, so "male" does not match "female" while "busi" still finds
+ * Business. Used by both the table and the palette so they stay in step.
+ */
+export function filterAvatars<T extends Pick<AvatarRow, 'name' | 'gender' | 'age' | 'profession'>>(
+  rows: readonly T[],
+  query: string,
+): T[] {
+  const queryWords = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (queryWords.length === 0) return [...rows];
+  return rows.filter((row) => {
+    const words = [row.name, row.gender, row.age, row.profession].filter(Boolean).join(' ').toLowerCase().split(/\s+/);
+    return queryWords.every((w) => words.some((x) => x.startsWith(w)));
+  });
 }
 
 /** 1284072 → "1.3 MB" (the table). */

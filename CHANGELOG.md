@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Demo: with reduced motion set, stepping to the previous or next avatar clears the Auto-rotate button's pressed state when rotation stops, so one click turns it back on. Thanks to [@guobingke](https://github.com/guobingke) ([#289](https://github.com/ch-bas/rocketbox-threejs/pull/289), [#279](https://github.com/ch-bas/rocketbox-threejs/issues/279)).
 - Importing the package no longer compiles the meshopt WebAssembly decoder: three's `MeshoptDecoder` is loaded with a dynamic `import()` on first use of the default loader (or of a loader `loadAvatar`/`loadClipSet` attaches it to), so pages that only import helpers, and pages whose CSP forbids WebAssembly, meet no decoder until a compressed file is decoded. Thanks to [@kanalia7355](https://github.com/kanalia7355) ([#277](https://github.com/ch-bas/rocketbox-threejs/pull/277), [#54](https://github.com/ch-bas/rocketbox-threejs/issues/54)).
 - Avatar table example: only the selected tab sets `aria-controls`, so no tab names a panel that is not on the page. Thanks to [@m7wr](https://github.com/m7wr) ([#301](https://github.com/ch-bas/rocketbox-threejs/pull/301), [#297](https://github.com/ch-bas/rocketbox-threejs/issues/297)).
+- Avatar table example: searching in the table or the Go to avatar palette matches word prefixes instead of substrings, so `"male"` finds only male avatars. Thanks to [@m7wr](https://github.com/m7wr) ([#302](https://github.com/ch-bas/rocketbox-threejs/pull/302), [#299](https://github.com/ch-bas/rocketbox-threejs/issues/299)).
+
 
 ## [0.2.0] - 2026-12-20
 
