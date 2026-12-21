@@ -237,7 +237,7 @@ async function loadViewer() {
   }
   viewerFailures = 0;
   try {
-    return module.createViewer({ avatars, navigate, avatarTags, viewerHref });
+    return module.createViewer({ avatars, navigate, viewerHref });
   } catch (err) {
     throw Object.assign(err, { viewerStart: true });
   }
@@ -256,6 +256,9 @@ async function ensureViewer() {
 // the panel and Previous/Next have nothing behind them (style.css).
 function setViewerFailed(on) {
   $('viewer').classList.toggle('viewer-failed', on);
+  // Keep the avatar's name and tags visible even when the controls are unavailable.
+  const head = $('viewer').querySelector('.panel-head');
+  $('viewer').querySelector(on ? '.stage' : '.panel').prepend(head);
 }
 
 // The stage's error when there is no viewer, with the one thing to do about
@@ -266,7 +269,9 @@ function showViewerError(err) {
   const offline = navigator.onLine === false;
   const gone = !!err.viewerScript && !offline && viewerFailures >= 2;
   const text = err.viewerStart
-    ? `The 3D viewer could not start in this browser (WebGL may be off): ${err.message}`
+    ? /webgl/i.test(err.message)
+      ? 'The 3D viewer could not start because WebGL is unavailable in this browser.'
+      : 'The 3D viewer could not start in this browser.'
     : offline
       ? 'You are offline: the viewer could not load.'
       : gone
@@ -363,6 +368,8 @@ async function route({ traversal = false } = {}) {
   $('examples').hidden = true;
   setExamplesCurrent(false);
   $('viewer').hidden = false;
+  $('viewer-title').textContent = avatar.name;
+  $('viewer-tags').replaceChildren(...avatarTags(avatar));
   if (fromList && document.body.dataset.app === 'ready') {
     // The viewer is a shorter page than the gallery: left alone, the browser
     // keeps what it can of the gallery's offset and the stage is off screen.

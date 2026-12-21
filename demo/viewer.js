@@ -52,9 +52,9 @@ const fmtMB = (n) => `${(n / 1024 / 1024).toFixed(2)} MB`;
 
 /**
  * Creates the viewer. `avatars` are the gallery's records, `navigate(href)`
- * changes the URL and re-routes, `avatarTags(a)` makes the tag chips.
+ * changes the URL and re-routes.
  */
-export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
+export function createViewer({ avatars, navigate, viewerHref }) {
   // The query of the page the viewer opened on: `shot` (screenshots) is read
   // once, for the renderer. Everything else comes from each load's own URL
   // (`params`, set by show), so it does not stick to later avatars.
@@ -70,11 +70,18 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  scene.environment = pmrem.fromScene(room, 0.04).texture;
-  room.dispose();
-  pmrem.dispose();
+  // A restored context has the textures again, but not the pixels rendered into them.
+  let environment;
+  function buildEnvironment() {
+    environment?.dispose();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    environment = pmrem.fromScene(room, 0.04);
+    scene.environment = environment.texture;
+    room.dispose();
+    pmrem.dispose();
+  }
+  buildEnvironment();
 
   const key = new THREE.DirectionalLight();
   key.position.set(1.5, 3, 2.5);
@@ -465,8 +472,6 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
   }
 
   function buildHeader(record, lod) {
-    $('viewer-title').textContent = record.name;
-    $('viewer-tags').replaceChildren(...avatarTags(record));
     const seg = $('lods');
     const hadFocus = seg.contains(document.activeElement);
     seg.replaceChildren();
@@ -665,8 +670,8 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
     if (picked !== 'neutral' && picked !== 'custom') setExpression(picked, 0);
     if (talking) setTalking(true);
     showStats(record, lod, avatar, performance.now() - t0);
-    renderer.compile(scene, camera);
-    $('picture').disabled = false;
+    if (!interrupted) renderer.compile(scene, camera);
+    $('picture').disabled = interrupted;
     setLoading(null);
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -724,7 +729,25 @@ export function createViewer({ avatars, navigate, avatarTags, viewerHref }) {
 
   // ---------- loop ----------
 
+  // Three.js installs its own handlers first, so the renderer is ready again on restore.
+  let interrupted = false;
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    interrupted = true;
+    $('context-lost').hidden = false;
+    $('picture').disabled = true;
+    dialog.close();
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    buildEnvironment();
+    interrupted = false;
+    $('context-lost').hidden = true;
+    $('picture').disabled = !current || !$('loading').hidden || !$('error').hidden;
+    lastTick = seconds();
+  });
+
   function tick() {
+    if (interrupted) return;
     // The display density can change without a resize event.
     const pixelRatio = Math.min(devicePixelRatio, 2);
     if (renderer.getPixelRatio() !== pixelRatio) {
