@@ -166,7 +166,7 @@ Each starts the demo on a free port; `DEMO_URL=http://localhost:5173/` uses a se
 
 ## Code style
 
-- ESLint and Prettier settings are in `eslint.config.mjs`, `.prettierrc.json` and `.editorconfig`. Prettier formats only `src/`; keep the hand formatting of the pipeline and demo files you touch.
+- ESLint and Prettier settings are in `eslint.config.mjs`, `.prettierrc.json` and `.editorconfig`. Prettier formats only `src/`; keep the hand formatting of the pipeline, demo, script and example files you touch, and do not reformat a whole file.
 - Plain, precise English in comments and docs. Measured numbers over adjectives.
 
 ## Workflows, shell scripts and labels
@@ -184,10 +184,15 @@ A pull request gets its area labels (`library`, `demo`, `pipeline`, `examples`, 
 
 ## Commits and pull requests
 
-- One topic per commit and per pull request.
+- Branch from `main`. The maintainer may point the pull request at the open release branch instead, so that it ships with the next release.
+- One topic per commit and per pull request: change what the issue asks for, without renames or tidying beside it.
 - Commit messages: a short summary in the imperative, sentence case, no prefix or trailing full stop, for example `Keep the ARKit and viseme face shapes by default`. Add a body when the reason is not obvious.
 - Fill in the pull request template, and link the issue it fixes (`Closes #12`, one line per issue).
-- Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) for any change users would notice.
+- A fix comes with a test that fails without it: run the new test on the old code and see it fail.
+- In the pull request, list the commands you ran, and say what you could not check.
+- Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) for any change users would notice: at the end of the list of the section that fits (Added, Changed, Fixed), under the heading that is there. The maintainer adds the thanks and the links on merge.
+- Do not add, remove or upgrade a dependency unless the issue asks for it.
+- If a coding agent writes the change, [AGENTS.md](AGENTS.md) has the same rules in a short form for it. You answer for the pull request either way.
 
 ## The live check
 
