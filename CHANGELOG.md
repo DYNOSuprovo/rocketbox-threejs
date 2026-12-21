@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- `setMorph` throws a `TypeError` for a weight that is not a number (a string, `undefined`, `null`) and a `RangeError` for `NaN`, naming the shape, instead of storing it in the mesh's influences where it breaks the morphed vertices. Weights below 0 and above 1 still work ([#264](https://github.com/ch-bas/rocketbox-threejs/issues/264)).
+- `setMorph` throws a `TypeError` for a weight that is not a number (a string, `undefined`, `null`) and a `RangeError` for `NaN`, naming the shape, instead of storing it in the mesh's influences where it breaks the morphed vertices. Weights below 0 and above 1 still work Thanks to [@ezherulutas](https://github.com/ezherulutas) ([#268](https://github.com/ch-bas/rocketbox-threejs/pull/268), [#264](https://github.com/ch-bas/rocketbox-threejs/issues/264)).
 
 ## [0.2.0] - 2026-12-20
 
