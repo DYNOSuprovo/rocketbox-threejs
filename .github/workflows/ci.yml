@@ -88,6 +88,12 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
+      # The example's own tests, with its installed Vite and React: the dev
+      # server's avatar list and the viewer panel's markup.
+      - name: Tests
+        if: matrix.example == 'react-avatar-table'
+        run: npm test
+
       - name: Build on the published package
         run: npm run build
 

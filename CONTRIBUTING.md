@@ -123,11 +123,12 @@ When a change affects the output, say so in the pull request with numbers: file 
 
 ## The examples (`examples/`)
 
-CI runs these tests on every push and pull request (`.github/workflows/ci.yml`). They run on the root install; none needs an install inside an example:
+CI runs these tests on every push and pull request (`.github/workflows/ci.yml`). They run on the root install; only the avatar table's full set needs an install inside the example:
 
 ```bash
 node --test examples/examples.test.mjs                            # dependencies, workflows, staged copies of the plain examples
 node --test examples/react-avatar-table/avatar-manifest.test.mjs  # the avatar table's dev server: its avatar list and its 404s
+(cd examples/react-avatar-table && npm ci && npm test)            # all the avatar table's tests, with its own Vite and React
 node --test examples/face-tracking/framing.test.mjs               # the face tracking example's camera framing
 ```
 
