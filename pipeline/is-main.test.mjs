@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 
-// The five scripts that used to compare process.argv[1] with their own path
+// The scripts that used to compare process.argv[1] with their own path
 // without resolving symlinks, and build.mjs, which the tests import. Each
 // prints its usual unknown-flag error.
 const SCRIPTS = [
@@ -19,6 +19,9 @@ const SCRIPTS = [
   'pipeline/download-anims.mjs',
   'scripts/check-live.mjs',
   'scripts/check-docs.mjs',
+  'demo/build.mjs',
+  'demo/make-fixture.mjs',
+  'demo/test-site.mjs',
 ];
 
 function symlinkedRepo(t) {
