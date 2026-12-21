@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The demo viewer's rocketbox-threejs code now plays the clip you picked in the Animation card, from the clip set the viewer uses for that avatar (children get the set of their gender). With `idle` it is the same code as before. Thanks to [@ezherulutas](https://github.com/ezherulutas) ([#271](https://github.com/ch-bas/rocketbox-threejs/pull/271), [#262](https://github.com/ch-bas/rocketbox-threejs/issues/262)).
+
 ### Fixed
 
 - `setMorph` throws a `TypeError` for a weight that is not a number (a string, `undefined`, `null`) and a `RangeError` for `NaN`, naming the shape, instead of storing it in the mesh's influences where it breaks the morphed vertices. Weights below 0 and above 1 still work. Thanks to [@ezherulutas](https://github.com/ezherulutas) ([#268](https://github.com/ch-bas/rocketbox-threejs/pull/268), [#264](https://github.com/ch-bas/rocketbox-threejs/issues/264)).
