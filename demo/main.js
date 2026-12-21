@@ -286,9 +286,10 @@ function showViewerError(err) {
 }
 
 // Analytics (GoatCounter, no cookies, no personal data). GoatCounter counts
-// the first page load itself unless the URL names an avatar. Count those
-// links here after resolveRequest, just like later views: the gallery,
-// the examples (path "examples"), each avatar at each level. Buttons, filters, face sliders and animation
+// the first visit to the gallery or examples page automatically. For direct
+// avatar links we wait for resolveRequest to pick the avatar and level.
+// countVisit also handles later navigation between these views.
+// Buttons, filters, face sliders and animation
 // picks (`anim:<clip>`, also when a category chip starts its first clip,
 // which counts `anim-cat:<category>` too) count as events.
 // Free text (the search box) is never sent, only that a search happened.
