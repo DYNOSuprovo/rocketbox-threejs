@@ -7,7 +7,7 @@ import {
   type Skeleton,
   type SkinnedMesh,
 } from 'three';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import type { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { disposeLoaded, SharedResources } from './dispose.js';
@@ -144,11 +144,69 @@ export function avatarUrl(ref: AvatarRef): string {
   return joinAssetUrl(ref.baseUrl ?? '', file);
 }
 
+type MeshoptDecoderType = typeof MeshoptDecoder;
+
+let decoderPromise: Promise<MeshoptDecoderType> | undefined;
+let loadedDecoder: MeshoptDecoderType | undefined;
+
+/**
+ * Loads three's `MeshoptDecoder` on first use. Importing that module
+ * instantiates its WebAssembly decoder, so it must not be imported
+ * statically: importing this package should compile nothing, and a
+ * page whose CSP forbids WebAssembly should only meet the decoder
+ * when it actually loads a compressed file.
+ */
+function loadMeshoptDecoder(): Promise<MeshoptDecoderType> {
+  decoderPromise ??= import('three/addons/libs/meshopt_decoder.module.js')
+    .then(({ MeshoptDecoder }) => {
+      loadedDecoder = MeshoptDecoder;
+      return MeshoptDecoder;
+    })
+    .catch((error: unknown) => {
+      // Do not keep a rejected promise (a missing import map entry for
+      // `three/addons/`, say): a later load should be able to try again.
+      decoderPromise = undefined;
+      throw error;
+    });
+  return decoderPromise;
+}
+
+function syncDecoder(): MeshoptDecoderType {
+  if (!loadedDecoder) {
+    throw new Error('rocketbox-threejs: the meshopt decoder is not loaded yet; await its `ready` first');
+  }
+  return loadedDecoder;
+}
+
+/**
+ * A stand-in with the `MeshoptDecoder` shape that `GLTFLoader` expects.
+ * `GLTFLoader` only calls `decodeGltfBufferAsync` (and reads
+ * `supported`), so decoding waits for the dynamic import; the
+ * synchronous decoders delegate once the module has loaded.
+ */
+const lazyMeshoptDecoder: MeshoptDecoderType = {
+  supported: typeof WebAssembly === 'object',
+  get ready(): Promise<void> {
+    return loadMeshoptDecoder().then((decoder) => decoder.ready);
+  },
+  decodeVertexBuffer: (target, count, size, source, filter) =>
+    syncDecoder().decodeVertexBuffer(target, count, size, source, filter),
+  decodeIndexBuffer: (target, count, size, source) => syncDecoder().decodeIndexBuffer(target, count, size, source),
+  decodeIndexSequence: (target, count, size, source) => syncDecoder().decodeIndexSequence(target, count, size, source),
+  decodeGltfBuffer: (target, count, size, source, mode, filter) =>
+    syncDecoder().decodeGltfBuffer(target, count, size, source, mode, filter),
+  useWorkers: (count) => {
+    void loadMeshoptDecoder().then((decoder) => decoder.useWorkers(count));
+  },
+  decodeGltfBufferAsync: async (count, size, source, mode, filter) =>
+    (await loadMeshoptDecoder()).decodeGltfBufferAsync(count, size, source, mode, filter),
+};
+
 let sharedLoader: GLTFLoader | undefined;
 
 /** The loader `loadAvatar` and `loadClipSet` use when none is given: GLTFLoader with the meshopt decoder. */
 export function defaultAvatarLoader(): GLTFLoader {
-  sharedLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  sharedLoader ??= new GLTFLoader().setMeshoptDecoder(lazyMeshoptDecoder);
   return sharedLoader;
 }
 
@@ -168,10 +226,10 @@ export function resolveLoader(loader?: GLTFLoader): GLTFLoader {
   // non-GLTFLoader stubs/mocks that omit them.
   const gltfLoader = loader as GLTFLoader & {
     meshoptDecoder?: unknown;
-    setMeshoptDecoder?: (decoder: typeof MeshoptDecoder) => GLTFLoader;
+    setMeshoptDecoder?: (decoder: MeshoptDecoderType) => GLTFLoader;
   };
   if (!gltfLoader.meshoptDecoder && typeof gltfLoader.setMeshoptDecoder === 'function') {
-    gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+    gltfLoader.setMeshoptDecoder(lazyMeshoptDecoder);
   }
   return loader;
 }
