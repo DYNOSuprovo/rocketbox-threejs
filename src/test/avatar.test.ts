@@ -196,6 +196,32 @@ describe('loadAvatar', () => {
     expect(avatar.skinnedMeshes.length).toBeGreaterThan(0);
   });
 
+  it('does not compile the meshopt WebAssembly decoder on import', async () => {
+    vi.resetModules();
+    const instantiate = vi.spyOn(WebAssembly, 'instantiate');
+    try {
+      await import('../lib/index.js');
+      expect(instantiate).not.toHaveBeenCalled();
+    } finally {
+      instantiate.mockRestore();
+    }
+  });
+
+  it('loads the meshopt decoder on first use of the lazily attached decoder', async () => {
+    const { GLTFLoader: Loader } = await import('three/addons/loaders/GLTFLoader.js');
+    const custom = new Loader();
+    const glb = buildFixtureGlb();
+    vi.spyOn(custom, 'loadAsync').mockImplementation(() => custom.parseAsync(glb, ''));
+    await loadAvatar('/avatars/Female_Adult_01.low.glb', { loader: custom });
+    const decoder = (
+      custom as GLTFLoader & {
+        meshoptDecoder: { supported: boolean; ready: Promise<void> } | null;
+      }
+    ).meshoptDecoder;
+    expect(decoder?.supported).toBe(true);
+    await expect(decoder?.ready).resolves.toBeUndefined();
+  });
+
   it('keeps an existing meshopt decoder on a custom GLTFLoader', async () => {
     const { GLTFLoader: Loader } = await import('three/addons/loaders/GLTFLoader.js');
     const custom = new Loader();

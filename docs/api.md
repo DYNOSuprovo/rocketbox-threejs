@@ -34,7 +34,7 @@ import {
 } from 'rocketbox-threejs';
 ```
 
-`three` (r160 or later) is a peer dependency. The package is ES modules only and declares `sideEffects: false`, so a bundler can drop the exports you do not import. Importing the loaders is not side-effect free, though: they import three's `MeshoptDecoder`, and that module starts instantiating its WebAssembly decoder as soon as it is loaded.
+`three` (r160 or later) is a peer dependency. The package is ES modules only and declares `sideEffects: false`, so a bundler can drop the exports you do not import. Importing the package compiles nothing: three's `MeshoptDecoder`, whose module instantiates its WebAssembly decoder as soon as it is loaded, is loaded with a dynamic `import()` the first time a compressed file is actually decoded.
 
 - [Loading](#loading): `loadAvatar`, `avatarFromGltf`, `avatarUrl`, `defaultAvatarLoader`
 - [`Avatar`](#avatar)
