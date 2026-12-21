@@ -271,7 +271,7 @@ function showViewerError(err) {
   const text = err.viewerStart
     ? /webgl/i.test(err.message)
       ? 'The 3D viewer could not start because WebGL is unavailable in this browser.'
-      : 'The 3D viewer could not start in this browser.'
+      : `The 3D viewer could not start in this browser: ${err.message}`
     : offline
       ? 'You are offline: the viewer could not load.'
       : gone

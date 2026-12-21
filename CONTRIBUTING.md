@@ -89,10 +89,12 @@ npm run demo:build
 npm run demo:smoke                                               # demo/smoke-test.mjs
 node demo/leak-test.mjs --fixture                                # the leak check
 node demo/test-site.mjs -- npm run demo:test:retry               # the retry check
+npm run demo:test:avatar-retry                                   # an avatar, the gallery or clips that fail to load
+npm run demo:test:context-loss                                   # a lost and restored WebGL context
 node demo/test-site.mjs --avatars all -- npm run demo:test:scroll  # the scroll check
 ```
 
-CI runs these on every push and pull request (the **Demo (browser smoke test)** check, `.github/workflows/demo-smoke.yml`). The smoke test opens the gallery in headless Chromium, opens an avatar from its card, waits for the viewer's first frame, steps to the next avatar and goes back. It fails on a console error, a page error, a request that fails or is refused, a thumbnail that does not load, or a canvas that is empty or shows no avatar (it reads the pixels back). The other three are [the demo checks](#the-demo-checks-demo) below.
+CI runs these on every push and pull request (the **Demo (browser smoke test)** check, `.github/workflows/demo-smoke.yml`). The smoke test opens the gallery in headless Chromium, opens an avatar from its card, waits for the viewer's first frame, steps to the next avatar and goes back. It fails on a console error, a page error, a request that fails or is refused, a thumbnail that does not load, or a canvas that is empty or shows no avatar (it reads the pixels back). The other five are [the demo checks](#the-demo-checks-demo) below.
 
 None needs `out/`: `demo/test-site.mjs` serves `dist/` with the avatars of [demo/fixture/](demo/fixture/README.md), two reduced avatars and three clips (0.5 MB), under `/rocketbox-threejs/` as on GitHub Pages. `node demo/test-site.mjs -- <command>` runs any check that takes `DEMO_URL` on that site. `--avatars <n|all>` makes the gallery long, which the scroll check needs: the first n avatars of the catalogue, each one the fixture's female or male files under its own name, listed in memory (nothing is written). WebGL runs on the GPU on macOS and on SwiftShader, Chromium's software renderer, elsewhere, as on the CI runner; `DEMO_GL=swiftshader` forces it.
 
@@ -156,6 +158,8 @@ npm run demo:test:scroll                 # scroll position and focus when an ava
 BROWSER=webkit npm run demo:test:scroll  # the same in WebKit
 npm run demo:test:retry                  # a viewer script that fails to load, offline, no WebGL
 BROWSER=webkit npm run demo:test:retry   # the same in WebKit
+npm run demo:test:avatar-retry           # an avatar, the gallery or clips that fail to load (fixture site, Chromium)
+npm run demo:test:context-loss           # a lost and restored WebGL context (fixture site, Chromium)
 ```
 
 Each starts the demo on a free port; `DEMO_URL=http://localhost:5173/` uses a server that is already running.

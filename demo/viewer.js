@@ -534,7 +534,7 @@ export function createViewer({ avatars, navigate, viewerHref }) {
     // The link resolves the file against the demo's own path, including on GitHub Pages.
     function updateSnippet() {
       const plain = $('loader-three').checked;
-      const clip = current?.record === record && current.animator ? { clip: anim.clip, skeleton: current.skeleton } : {};
+      const clip = current?.record === record && current.animator ? { clip: anim.clip, skeleton: current.skeleton, inPlace: anim.inPlace } : {};
       $('snippet').textContent = plain ? threeSnippet(download.href) : snippet(record.id, lod, clip);
       $('anim-hint').hidden = !clip.clip || clip.clip === 'idle';
       $('rocketbox-hint').hidden = plain;
@@ -625,6 +625,7 @@ export function createViewer({ avatars, navigate, viewerHref }) {
       $('stats').replaceChildren();
       $('anim-card').hidden = true;
       $('face-card').hidden = true;
+      if (talking) setTalking(false);
       $('talk').disabled = true;
       const retry = document.createElement('button');
       retry.type = 'button';
@@ -632,7 +633,7 @@ export function createViewer({ avatars, navigate, viewerHref }) {
       retry.textContent = 'Try again';
       retry.addEventListener('click', () => navigate(location.href, { replace: true }));
       const box = $('error');
-      box.replaceChildren(`Could not load ${record.id} (${lod}). `, retry);
+      box.replaceChildren(`Could not load ${record.id} (${lod}): ${err?.message ?? err} `, retry);
       box.hidden = false;
       if (document.body.dataset.view === 'viewer') retry.focus({ preventScroll: true });
       document.body.dataset.ready = 'error';
@@ -666,6 +667,7 @@ export function createViewer({ avatars, navigate, viewerHref }) {
     clearAvatar();
     scene.add(avatar.scene);
     current = { avatar, record, lod, ...clips };
+    refreshSnippet();
     $('talk').disabled = false;
     $('anim-error').hidden = !!clips;
     $('anim-card').hidden = !clips;
@@ -763,6 +765,8 @@ export function createViewer({ avatars, navigate, viewerHref }) {
     dialog.close();
   });
   canvas.addEventListener('webglcontextrestored', () => {
+    // The old target belonged to the lost context: drop it without disposing.
+    environment = null;
     buildEnvironment();
     interrupted = false;
     $('context-lost').hidden = true;

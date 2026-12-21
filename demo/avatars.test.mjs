@@ -160,6 +160,14 @@ test('snippet plays the clip shown in the viewer, from the skeleton the viewer c
     /clipSetUrl\('female', '\/animations\/'\)[\s\S]*clipFor\('sit_down_chair', avatar\)/);
 });
 
+test('snippet holds the clip in place when the viewer does', () => {
+  assert.ok(snippet('Male_Adult_01', 'mid', { clip: 'walk', skeleton: 'male', inPlace: true })
+    .includes("animator.play(clips.clipFor('walk', avatar), { inPlace: true });"));
+  assert.ok(snippet('Male_Adult_01', 'mid', { clip: 'walk', skeleton: 'male', inPlace: false })
+    .includes("animator.play(clips.clipFor('walk', avatar));"));
+  assert.doesNotMatch(snippet('Male_Adult_01', 'mid', { clip: 'idle', skeleton: 'male', inPlace: true }), /inPlace/);
+});
+
 test('snippet with idle or no clip is the plain load', () => {
   const plain = snippet('Male_Adult_01', 'mid');
   assert.equal(snippet('Male_Adult_01', 'mid', { clip: 'idle', skeleton: 'male' }), plain);

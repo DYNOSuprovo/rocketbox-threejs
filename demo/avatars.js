@@ -301,9 +301,10 @@ const q = (s) => `'${s}'`;
 /**
  * A copy-paste snippet that loads this avatar with the library. With a `clip`
  * other than idle it also plays that clip, from the clip set of `skeleton`
- * (the set the viewer chose: children get the one of their gender).
+ * (the set the viewer chose: children get the one of their gender), held in
+ * place when `inPlace` is set, as the viewer's In place switch does.
  */
-export function snippet(id, lod, { clip = 'idle', skeleton = 'female' } = {}) {
+export function snippet(id, lod, { clip = 'idle', skeleton = 'female', inPlace = false } = {}) {
   const load = `const avatar = await loadAvatar({ id: ${q(id)}, lod: ${q(lod)}, baseUrl: '/avatars/' });`;
   const playing = clip !== 'idle';
   const names = playing ? 'AvatarAnimator, clipSetUrl, loadAvatar, loadClipSet' : 'loadAvatar';
@@ -313,7 +314,7 @@ export function snippet(id, lod, { clip = 'idle', skeleton = 'female' } = {}) {
 // The clip shown in the viewer.
 const clips = await loadClipSet(clipSetUrl(${q(skeleton)}, '/animations/'));
 const animator = new AvatarAnimator(avatar);
-animator.play(clips.clipFor(${q(clip)}, avatar));
+animator.play(clips.clipFor(${q(clip)}, avatar)${inPlace ? ', { inPlace: true }' : ''});
 // every frame: animator.update(delta);`
     : '';
   const free = playing ? 'animator.dispose();\navatar.dispose();' : 'avatar.dispose();';
