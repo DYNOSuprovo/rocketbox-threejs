@@ -157,10 +157,17 @@ let loadedDecoder: MeshoptDecoderType | undefined;
  * when it actually loads a compressed file.
  */
 function loadMeshoptDecoder(): Promise<MeshoptDecoderType> {
-  decoderPromise ??= import('three/addons/libs/meshopt_decoder.module.js').then(({ MeshoptDecoder }) => {
-    loadedDecoder = MeshoptDecoder;
-    return MeshoptDecoder;
-  });
+  decoderPromise ??= import('three/addons/libs/meshopt_decoder.module.js')
+    .then(({ MeshoptDecoder }) => {
+      loadedDecoder = MeshoptDecoder;
+      return MeshoptDecoder;
+    })
+    .catch((error: unknown) => {
+      // Do not keep a rejected promise (a missing import map entry for
+      // `three/addons/`, say): a later load should be able to try again.
+      decoderPromise = undefined;
+      throw error;
+    });
   return decoderPromise;
 }
 
@@ -178,7 +185,7 @@ function syncDecoder(): MeshoptDecoderType {
  * synchronous decoders delegate once the module has loaded.
  */
 const lazyMeshoptDecoder: MeshoptDecoderType = {
-  supported: typeof WebAssembly !== 'undefined',
+  supported: typeof WebAssembly === 'object',
   get ready(): Promise<void> {
     return loadMeshoptDecoder().then((decoder) => decoder.ready);
   },

@@ -34,7 +34,7 @@ import {
 } from 'rocketbox-threejs';
 ```
 
-`three` (r160 or later) is a peer dependency. The package is ES modules only and declares `sideEffects: false`, so a bundler can drop the exports you do not import. Importing the package compiles nothing: three's `MeshoptDecoder`, whose module instantiates its WebAssembly decoder as soon as it is loaded, is loaded with a dynamic `import()` the first time a compressed file is actually decoded.
+`three` (r160 or later) is a peer dependency. The package is ES modules only and declares `sideEffects: false`, so a bundler can drop the exports you do not import. Importing the package compiles nothing: three's `MeshoptDecoder`, whose module instantiates its WebAssembly decoder as soon as it is loaded, is loaded with a dynamic `import()` the first time the default loader decodes a compressed file.
 
 - [Loading](#loading): `loadAvatar`, `avatarFromGltf`, `avatarUrl`, `defaultAvatarLoader`
 - [`Avatar`](#avatar)
@@ -160,7 +160,7 @@ avatarUrl({ id: 'Male_Adult_01', lod: 'low', baseUrl: 'https://cdn.example.com/r
 function defaultAvatarLoader(): GLTFLoader;
 ```
 
-The loader `loadAvatar` and `loadClipSet` use when none is given: one shared `GLTFLoader` with three's `MeshoptDecoder` set. It is created on first use.
+The loader `loadAvatar` and `loadClipSet` use when none is given: one shared `GLTFLoader` with a meshopt decoder set. It is created on first use. The decoder set on it is a stand-in that loads three's `MeshoptDecoder` on first use, so `loader.meshoptDecoder` is not three's object; compare against `MeshoptDecoder` itself only after setting that decoder yourself.
 
 ## `Avatar`
 
