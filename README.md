@@ -272,7 +272,7 @@ The animator also keeps each mesh's bounding sphere around the body while a clip
 
 ### Expressions, props and seating
 
-Use [`FaceExpression`](docs/api.md#face-expressions) to give the avatar a smile in the first frame.
+[`FaceExpression`](docs/api.md#face-expressions) sets a named expression and fades between them:
 
 ```ts
 import { FaceExpression } from 'rocketbox-threejs';
@@ -283,7 +283,7 @@ face.set('happy', { fade: 0 });
 To fade into the smile, omit `{ fade: 0 }` and call `face.update(delta)` alongside `animator.update(delta)` in the loop above.
 
 - [Objects in the hand](docs/wiki/Rig-and-animation.md#objects-in-the-hand) shows how `clipProps` picks the hand and grip for a clip and `attachToHand` makes your prop follow the hand.
-- [Sit at a chair](docs/wiki/Rig-and-animation.md#sit-at-a-chair) shows how `startForEnd` finds where the avatar should stand so its hips land on the seat when the clip ends.
+- [Sit at a chair](docs/wiki/Rig-and-animation.md#sit-at-a-chair) shows how `startForEnd` finds where the avatar should stand so its hips land on the seat when the clip ends, and `placementAfter` starts the next clip (getting up) where that one ended.
 
 ### Switch detail levels
 

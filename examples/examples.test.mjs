@@ -68,7 +68,7 @@ const README_VERSIONS = [
   ['@vitejs/plugin-react', /`@vitejs\/plugin-react` (\d+\.\d+\.\d+)/g],
 ];
 const readmeVersions = (...parts) => {
-  const section = read(...parts).match(/^## Versions\n([\s\S]*?)(?=^## |(?![\s\S]))/m);
+  const section = read(...parts).match(/^## Versions\r?\n([\s\S]*?)(?=^## |(?![\s\S]))/m);
   if (!section) return null;
   return README_VERSIONS.flatMap(([name, pattern]) =>
     [...section[1].matchAll(pattern)].map((match) => [name, match[1]]),
