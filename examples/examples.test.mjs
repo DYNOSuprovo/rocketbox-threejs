@@ -300,7 +300,9 @@ test('the plain examples join ?base= URLs like joinAssetUrl: query wins over the
   }
 });
 
-test('react-avatar-table: search matches word prefixes in both the table and the palette', async () => {
+// Node imports the example's TypeScript source directly, which needs type
+// stripping: on by default from Node 22.18.
+test('react-avatar-table: search matches word prefixes in both the table and the palette', { skip: !process.features.typescript && 'needs Node 22.18 or later' }, async () => {
   // Regression for #299: hay.includes("male") matched "female".
   const { EVERYDAY, filterAvatars } = await import('./react-avatar-table/src/avatars.ts');
   const catalog = JSON.parse(read('..', 'pipeline', 'avatars.json')).avatars;
