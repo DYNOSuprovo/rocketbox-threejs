@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="A Rocketbox avatar loaded with rocketbox-threejs directly from a CDN import map, with no build step." />
+    <link rel="icon" href="../../favicon.svg" type="image/svg+xml" />
+    <title>Rocketbox avatar: CDN library</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #1d2027;
+        color: #eee;
+        font: 14px system-ui, sans-serif;
+      }
+      canvas {
+        display: block;
+      }
+      #panel {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        padding: 10px 12px;
+        background: rgb(0 0 0 / 0.55);
+        border-radius: 8px;
+      }
+      #panel h1 { margin: 0 0 6px; font-size: 15px; }
+      #panel .back { margin: 8px 0 0; font-size: 12px; }
+      #panel a { color: #f3b04a; }
+      #panel button {
+        margin-top: 8px;
+        padding: 5px 10px;
+        border: 1px solid #666;
+        border-radius: 4px;
+        background: #2b303a;
+        color: #eee;
+        cursor: pointer;
+      }
+      #panel button:hover { background: #38404d; }
+    </style>
+    <!-- Load three.js and rocketbox-threejs from one import map so there is a single copy of three. -->
+    <!-- Do not use the +esm bundle: it imports its own separate copy of three. -->
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+          "rocketbox-threejs": "https://cdn.jsdelivr.net/npm/rocketbox-threejs@0.1.2/dist/index.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main id="panel">
+      <h1>Rocketbox avatar: CDN library</h1>
+      <div id="status" role="status" aria-live="polite" aria-atomic="true">Loading…</div>
+      <button id="wave" type="button" disabled>Play wave</button>
+      <p class="back"><a href="https://ch-bas.github.io/rocketbox-threejs/">rocketbox-threejs demo</a> · <a href="https://github.com/ch-bas/rocketbox-threejs/tree/main/examples/cdn-library">Source</a></p>
+    </main>
+    <script type="module">
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+      import { AvatarAnimator, clipFor, loadAvatar, loadClipSet } from 'rocketbox-threejs';
+
+      // Where the .glb files are served from. Override with ?base=<url>, for
+      // example ?base=https://ch-bas.github.io/rocketbox-threejs/.
+      const AVATAR_BASE = new URLSearchParams(location.search).get('base') ?? './avatars/';
+      const AVATAR = 'Female_Adult_01';
+      const LEVEL = 'mid';
+
+      const status = document.querySelector('#status');
+      const waveBtn = document.querySelector('#wave');
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      document.body.append(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1d2027);
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.6;
+      const sun = new THREE.DirectionalLight(0xffffff, 2);
+      sun.position.set(1, 2, 2);
+      scene.add(sun);
+
+      const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.05, 50);
+      camera.position.set(0.3, 1.4, 2.6);
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 1.0, 0);
+      controls.update();
+
+      const clock = new THREE.Clock();
+      let animator = null;
+
+      addEventListener('resize', () => {
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        animator?.update(clock.getDelta());
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      try {
+        const avatar = await loadAvatar(AVATAR, { baseUrl: AVATAR_BASE, level: LEVEL });
+        scene.add(avatar.root);
+
+        const clips = await loadClipSet('shared', { baseUrl: AVATAR_BASE });
+        animator = new AvatarAnimator(avatar.root);
+
+        const idleClip = clipFor(clips, 'idle', avatar.skeleton);
+        if (idleClip) animator.play(idleClip, { loop: true });
+
+        const waveClip = clipFor(clips, 'wave', avatar.skeleton);
+        if (waveClip) {
+          waveBtn.disabled = false;
+          waveBtn.addEventListener('click', () => {
+            animator.play(waveClip, { loop: false });
+            status.textContent = `${AVATAR} — playing wave`;
+          });
+        }
+        status.textContent = `${AVATAR} (${LEVEL}) loaded`;
+      } catch (err) {
+        status.textContent = `Could not load avatar: ${err.message}`;
+        console.error(err);
+      }
+    </script>
+  </body>
+</html>
