@@ -99,6 +99,7 @@ export function ViewerPanel(p: PanelProps) {
   };
 
   const morphCount = p.loaded?.morphNames.length ?? 0;
+  const panelId = `${id}-panel-${p.tab}`;
 
   return (
     <aside className="panel" aria-label="Avatar controls">
@@ -191,7 +192,7 @@ export function ViewerPanel(p: PanelProps) {
               type="button"
               role="tab"
               id={`${id}-tab-${t.id}`}
-              aria-controls={`${id}-panel-${t.id}`}
+              aria-controls={p.tab === t.id ? panelId : undefined}
               aria-selected={p.tab === t.id}
               tabIndex={p.tab === t.id ? 0 : -1}
               onClick={() => p.onTab(t.id)}
@@ -203,7 +204,7 @@ export function ViewerPanel(p: PanelProps) {
             </button>
           ))}
         </div>
-        <div className="tabpanel" role="tabpanel" id={`${id}-panel-${p.tab}`} aria-labelledby={`${id}-tab-${p.tab}`} tabIndex={0}>
+        <div className="tabpanel" role="tabpanel" id={panelId} aria-labelledby={`${id}-tab-${p.tab}`} tabIndex={0}>
           {p.tab === 'animation' && <AnimationTab {...p} />}
           {p.tab === 'face' && <FaceTab {...p} />}
           {p.tab === 'stats' && (
