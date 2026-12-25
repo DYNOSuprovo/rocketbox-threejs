@@ -47,7 +47,7 @@
         "imports": {
           "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
           "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
-          "rocketbox-threejs": "https://cdn.jsdelivr.net/npm/rocketbox-threejs@0.1.2/dist/index.js"
+          "rocketbox-threejs": "https://cdn.jsdelivr.net/npm/rocketbox-threejs@0.2.1/dist/index.js"
         }
       }
     </script>
@@ -63,11 +63,18 @@
       import * as THREE from 'three';
       import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
       import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-      import { AvatarAnimator, clipFor, loadAvatar, loadClipSet } from 'rocketbox-threejs';
+      import {
+        AvatarAnimator,
+        clipSetUrl,
+        clipSkeletonFor,
+        loadAvatar,
+        loadClipSet,
+      } from 'rocketbox-threejs';
 
       // Where the .glb files are served from. Override with ?base=<url>, for
       // example ?base=https://ch-bas.github.io/rocketbox-threejs/.
-      const AVATAR_BASE = new URLSearchParams(location.search).get('base') ?? './avatars/';
+      const rawBase = new URLSearchParams(location.search).get('base') ?? './avatars/';
+      const AVATAR_BASE = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
       const AVATAR = 'Female_Adult_01';
       const LEVEL = 'mid';
 
@@ -112,16 +119,18 @@
       animate();
 
       try {
-        const avatar = await loadAvatar(AVATAR, { baseUrl: AVATAR_BASE, level: LEVEL });
-        scene.add(avatar.root);
+        const avatar = await loadAvatar({ id: AVATAR, baseUrl: AVATAR_BASE, lod: LEVEL });
+        scene.add(avatar.scene);
 
-        const clips = await loadClipSet('shared', { baseUrl: AVATAR_BASE });
-        animator = new AvatarAnimator(avatar.root);
+        const clips = await loadClipSet(
+          clipSetUrl(clipSkeletonFor(avatar) ?? 'female', `${AVATAR_BASE}animations/`)
+        );
+        animator = new AvatarAnimator(avatar);
 
-        const idleClip = clipFor(clips, 'idle', avatar.skeleton);
+        const idleClip = clips.clipFor('idle', avatar);
         if (idleClip) animator.play(idleClip, { loop: true });
 
-        const waveClip = clipFor(clips, 'wave', avatar.skeleton);
+        const waveClip = clips.clipFor('wave', avatar);
         if (waveClip) {
           waveBtn.disabled = false;
           waveBtn.addEventListener('click', () => {
