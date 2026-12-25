@@ -15,4 +15,9 @@ cd examples/cdn-library
 npx serve .
 ```
 
-Copy the avatar and clip files into `./avatars/`, or pass `?base=https://ch-bas.github.io/rocketbox-threejs/` in the URL to load them from the demo site.
+Place the two required asset files next to `index.html`:
+
+- `avatars/Female_Adult_01_mid.glb`
+- `avatars/animations/female.glb` (loaded from `<base>/animations/`)
+
+Or pass `?base=https://ch-bas.github.io/rocketbox-threejs/` in the URL to load them from the demo site.
